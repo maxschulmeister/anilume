@@ -8,4 +8,6 @@ test.each(["light", "dark"] as const)("the fit scores better than the Radix gene
   const fit = leaveOneOut(fitGenerator(), radixBase, mode);
   const radix = leaveOneOut(radixGenerator, radixBase, mode);
   expect(fit.score).toBeLessThan(radix.score);
+  // Guard set from the first fit result (1.472 light, 1.476 dark).
+  expect(fit.score).toBeLessThanOrEqual(1.5);
 });
