@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: agreed in the design session. Not started.
+Status: in progress. Phases 0 and 1 are done.
 
 ## Goal
 
@@ -138,9 +138,14 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
-- The license of the original Radix generator source, for use as the benchmark baseline.
 - The threshold for "done", set after the first benchmark run.
-- The analysis of the gray scales. Only the 23 color scales were measured until now.
+
+## Facts from phase 1
+
+- The original Radix generator source (radix-ui/website) has the MIT license. The benchmark uses a port of it, checked against the original output.
+- Leave-one-out baseline of the Radix generator, mean CIEDE2000 over 29 scales: light 2.198, dark 2.251.
+- The gray scales are measured: the generator scores 0.14 to 0.68 on them. The weak scales are the light solid colors (sky, mint, lime, yellow, amber) and orange, 2.8 to 8.0.
+- Competitors (Harmonizer, Leonardo, Tailwind Ink) are not in the benchmark. They were optional.
 
 ## Facts from the design session
 
