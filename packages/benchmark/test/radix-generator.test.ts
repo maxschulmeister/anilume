@@ -10,7 +10,7 @@ const round = (colors: readonly string[]) =>
 
 const cases = [
   {
-    solid: "#3d63dd", kind: "color", mode: "light", background: "#ffffff",
+    solid: "#3d63dd", kind: "color", mode: "light",
     expected: [
       [0.994,  0.001,  266.755],
       [0.983,  0.008,  266.755],
@@ -27,7 +27,7 @@ const cases = [
     ],
   },
   {
-    solid: "#ffc53d", kind: "color", mode: "light", background: "#ffffff",
+    solid: "#ffc53d", kind: "color", mode: "light",
     expected: [
       [0.994,  0.003,  84.13],
       [0.987,  0.022,  84.13],
@@ -44,7 +44,7 @@ const cases = [
     ],
   },
   {
-    solid: "#8b8d98", kind: "gray", mode: "light", background: "#ffffff",
+    solid: "#8b8d98", kind: "gray", mode: "light",
     expected: [
       [0.991,  0.001,  277.7],
       [0.982,  0.003,  277.7],
@@ -61,7 +61,7 @@ const cases = [
     ],
   },
   {
-    solid: "#3d63dd", kind: "color", mode: "dark", background: "#111111",
+    solid: "#3d63dd", kind: "color", mode: "dark",
     expected: [
       [0.178,  0.025,  266.755],
       [0.207,  0.03,  266.755],
@@ -78,7 +78,7 @@ const cases = [
     ],
   },
   {
-    solid: "#ffc53d", kind: "color", mode: "dark", background: "#111111",
+    solid: "#ffc53d", kind: "color", mode: "dark",
     expected: [
       [0.178,  0.011,  84.13],
       [0.211,  0.016,  84.13],
@@ -95,7 +95,7 @@ const cases = [
     ],
   },
   {
-    solid: "#8b8d98", kind: "gray", mode: "dark", background: "#111111",
+    solid: "#8b8d98", kind: "gray", mode: "dark",
     expected: [
       [0.178,  0.004,  277.7],
       [0.215,  0.004,  277.7],
@@ -120,7 +120,7 @@ test.each(cases)("$kind $solid in $mode mode matches the original", ({ expected,
 test("amber held out in dark mode matches the original with the same scale removed", () => {
   const base = { ...radixBase, scales: radixBase.scales.filter((scale) => scale.name !== "amber") };
   const generated = radixGenerator.generate({
-    solid: "color(display-p3 1 0.77 0.26)", kind: "color", mode: "dark", background: "#111111", base,
+    solid: "color(display-p3 1 0.77 0.26)", kind: "color", mode: "dark", base,
   });
   expect(round(generated)).toEqual([
     [0.178, 0.012, 81.37], [0.208, 0.017, 81.37], [0.258, 0.044, 81.37], [0.293, 0.068, 81.37],

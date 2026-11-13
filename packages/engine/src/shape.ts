@@ -40,10 +40,11 @@ export function sampleShape(shape: Shape, categories: Categories): ShapeStep[] {
         throw new Error(`Category "${name}" must have range start <= main <= range end`);
       }
       if (count === 1) return [{ category: name, position: category.main }];
-      return Array.from({ length: count }, (_, i) => ({
-        category: name,
-        position: from + ((to - from) * i) / (count - 1),
-      }));
+      // This form gives exactly `from` and `to` at the ends.
+      return Array.from({ length: count }, (_, i) => {
+        const t = i / (count - 1);
+        return { category: name, position: from * (1 - t) + to * t };
+      });
     })
     .sort((a, b) => a.position - b.position);
 }

@@ -44,11 +44,48 @@ test("a fractional position is interpolated between the two nearest steps", () =
   expect(oklch(scale[1]!)).toEqual([0.75, 0.06, 20]);
 });
 
-test("another background moves the steps near it and keeps the solid step", () => {
-  const context = { mode: "light", background: "oklch(0.9 0 0)", gamut: "p3" } as const;
-  const scale = createScale(fit, { solid: "oklch(0.6 0.1 20)", kind: "color", shape: { all: 3 }, categories, context });
-  // The background is 0.1 darker than the reference white. Step 1 moves fully, the last step not at all.
-  expect(scale.map((step) => oklch(step)[0])).toEqual([0.8, 0.6, 0.3]);
+// Five gray steps; step 3 is the solid step.
+const ladder: ReferenceBase = {
+  name: "ladder",
+  solid: { step: 2, follow: [] },
+  background: { light: "oklch(1 0 0)", dark: "oklch(0.2 0 0)" },
+  scales: [
+    {
+      name: "g",
+      kind: "gray",
+      light: ["oklch(0.95 0 0)", "oklch(0.85 0 0)", "oklch(0.6 0 0)", "oklch(0.4 0 0)", "oklch(0.2 0 0)"],
+      dark: ["oklch(0.25 0 0)", "oklch(0.35 0 0)", "oklch(0.6 0 0)", "oklch(0.8 0 0)", "oklch(0.95 0 0)"],
+    },
+  ],
+};
+
+test.each([
+  // The background is 0.1 darker than the reference. The shift is 0.1 times (1 - k / 4) squared: 1, 0.5625, solid, 0.0625, 0.
+  { mode: "light", background: "oklch(0.9 0 0)", expected: [0.85, 0.7938, 0.6, 0.3938, 0.2] },
+  // The background is 0.1 lighter than the reference.
+  { mode: "dark", background: "oklch(0.3 0 0)", expected: [0.35, 0.4063, 0.6, 0.8063, 0.95] },
+] as const)("another background in $mode mode moves the steps near it and keeps the solid step", ({ mode, background, expected }) => {
+  const scale = createScale(fitBase(ladder), {
+    solid: "oklch(0.6 0 0)", kind: "gray", shape: { all: 5 }, categories: { all: { range: [1, 5], main: 3 } },
+    context: { mode, background, gamut: "p3" },
+  });
+  scale.forEach((step, i) => expect(step.oklch[0]).toBeCloseTo(expected[i]!, 3));
+});
+
+test("a step equal to the background has a fully transparent alpha color", () => {
+  // Step 1 of the dark ladder is the background itself.
+  const base: ReferenceBase = { ...ladder, background: { light: "#ffffff", dark: "oklch(0.25 0 0)" } };
+  const scale = createScale(fitBase(base), {
+    solid: "oklch(0.6 0 0)", kind: "gray", shape: { all: 1 }, categories: { all: { range: [1, 1], main: 1 } },
+    context: { mode: "dark", background: "oklch(0.25 0 0)", gamut: "srgb" },
+  });
+  expect(scale[0]!.alpha).toMatch(/00$/);
+});
+
+test("a background that is not opaque is an error", () => {
+  expect(() =>
+    createScale(fit, { solid: "red", kind: "color", shape: { all: 1 }, categories, context: { ...light, background: "transparent" } }),
+  ).toThrow("The background transparent must be opaque");
 });
 
 test("in the sRGB gamut, colors are hex values inside sRGB", () => {

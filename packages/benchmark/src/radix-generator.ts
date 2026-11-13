@@ -51,7 +51,9 @@ function toScales(base: ReferenceBase, mode: Mode, kind?: "gray") {
 
 export const radixGenerator: Generator = {
   name: "radix",
-  generate({ solid, kind, mode, background, base }) {
+  generate({ solid, kind, mode, base }) {
+    const background = base.background[mode];
+    if (!background) throw new Error(`The base has no ${mode} background`);
     const backgroundColor = new Color(background).to("oklch");
     const source = new Color(solid).to("oklch");
     const grayNames = base.scales.filter((s) => s.kind === "gray").map((s) => s.name);

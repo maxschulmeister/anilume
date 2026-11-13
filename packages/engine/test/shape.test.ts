@@ -47,3 +47,9 @@ test("an unknown category or a bad count is an error", () => {
     'Category "x" must have range start <= main <= range end',
   );
 });
+
+test("the first and last steps are exactly at the range ends", () => {
+  const positions = sampleShape({ x: 14 }, { x: { range: [0.1, 12], main: 1 } }).map((step) => step.position);
+  expect(positions[0]).toBe(0.1);
+  expect(positions.at(-1)).toBe(12);
+});
