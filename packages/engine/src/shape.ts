@@ -2,7 +2,10 @@ import type { ContrastModel } from "./contrast.ts";
 
 /** A smallest contrast for the steps of a category. */
 export interface Limit {
-  /** "background", or the name of another category: each of its steps in the same palette. */
+  /**
+   * "background", or the name of another category: each of its steps in the same palette.
+   * When the shape has no steps of that category, the limit has nothing to check.
+   */
   readonly against: string;
   readonly min: number;
   /** Default: wcag. */
@@ -39,7 +42,29 @@ export const radixCategories: Categories = {
 export const radix12 = { background: 2, component: 3, border: 3, solid: 2, text: 2 } as const satisfies Shape;
 
 /** Places the steps of a shape on the ladder, ordered by position. */
+/** Checks the ranges and contrast limits of the categories. */
+export function validateCategories(categories: Categories) {
+  for (const [name, category] of Object.entries(categories)) {
+    const [from, to] = category.range;
+    if (!(from <= category.main && category.main <= to)) {
+      throw new Error(`Category "${name}" must have range start <= main <= range end`);
+    }
+    for (const limit of category.limits ?? []) {
+      const what = `A limit of category "${name}"`;
+      if (limit.against === name) throw new Error(`${what} is against its own category`);
+      if (limit.against !== "background" && !categories[limit.against]) {
+        throw new Error(`${what} is against an unknown category "${limit.against}"`);
+      }
+      if (limit.model !== undefined && limit.model !== "wcag" && limit.model !== "apca") {
+        throw new Error(`${what} has an unknown model "${String(limit.model)}"`);
+      }
+      if (!(Number.isFinite(limit.min) && limit.min >= 0)) throw new Error(`${what} must have a min of 0 or more`);
+    }
+  }
+}
+
 export function sampleShape(shape: Shape, categories: Categories): ShapeStep[] {
+  validateCategories(categories);
   return Object.entries(shape)
     .flatMap(([name, count]) => {
       const category = categories[name];
@@ -48,9 +73,6 @@ export function sampleShape(shape: Shape, categories: Categories): ShapeStep[] {
         throw new Error(`The count of "${name}" must be a whole number of 0 or more`);
       }
       const [from, to] = category.range;
-      if (!(from <= category.main && category.main <= to)) {
-        throw new Error(`Category "${name}" must have range start <= main <= range end`);
-      }
       if (count === 1) return [{ category: name, position: category.main }];
       // This form gives exactly `from` and `to` at the ends.
       return Array.from({ length: count }, (_, i) => {

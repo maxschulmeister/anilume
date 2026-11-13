@@ -46,25 +46,35 @@ export interface Step {
 /** A finding on one step. The palette level turns it into a diagnostic with a fix. */
 export type ScaleIssue =
   | {
-      /** A limit fails. The reason tells why the step was not corrected. */
+      /** Limits fail. The reason tells why the step was not corrected. */
       readonly code: "contrast";
       readonly reason: "input" | "override" | "unreachable";
       readonly step: number;
       readonly category: string;
-      readonly limit: Limit;
-      readonly achieved: number;
+      /** The failing limits, and the contrast reached for each. */
+      readonly limits: readonly Limit[];
+      readonly achieved: readonly number[];
     }
   | {
-      /** A correction moved the step away from the ladder: for a limit, or to keep the order of the steps. */
+      /** A correction moved the step away from the ladder to reach its limits. */
       readonly code: "adjusted";
-      readonly cause: "contrast" | "order";
+      readonly cause: "contrast";
       readonly step: number;
       readonly category: string;
-      /** The ladder color before the correction. */
+      /** The ladder color, before any correction. */
       readonly from: string;
-      /** For a contrast correction: the limit, and the contrast of the ladder color. */
-      readonly limit?: Limit;
-      readonly achieved?: number;
+      /** The limits that the ladder color failed, and its contrast for each. */
+      readonly limits: readonly Limit[];
+      readonly achieved: readonly number[];
+    }
+  | {
+      /** A correction moved the step to keep the order of the steps, or to follow the solid step. */
+      readonly code: "adjusted";
+      readonly cause: "order" | "solid";
+      readonly step: number;
+      readonly category: string;
+      /** The ladder color, before any correction. */
+      readonly from: string;
     };
 
 export interface ScaleResult {
@@ -163,26 +173,36 @@ function interpolate(steps: readonly Lch[], position: number): Lch {
   return { l: lerp(a.l, b.l, t), c, h: c > 0 ? Math.atan2(y, x) / rad : a.h, achromatic: a.achromatic && b.achromatic };
 }
 
-/** A rendered color: its gamut coordinates, CSS strings and OKLCH value. */
+/** A rendered color: its CSS strings, OKLCH value and the parsed gamut color. */
 interface Rendered {
-  readonly rgb: readonly number[];
   readonly color: string;
   readonly alpha: string;
   readonly oklch: readonly [number, number, number];
   readonly parsed: Color;
 }
 
+/** The gamut color only, rounded as the output. Enough to measure contrast. */
+const shown = (color: Color, gamut: Gamut) => new Color(gamut, toGamut(color, gamut));
+
 function render(color: Color, gamut: Gamut, background: readonly number[]): Rendered {
   const rgb = toGamut(color, gamut);
-  const parsed = new Color(gamut, rgb as [number, number, number]);
+  const parsed = new Color(gamut, rgb);
   const { l, c, h } = toLch(parsed, "oklch", 1);
-  return { rgb, color: format(rgb, gamut), alpha: toAlpha(rgb, background, gamut), oklch: [l, c, h], parsed };
+  return { color: format(rgb, gamut), alpha: toAlpha(rgb, background, gamut), oklch: [l, c, h], parsed };
 }
-
-const limitContrast = (step: Color, against: Color, limit: Limit) => contrast(step, against, limit.model ?? "wcag");
 
 /** Binary search steps for a lightness correction; 2^-24 of the lightness range is far below one output unit. */
 const SEARCH = 24;
+
+interface Working {
+  readonly category: string;
+  readonly position: number;
+  lch: Lch;
+  rendered: Rendered;
+  source: Step["source"];
+  /** The ladder color, before any correction. */
+  readonly ladder: string;
+}
 
 /**
  * Makes the steps of a shape from a solid color, for one mode, background and gamut.
@@ -191,6 +211,7 @@ const SEARCH = 24;
  */
 export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult {
   const { solid, kind, shape, categories, context } = options;
+  const { gamut } = context;
   const background = new Color(context.background);
   if (background.alpha !== 1) throw new Error(`The background ${context.background} must be opaque`);
   // weightedSteps checks that the base has the mode, so shiftToBackground can read it.
@@ -200,94 +221,128 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     toLch(background, fit.space, fit.white),
     context.mode,
   );
-  const under = toGamut(background, context.gamut);
+  const under = toGamut(background, gamut);
   // Contrast is measured against the background as the browser shows it: mapped into the gamut, not rounded.
-  const backdrop = background.to(context.gamut).toGamut({ method: "css" });
-  const renderLch = (lch: Lch) => render(fromLch(lch, fit.space, fit.white), context.gamut, under);
+  const backdrop = background.to(gamut).toGamut({ method: "css" });
+  const toColor = (lch: Lch) => fromLch(lch, fit.space, fit.white);
 
   const sampled = sampleShape(shape, categories);
-  const steps = sampled.map(({ category, position }, i) => {
+  for (const key of Object.keys(options.overrides ?? {})) {
+    const n = Number(key);
+    if (!(Number.isInteger(n) && n >= 1 && n <= sampled.length)) {
+      throw new Error(`Override "${key}" is not a step number from 1 to ${sampled.length}`);
+    }
+  }
+  const steps: Working[] = sampled.map(({ category, position }, i) => {
     if (!(position >= 1 && position <= fit.steps)) {
       throw new Error(`Position ${position} of category "${category}" is outside the ladder of ${fit.steps} steps`);
     }
     const lch = interpolate(ladder, position);
+    const rendered = render(toColor(lch), gamut, under);
     const override = options.overrides?.[String(i + 1)];
-    if (override !== undefined) {
-      const color = new Color(override);
-      if (color.alpha !== 1) throw new Error(`The override of step ${i + 1} must be opaque`);
-      return { category, position, lch, ladder: lch, source: "override" as Step["source"], rendered: render(color, context.gamut, under) };
-    }
-    return { category, position, lch, ladder: lch, source: "ladder" as Step["source"], rendered: renderLch(lch) };
+    if (override === undefined) return { category, position, lch, rendered, source: "ladder", ladder: rendered.color };
+    const color = new Color(override);
+    if (color.alpha !== 1) throw new Error(`The override of step ${i + 1} must be opaque`);
+    // The steps after an override follow its lightness in the order pass.
+    return {
+      category,
+      position,
+      lch: toLch(color, fit.space, fit.white),
+      rendered: render(color, gamut, under),
+      source: "override",
+      ladder: rendered.color,
+    };
   });
+
   const issues: ScaleIssue[] = [];
   const solidPosition = fit.solid.step + 1;
-  const fixed = (i: number) =>
-    steps[i]!.source === "override" || (steps[i]!.position === solidPosition && !options.adjustSolid);
+  const solidIndex = steps.findIndex((s) => s.position === solidPosition);
+  const solidCategory = steps[solidIndex]?.category;
+  const fixed = (i: number) => steps[i]!.source === "override" || (i === solidIndex && !options.adjustSolid);
+  const limitsOf = (i: number) => categories[steps[i]!.category]!.limits ?? [];
   const targets = (limit: Limit) =>
     limit.against === "background" ? [backdrop] : steps.filter((s) => s.category === limit.against).map((s) => s.rendered.parsed);
-  const worst = (color: Color, limit: Limit) => Math.min(...targets(limit).map((t) => limitContrast(color, t, limit)));
-  const limitsOf = (i: number) => categories[steps[i]!.category]?.limits ?? [];
-  for (const [name, category] of Object.entries(categories)) {
-    for (const limit of category.limits ?? []) {
-      if (limit.against !== "background" && !categories[limit.against]) {
-        throw new Error(`A limit of category "${name}" is against an unknown category "${limit.against}"`);
-      }
-    }
-  }
+  const worst = (color: Color, limit: Limit, against: readonly Color[]) =>
+    Math.min(...against.map((t) => contrast(color, t, limit.model ?? "wcag")));
+  const move = (i: number, lch: Lch) => {
+    const step = steps[i]!;
+    step.lch = lch;
+    step.rendered = render(toColor(lch), gamut, under);
+    step.source = "adjusted";
+  };
 
-  // 1. Contrast limits: limits against the background first, then limits against other categories.
-  const lighter = context.mode === "dark";
+  // 1. Contrast limits: the smallest lightness change, in either direction, that passes all limits of the step.
   const correct = (i: number) => {
     const step = steps[i]!;
-    const failing = limitsOf(i).filter((limit) => worst(step.rendered.parsed, limit) < limit.min);
-    if (failing.length === 0 || fixed(i)) return;
+    if (fixed(i)) return;
+    const limits = limitsOf(i);
+    const against = limits.map(targets);
+    const failing = limits.flatMap((limit, k) => {
+      const achieved = worst(step.rendered.parsed, limit, against[k]!);
+      return achieved < limit.min ? [{ limit, achieved }] : [];
+    });
+    if (failing.length === 0) return;
     const passes = (l: number) => {
-      const r = renderLch({ ...step.lch, l });
-      return limitsOf(i).every((limit) => worst(r.parsed, limit) >= limit.min) ? r : undefined;
+      const color = shown(toColor({ ...step.lch, l }), gamut);
+      return limits.every((limit, k) => worst(color, limit, against[k]!) >= limit.min);
     };
-    // Move away from the background: darker in light mode, lighter in dark mode.
-    const end = lighter ? 1 : 0;
-    if (!passes(end)) return;
-    let near = step.lch.l;
-    let far = end;
-    for (let k = 0; k < SEARCH; k++) {
-      const mid = (near + far) / 2;
-      if (passes(mid)) far = mid;
-      else near = mid;
-    }
-    const before = step.rendered;
-    step.lch = { ...step.lch, l: far };
-    step.rendered = passes(far)!;
-    step.source = "adjusted";
+    const search = (end: number) => {
+      if (!passes(end)) return undefined;
+      let near = step.lch.l;
+      let far = end;
+      for (let k = 0; k < SEARCH; k++) {
+        const mid = (near + far) / 2;
+        if (passes(mid)) far = mid;
+        else near = mid;
+      }
+      return far;
+    };
+    const found = [search(0), search(1)].filter((l) => l !== undefined);
+    if (found.length === 0) return;
+    const l = found.reduce((a, b) => (Math.abs(a - step.lch.l) <= Math.abs(b - step.lch.l) ? a : b));
+    move(i, { ...step.lch, l });
     issues.push({
       code: "adjusted",
       cause: "contrast",
       step: i + 1,
       category: step.category,
-      from: before.color,
-      limit: failing[0]!,
-      achieved: worst(before.parsed, failing[0]!),
+      from: step.ladder,
+      limits: failing.map((f) => f.limit),
+      achieved: failing.map((f) => f.achieved),
     });
   };
-  const byAgainst = (background: boolean) =>
+
+  // The solid step first; the other solid steps keep their lightness gap to it, then meet their own limits.
+  if (solidIndex >= 0) {
+    const before = steps[solidIndex]!.lch.l;
+    correct(solidIndex);
+    const shift = steps[solidIndex]!.lch.l - before;
+    if (shift !== 0) {
+      steps.forEach((step, i) => {
+        if (step.category !== solidCategory || i === solidIndex || step.source === "override") return;
+        move(i, { ...step.lch, l: step.lch.l + shift });
+        issues.push({ code: "adjusted", cause: "solid", step: i + 1, category: step.category, from: step.ladder });
+      });
+    }
+  }
+  // Then limits against the background, then limits against other categories.
+  const pass = (background: boolean) =>
     steps.forEach((_, i) => {
-      if (limitsOf(i).some((limit) => (limit.against === "background") === background)) correct(i);
+      if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "background") === background)) correct(i);
     });
-  byAgainst(true);
-  byAgainst(false);
+  pass(true);
+  pass(false);
 
   // 2. Order: outside the solid category, a step must not be nearer to the background than the step before it.
-  const solidCategory = steps.find((s) => s.position === solidPosition)?.category;
+  const lighter = context.mode === "dark";
   let previous: number | undefined;
   steps.forEach((step, i) => {
     if (step.category === solidCategory) return;
     if (previous !== undefined && step.source !== "override") {
       const before = steps[previous]!.lch.l;
       if (lighter ? step.lch.l < before : step.lch.l > before) {
-        issues.push({ code: "adjusted", cause: "order", step: i + 1, category: step.category, from: step.rendered.color });
-        step.lch = { ...step.lch, l: before };
-        step.rendered = renderLch(step.lch);
-        step.source = "adjusted";
+        move(i, { ...step.lch, l: before });
+        issues.push({ code: "adjusted", cause: "order", step: i + 1, category: step.category, from: step.ladder });
       }
     }
     previous = i;
@@ -295,12 +350,20 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
 
   // Limits that still fail.
   steps.forEach((step, i) => {
-    for (const limit of limitsOf(i)) {
-      const achieved = worst(step.rendered.parsed, limit);
-      if (achieved >= limit.min) continue;
-      const reason = step.source === "override" ? "override" : fixed(i) ? "input" : "unreachable";
-      issues.push({ code: "contrast", reason, step: i + 1, category: step.category, limit, achieved });
-    }
+    const failing = limitsOf(i).flatMap((limit) => {
+      const achieved = worst(step.rendered.parsed, limit, targets(limit));
+      return achieved < limit.min ? [{ limit, achieved }] : [];
+    });
+    if (failing.length === 0) return;
+    const reason = step.source === "override" ? "override" : fixed(i) ? "input" : "unreachable";
+    issues.push({
+      code: "contrast",
+      reason,
+      step: i + 1,
+      category: step.category,
+      limits: failing.map((f) => f.limit),
+      achieved: failing.map((f) => f.achieved),
+    });
   });
 
   return {

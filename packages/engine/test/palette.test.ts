@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
-import type { PaletteResult as Result } from "../src/index.ts";
+import { diagnosticsOf } from "./helpers.ts";
 
-/** The distance diagnostics of a result. */
-const near = (result: Result) => result.diagnostics.filter((d) => d.code === "distance");
+const near = (result: Parameters<typeof diagnosticsOf>[0]) => diagnosticsOf(result, "distance");
 import Color from "colorjs.io";
 import { deficiencies, definePalette, fix, relate, simulate, spread, type ReferenceBase } from "../src/index.ts";
 

@@ -4,6 +4,7 @@ export {
   radix12,
   radixCategories,
   sampleShape,
+  validateCategories,
   type Categories,
   type Category,
   type Limit,
@@ -12,6 +13,7 @@ export {
 } from "./shape.ts";
 export { createScale, type Context, type Gamut, type ScaleIssue, type ScaleOptions, type ScaleResult, type Step } from "./scale.ts";
 export {
+  applyFix,
   applyPatch,
   definePalette,
   fix,
@@ -19,6 +21,7 @@ export {
   spread,
   type Config,
   type Diagnostic,
+  type Fix,
   type Patch,
   type FixRule,
   type Palette,

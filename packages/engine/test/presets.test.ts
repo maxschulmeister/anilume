@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
-import type { PaletteResult as Result } from "../src/index.ts";
+import { diagnosticsOf } from "./helpers.ts";
 
-/** The distance diagnostics of a result. */
-const near = (result: Result) => result.diagnostics.filter((d) => d.code === "distance");
+const near = (result: Parameters<typeof diagnosticsOf>[0]) => diagnosticsOf(result, "distance");
 import { categorical, definePalette, fix, neutral, semantics, type PaletteResult } from "../src/index.ts";
 
 const brand = { hue: fix(264), chroma: fix(0.2), lightness: fix(0.55) };

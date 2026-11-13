@@ -48,7 +48,7 @@ test("a step below its limit moves by the smallest change that passes", () => {
   // One 8-bit step darker would still pass if the change were not the smallest.
   expect(steps[3]!.contrast.wcag).toBeLessThan(12.5);
   expect(issues).toEqual([
-    expect.objectContaining({ code: "adjusted", step: 4, cause: "contrast", from: ladder.color, achieved: expect.closeTo(onWhite(ladder.color), 6) }),
+    expect.objectContaining({ code: "adjusted", step: 4, cause: "contrast", from: ladder.color, achieved: [expect.closeTo(onWhite(ladder.color), 6)] }),
   ]);
 });
 
@@ -95,4 +95,39 @@ test("a step that a correction passes moves too, so the steps keep their order",
   const { steps, issues } = make(split);
   expect(steps[4]!.oklch[0]).toBeLessThanOrEqual(steps[3]!.oklch[0]);
   expect(issues).toContainEqual(expect.objectContaining({ code: "adjusted", step: 5, cause: "order" }));
+});
+
+test("a limit against a category on the far side moves the step the other way", () => {
+  // The text steps are dark, so the surface steps must get lighter to reach 8 against them.
+  const { steps, issues } = make({ ...plain, surface: { ...plain.surface, limits: [{ against: "text", min: 8 }] } });
+  expect(issues.filter((issue) => issue.code === "contrast")).toEqual([]);
+  expect(steps[1]!.oklch[0]).toBeGreaterThan(make(plain).steps[1]!.oklch[0]);
+});
+
+test("the steps after an override follow its lightness", () => {
+  const { steps, issues } = make(plain, { overrides: { "4": "#000000" } });
+  expect(steps[4]!.oklch[0]).toBeLessThanOrEqual(steps[3]!.oklch[0]);
+  expect(issues).toContainEqual(expect.objectContaining({ code: "adjusted", step: 5, cause: "order" }));
+});
+
+test("when the solid step moves, the other solid steps keep their gap to it", () => {
+  const categories = {
+    surface: { range: [1, 2], main: 1 },
+    solid: { range: [3, 4], main: 3, limits: [{ against: "background", min: 7 }] },
+    text: { range: [5, 5], main: 5 },
+  } as const satisfies Categories;
+  const ladder = make(categories).steps;
+  const { steps } = make(categories, { adjustSolid: true });
+  const gap = (s: typeof steps) => s[3]!.oklch[0] - s[2]!.oklch[0];
+  expect(gap(steps)).toBeCloseTo(gap(ladder), 2);
+  expect(steps[2]!.contrast.wcag).toBeGreaterThanOrEqual(7);
+});
+
+test("wrong limits and overrides are errors", () => {
+  expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "text", min: 2 }] } })).toThrow("against its own category");
+  expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "border", min: 2 }] } })).toThrow('unknown category "border"');
+  expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "background", min: 2, model: "x" as never }] } })).toThrow(
+    'unknown model "x"',
+  );
+  expect(() => make(plain, { overrides: { "9": "#000000" } })).toThrow('Override "9" is not a step number from 1 to 5');
 });

@@ -1,9 +1,8 @@
+import { radixBase } from "@color/base-radix";
 import Color from "colorjs.io";
 import { expect, test } from "vitest";
-import { applyPatch, contrast, definePalette, fix, radixCategories, type Config, type PaletteResult } from "../src/index.ts";
-
-const of = (result: PaletteResult, code: string, palette: string) =>
-  result.diagnostics.filter((d) => d.code === code && d.palettes.includes(palette));
+import { applyFix, applyPatch, contrast, definePalette, fix, radixCategories, relate, type Categories, type Config } from "../src/index.ts";
+import { diagnosticsOf as of } from "./helpers.ts";
 
 // Radix amber: a light solid color, below WCAG 3 on white.
 const amberConfig: Config = {
@@ -14,10 +13,14 @@ const amberConfig: Config = {
 test("a failed limit on the input color is a warning, and its fix lets the engine adjust the solid step", () => {
   const result = definePalette(amberConfig);
   const [failed] = of(result, "contrast", "amber").filter((d) => d.mode === "light" && d.step === 9);
-  expect(failed).toMatchObject({ severity: "warning", gamut: "srgb", fix: { patch: { path: ["palettes", "amber", "adjust"], value: true } } });
+  expect(failed).toMatchObject({
+    severity: "warning",
+    gamuts: ["p3", "srgb"],
+    fix: { patches: [{ path: ["palettes", "amber", "adjust"], value: true }] },
+  });
   expect(result.palettes[0]!.scales.light!.srgb[8]!.color).toBe("#ffc53d");
 
-  const fixed = definePalette(applyPatch(amberConfig, failed!.fix.patch));
+  const fixed = definePalette(applyFix(amberConfig, failed!.fix));
   expect(of(fixed, "contrast", "amber")).toEqual([]);
   expect(fixed.palettes[0]!.scales.light!.srgb[8]!.contrast.wcag).toBeGreaterThanOrEqual(3);
 });
@@ -35,10 +38,10 @@ test("a corrected step is a warning, and its fix lowers the limit to the ladder 
   const step11 = result.palettes[0]!.scales.light!.srgb[10]!;
   expect(step11).toMatchObject({ source: "adjusted" });
   expect(step11.contrast.wcag).toBeGreaterThanOrEqual(4.5);
-  const [adjusted] = of(result, "adjusted", "orange").filter((d) => d.mode === "light" && d.gamut === "srgb" && d.step === 11);
+  const [adjusted] = of(result, "adjusted", "orange").filter((d) => d.mode === "light" && d.step === 11);
   expect(adjusted!.fix.label).toMatch(/^Lower the limit of "text" to 4\.3/);
 
-  const relaxed = definePalette(applyPatch(config, adjusted!.fix.patch));
+  const relaxed = definePalette(applyFix(config, adjusted!.fix));
   expect(relaxed.palettes[0]!.scales.light!.srgb[10]!.source).toBe("ladder");
 });
 
@@ -56,9 +59,29 @@ test("the fix of a distance warning lets the engine choose the hue", () => {
   const config: Config = {
     palettes: { red: { hue: fix(25), chroma: fix(0.2), lightness: fix(0.6) }, crimson: { hue: fix(20), chroma: fix(0.2), lightness: fix(0.6) } },
   };
-  const [near] = definePalette(config).diagnostics.filter((d) => d.code === "distance");
-  expect(near!.fix.patch).toEqual({ path: ["palettes", "crimson", "hue"], value: { rule: "spread" } });
-  expect(definePalette(applyPatch(config, near!.fix.patch)).diagnostics.filter((d) => d.code === "distance")).toEqual([]);
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix.patches).toEqual([{ path: ["palettes", "crimson", "hue"], value: { rule: "spread" } }]);
+  expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the distance fix frees the palette that others do not follow", () => {
+  const config: Config = {
+    palettes: { a: { hue: relate("b"), chroma: fix(0.2), lightness: fix(0.6) }, b: { hue: fix(25), chroma: fix(0.2), lightness: fix(0.62) } },
+  };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix.patches[0]!.path).toEqual(["distance", "minimum"]);
+  expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the fixes of all diagnostics can be applied one after another", () => {
+  const config: Config = {
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] } },
+    palettes: { orange: { color: "#f76a15" }, amber: { color: "#ffc53d", adjust: true } },
+  };
+  const result = definePalette(config);
+  expect(result.diagnostics.length).toBeGreaterThan(2);
+  const fixed = result.diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
+  expect(definePalette(fixed).diagnostics.filter((d) => d.code !== "adjusted" || d.limits)).toEqual([]);
 });
 
 test("applyPatch sets and removes values without changing the input", () => {
@@ -70,16 +93,11 @@ test("applyPatch sets and removes values without changing the input", () => {
   expect(config).toEqual({ palettes: { a: { color: "red", overrides: { light: { "1": "#fff" } } } } });
 });
 
-// The step 9 colors of the 23 Radix color scales and a gray.
-const radixSolids = {
-  tomato: "#e54d2e", red: "#e5484d", ruby: "#e54666", crimson: "#e93d82", pink: "#d6409f", plum: "#ab4aba",
-  purple: "#8e4ec6", violet: "#6e56cf", iris: "#5b5bd6", indigo: "#3e63dd", blue: "#0090ff", cyan: "#00a2c7",
-  teal: "#12a594", jade: "#29a383", green: "#30a46c", grass: "#46a758", brown: "#ad7f58", orange: "#f76b15",
-  sky: "#7ce2fe", mint: "#86ead4", lime: "#bdee63", yellow: "#ffe629", amber: "#ffc53d", gray: "#8d8d8d",
-};
+// The step 9 colors of the 29 Radix scales.
+const radixSolids = Object.fromEntries(radixBase.scales.map((scale) => [scale.name, scale.light[radixBase.solid.step]!]));
 
 test("each declared contrast pair passes or shows in the diagnostics, in both modes and both gamuts", () => {
-  const categories = {
+  const categories: Categories = {
     ...radixCategories,
     border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 1.5 }] },
     solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] },
@@ -91,7 +109,7 @@ test("each declared contrast pair passes or shows in the diagnostics, in both mo
         { against: "component", min: 60, model: "apca" },
       ],
     },
-  } as const;
+  };
   const palettes = Object.fromEntries(
     Object.entries(radixSolids).map(([name, color], i) => [
       name,
@@ -107,7 +125,7 @@ test("each declared contrast pair passes or shows in the diagnostics, in both mo
       for (const gamut of ["srgb", "p3"] as const) {
         const steps = palette.scales[mode]![gamut];
         steps.forEach((step, i) => {
-          const limits = categories[step.category as keyof typeof categories].limits ?? [];
+          const limits = categories[step.category]!.limits ?? [];
           for (const limit of limits) {
             const targets =
               limit.against === "background" ? [contexts[mode]] : steps.filter((s) => s.category === limit.against).map((s) => s.color);
@@ -116,7 +134,13 @@ test("each declared contrast pair passes or shows in the diagnostics, in both mo
               const value = contrast(new Color(step.color), new Color(target), limit.model ?? "wcag");
               if (value >= limit.min) continue;
               const reported = result.diagnostics.some(
-                (d) => d.code === "contrast" && d.palettes[0] === palette.name && d.mode === mode && d.gamut === gamut && d.step === i + 1,
+                (d) =>
+                  d.code === "contrast" &&
+                  d.palettes[0] === palette.name &&
+                  d.mode === mode &&
+                  d.gamuts!.includes(gamut) &&
+                  d.step === i + 1 &&
+                  d.limits!.includes(limit),
               );
               expect([palette.name, mode, gamut, i + 1, limit.against, reported]).toEqual([palette.name, mode, gamut, i + 1, limit.against, true]);
             }
