@@ -244,6 +244,9 @@ importers:
 
   packages/engine:
     dependencies:
+      '@color/base-radix':
+        specifier: workspace:*
+        version: link:../base-radix
       colorjs.io:
         specifier: ^0.7.1
         version: 0.7.1

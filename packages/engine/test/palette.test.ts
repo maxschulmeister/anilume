@@ -1,0 +1,135 @@
+import { expect, test } from "vitest";
+import Color from "colorjs.io";
+import { deficiencies, definePalette, fix, relate, simulate, spread, type ReferenceBase } from "../src/index.ts";
+
+const solid = (result: ReturnType<typeof definePalette>, name: string) => {
+  const palette = result.palettes.find((p) => p.name === name);
+  if (!palette) throw new Error(`No palette ${name}`);
+  return palette.solid;
+};
+
+test("fix sets hue, chroma and lightness of the solid step", () => {
+  const result = definePalette({ palettes: { brand: { hue: fix(264), chroma: fix(0.19), lightness: fix(0.55) } } });
+  expect(solid(result, "brand")).toEqual({ l: 0.55, c: 0.19, h: 264 });
+});
+
+test("each palette has the radix-12 steps in light and dark, in sRGB and P3", () => {
+  const [brand] = definePalette({ palettes: { brand: { color: "#3d63dd" } } }).palettes;
+  for (const mode of ["light", "dark"] as const) {
+    for (const gamut of ["srgb", "p3"] as const) {
+      expect(brand!.scales[mode][gamut]).toHaveLength(12);
+    }
+  }
+  expect(brand!.scales.light.srgb[8]!.color).toBe("#3d63dd");
+  expect(brand!.kind).toBe("color");
+});
+
+test("relate follows another palette with an offset or a factor", () => {
+  const result = definePalette({
+    palettes: {
+      brand: { hue: fix(264), chroma: fix(0.2), lightness: fix(0.55) },
+      accent: { hue: relate("brand", { offset: 120 }), chroma: relate("brand", { factor: 0.5 }), lightness: relate("brand") },
+      wrap: { hue: relate("accent", { offset: 30 }), chroma: fix(0.1), lightness: fix(0.6) },
+    },
+  });
+  expect(solid(result, "accent")).toEqual({ l: 0.55, c: 0.1, h: 24 });
+  expect(solid(result, "wrap").h).toBe(54);
+});
+
+test("a changed parent changes its related palettes", () => {
+  const config = (hue: number) => ({
+    palettes: {
+      brand: { hue: fix(hue), chroma: fix(0.2), lightness: fix(0.55) },
+      neutral: { hue: relate("brand"), chroma: fix(0.01) },
+    },
+  });
+  expect(solid(definePalette(config(264)), "neutral").h).toBe(264);
+  expect(solid(definePalette(config(30)), "neutral").h).toBe(30);
+});
+
+test("wrong relations and missing rules are errors", () => {
+  expect(() => definePalette({ palettes: { a: { hue: relate("b") }, b: { hue: relate("a") } } })).toThrow("form a cycle");
+  expect(() => definePalette({ palettes: { a: { hue: relate("x") } } })).toThrow('relates to an unknown palette "x"');
+  expect(() =>
+    definePalette({ palettes: { s: { hue: spread({ count: 3 }) }, a: { hue: relate("s") } } }),
+  ).toThrow('relates to "s", which has a count');
+  expect(() => definePalette({ palettes: { a: { color: "red", hue: fix(1) } } })).toThrow("has a color and rules");
+  expect(() => definePalette({ palettes: { a: { chroma: fix(0.1) } } })).toThrow("needs a hue rule or a color");
+});
+
+// Two color scales and one gray scale with 3 steps; step 2 is the solid step.
+const small: ReferenceBase = {
+  name: "small",
+  solid: { step: 1, follow: [] },
+  background: { light: "#ffffff" },
+  scales: [
+    { name: "red", kind: "color", light: ["oklch(0.95 0.02 30)", "oklch(0.6 0.2 30)", "oklch(0.3 0.1 30)"] },
+    { name: "blue", kind: "color", light: ["oklch(0.95 0.02 250)", "oklch(0.5 0.15 250)", "oklch(0.3 0.1 250)"] },
+    { name: "gray", kind: "gray", light: ["oklch(0.97 0 0)", "oklch(0.65 0.01 250)", "oklch(0.25 0 0)"] },
+  ],
+};
+const shape = { all: 3 };
+const categories = { all: { range: [1, 3], main: 2 } } as const;
+
+test("without a rule, chroma and lightness take the natural solid of the base at the hue", () => {
+  const result = definePalette({ shape, categories, palettes: { blue: { hue: fix(250) }, neutral: { hue: fix(250), chroma: fix(0.01) } } }, { base: small });
+  expect(solid(result, "blue")).toEqual({ l: 0.5, c: 0.15, h: 250 });
+  // A chroma below 0.04 uses the gray scales, so the natural lightness is the gray solid.
+  expect(solid(result, "neutral").l).toBeCloseTo(0.65, 6);
+  expect(result.palettes.map((p) => p.kind)).toEqual(["color", "gray"]);
+  expect(Object.keys(result.palettes[0]!.scales)).toEqual(["light"]);
+});
+
+const red = { hue: fix(25), chroma: fix(0.2), lightness: fix(0.6) };
+
+test("spread places a value inside its range, as far as possible from the other palettes", () => {
+  const result = definePalette({ palettes: { red, other: { hue: spread({ range: [0, 60] }), chroma: fix(0.2), lightness: fix(0.6) } } });
+  // The hue farthest from 25 inside 0 to 60 is the far end.
+  expect(solid(result, "other").h).toBeCloseTo(60, 0);
+});
+
+test("a hue range can wrap past 360", () => {
+  const result = definePalette({ palettes: { red, other: { hue: spread({ range: [300, 20] }), chroma: fix(0.2), lightness: fix(0.6) } } });
+  const h = solid(result, "other").h;
+  expect(h >= 300 || h <= 20).toBe(true);
+});
+
+test("spread also works on lightness", () => {
+  const result = definePalette({
+    palettes: { a: { hue: fix(250), chroma: fix(0.1), lightness: fix(0.75) }, b: { hue: fix(250), chroma: fix(0.1), lightness: spread({ range: [0.3, 0.8] }) } },
+  });
+  expect(solid(result, "b").l).toBeCloseTo(0.3, 2);
+});
+
+test("a count makes that many palettes, spread apart", () => {
+  const result = definePalette({ palettes: { series: { hue: spread({ count: 6 }), shape: { solid: 1, text: 1 } } } });
+  expect(result.palettes.map((p) => [p.name, p.source])).toEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => [`series-${i}`, "series"]),
+  );
+  expect(result.palettes[0]!.scales.light.srgb.map((step) => step.category)).toEqual(["solid", "text"]);
+  expect(result.warnings).toEqual([]);
+});
+
+test("the result is repeatable", () => {
+  const config = { palettes: { red, a: { hue: spread() }, b: { hue: spread({ range: [100, 200] }) } } };
+  expect(definePalette(config).palettes.map((p) => p.solid)).toEqual(definePalette(config).palettes.map((p) => p.solid));
+});
+
+test("with deficiencies, spread keeps palettes apart for protan, deutan and tritan vision too", () => {
+  const config = (withDeficiencies: boolean) => ({
+    spread: { deficiencies: withDeficiencies },
+    palettes: { red, other: { hue: spread({ range: [90, 180] }), chroma: fix(0.2), lightness: fix(0.6) } },
+  });
+  const seen = (result: ReturnType<typeof definePalette>) => {
+    const [a, b] = result.palettes.map((p) => new Color("oklch", [p.solid.l, p.solid.c, p.solid.h]).to("srgb").toGamut({ method: "css" }));
+    return Math.min(...deficiencies.map((d) => simulate(a!, d).deltaE2000(simulate(b!, d))));
+  };
+  expect(seen(definePalette(config(true)))).toBeGreaterThan(seen(definePalette(config(false))) + 1);
+});
+
+test("palettes nearer than the minimum distance get a warning", () => {
+  const result = definePalette({ palettes: { red, crimson: { hue: fix(20), chroma: fix(0.2), lightness: fix(0.6) }, blue: { color: "#0090ff" } } });
+  expect(result.warnings).toHaveLength(1);
+  expect(result.warnings[0]).toMatchObject({ type: "distance", palettes: ["red", "crimson"], minimum: 10 });
+  expect(result.warnings[0]!.distance).toBeLessThan(10);
+});

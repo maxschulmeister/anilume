@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 3 are done.
+Status: in progress. Phases 0 to 4 are done.
 
 ## Goal
 
@@ -139,6 +139,13 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 4
+
+- Rules are plain objects (`fix`, `relate`, `spread` make them), so a JSON config can hold them. A `color` shorthand fixes all three properties. Without a rule, chroma and lightness take the natural solid of the base at the hue (the inverse-distance mean of the reference solids by hue). A palette with an OKLCH chroma below 0.04 uses the gray reference scales.
+- Each solid is a function of the spread values: fix, relate (value * factor + offset, recursive, with cycle detection) and the natural defaults. Relate to a palette with a count is an error.
+- Spread: a repeatable coordinate search (36 candidates per variable, 4 rounds on finer grids) that raises the smallest CIEDE2000 distance between the sRGB-mapped solids, then the mean. With `deficiencies`, the distance is the smallest over normal, protan, deutan and tritan vision (Machado 2009, full severity). Pairs nearer than the minimum (default 10) get a warning.
+- Presets: `neutral.pure`, `neutral.tinted`, `neutral.harmonic`; `semantics.classic` (red, amber, green, blue), `semantics.withoutRedGreen` (orange, yellow, blue, purple); `categorical(count)`, which also spreads lightness above 8 colors.
 
 ## Facts from phase 3
 
