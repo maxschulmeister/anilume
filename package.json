@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "scripts": {
+    "dev": "pnpm --filter @color/web dev",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"
   },
