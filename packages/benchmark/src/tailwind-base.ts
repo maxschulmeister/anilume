@@ -11,6 +11,7 @@ const notScales = ["inherit", "current", "transparent", "black", "white"];
 export const tailwindBase: ReferenceBase = {
   name: "tailwind",
   solid: { step: 5, follow: [] },
+  background: { light: "#ffffff" },
   scales: Object.entries(colors)
     .filter(([name]) => !notScales.includes(name))
     .map(([name, shades]) => ({

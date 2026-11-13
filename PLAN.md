@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 2 are done.
+Status: in progress. Phases 0 to 3 are done.
 
 ## Goal
 
@@ -139,6 +139,13 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 3
+
+- Radix category presets, in 1-based step positions: background 1 to 2 (main 1), component 3 to 5 (main 3), border 6 to 8 (main 7), solid 9 to 10 (main 9), text 11 to 12 (main 11, the colored text step).
+- A base declares the background that its scales were made for (Radix: #ffffff and #111111). For another background, the ladder steps move by the lightness difference, with a weight of (1 - position along the ladder) squared. The solid step and the steps that follow it do not move.
+- Colors are mapped into the gamut with the CSS method. The alpha color is the smallest alpha over the background, in the encoded RGB of the gamut, rounded up to the output precision.
+- `radix-12` from step 9 gives each Radix scale back: mean 0.056 light, 0.048 dark, worst 0.60. The check passes.
 
 ## Facts from phase 2
 

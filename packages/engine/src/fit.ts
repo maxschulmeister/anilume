@@ -9,7 +9,7 @@ export interface FitOptions {
   readonly space?: FitSpace;
 }
 
-interface Lch {
+export interface Lch {
   /** Lightness, divided by the lightness of white. */
   readonly l: number;
   readonly c: number;
@@ -38,7 +38,10 @@ export interface FittedBase {
   readonly space: FitSpace;
   /** Lightness of white in the fit space. */
   readonly white: number;
+  /** The number of steps of each reference scale. */
+  readonly steps: number;
   readonly solid: ReferenceBase["solid"];
+  readonly background: ReferenceBase["background"];
   readonly modes: Record<Mode, readonly FittedScale[]>;
 }
 
@@ -60,9 +63,9 @@ const POWER = 3;
 const ACHROMATIC = 1e-4;
 
 const DEGREES = Math.PI / 180;
-const hueDifference = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
+export const hueDifference = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
-function toLch(css: string, space: FitSpace, white: number): Lch {
+export function toLch(css: string, space: FitSpace, white: number): Lch {
   const color = new Color(css);
   const [l, c, h] = color.to(space).coords;
   const achromatic = !(color.to("oklch").coords[1]! > ACHROMATIC);
@@ -97,6 +100,7 @@ function validate(base: ReferenceBase) {
     }
   }
   const dark = base.scales.some((scale) => scale.dark);
+  if (dark && !base.background.dark) throw new Error("The base has dark scales but no dark background");
   for (const scale of base.scales) {
     if (dark && !scale.dark) throw new Error(`Scale ${scale.name} has no dark mode, but other scales have one`);
     for (const mode of ["light", "dark"] as const) {
@@ -122,7 +126,14 @@ export function fitBase(base: ReferenceBase, options: FitOptions = {}): FittedBa
       if (!result) fitted.set(key, (result = fitScale(steps, scale.kind, base.solid.step, space, white)));
       return [result];
     });
-  return { space, white, solid: base.solid, modes: { light: fitMode("light"), dark: fitMode("dark") } };
+  return {
+    space,
+    white,
+    steps: base.scales[0]?.light.length ?? 0,
+    solid: base.solid,
+    background: base.background,
+    modes: { light: fitMode("light"), dark: fitMode("dark") },
+  };
 }
 
 function weights(scales: readonly FittedScale[], input: Lch): number[] {
@@ -137,7 +148,7 @@ function weights(scales: readonly FittedScale[], input: Lch): number[] {
 }
 
 /** The weighted steps of a scale, in the fit space. */
-function weightedSteps(fit: FittedBase, input: ScaleInput): Lch[] {
+export function weightedSteps(fit: FittedBase, input: ScaleInput): Lch[] {
   const scales = fit.modes[input.mode].filter((scale) => scale.kind === input.kind);
   if (scales.length === 0) throw new Error(`The base has no ${input.kind} scales in ${input.mode} mode`);
 
