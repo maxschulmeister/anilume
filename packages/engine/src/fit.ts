@@ -1,3 +1,4 @@
+import Color from "colorjs.io";
 import type { Mode, ReferenceBase, ReferenceScale, ScaleKind } from "./base.ts";
 import { fromLch, hueDifference, toLch, whiteLightness, type FitSpace, type Lch } from "./lch.ts";
 
@@ -141,7 +142,9 @@ export function weightedSteps(fit: FittedBase, input: ScaleInput): Lch[] {
   const scales = fit.modes[input.mode]?.scales.filter((scale) => scale.kind === input.kind) ?? [];
   if (scales.length === 0) throw new Error(`The base has no ${input.kind} scales in ${input.mode} mode`);
 
-  const solid = toLch(input.solid, fit.space, fit.white);
+  const color = new Color(input.solid);
+  if (color.alpha !== 1) throw new Error(`The solid color ${input.solid} must be opaque`);
+  const solid = toLch(color, fit.space, fit.white);
   const w = weights(scales, solid);
   const total = w.reduce((a, b) => a + b, 0);
   const mean = (value: (scale: FittedScale, step: FittedStep) => number, k: number) =>

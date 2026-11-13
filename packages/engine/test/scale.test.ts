@@ -60,10 +60,11 @@ const ladder: ReferenceBase = {
 };
 
 test.each([
-  // The background is 0.1 darker than the reference. The shift is 0.1 times (1 - k / 4) squared: 1, 0.5625, solid, 0.0625, 0.
-  { mode: "light", background: "oklch(0.9 0 0)", expected: [0.85, 0.7938, 0.6, 0.3938, 0.2] },
-  // The background is 0.1 lighter than the reference.
-  { mode: "dark", background: "oklch(0.3 0 0)", expected: [0.35, 0.4063, 0.6, 0.8063, 0.95] },
+  // The background is 0.1 darker than the reference white. A step moves by -0.1 * u^2,
+  // with u = (l - 0.2) / (1 - 0.2): 0.9375, 0.8125, solid, 0.25, 0.
+  { mode: "light", background: "oklch(0.9 0 0)", expected: [0.8621, 0.784, 0.6, 0.3938, 0.2] },
+  // The background is 0.1 lighter than the reference. u = (l - 0.95) / (0.2 - 0.95): 0.9333, 0.8, solid, 0.2, 0.
+  { mode: "dark", background: "oklch(0.3 0 0)", expected: [0.3371, 0.414, 0.6, 0.804, 0.95] },
 ] as const)("another background in $mode mode moves the steps near it and keeps the solid step", ({ mode, background, expected }) => {
   const scale = createScale(fitBase(ladder), {
     solid: "oklch(0.6 0 0)", kind: "gray", shape: { all: 5 }, categories: { all: { range: [1, 5], main: 3 } },
@@ -110,7 +111,9 @@ test("the alpha color over the background gives the color", () => {
         const under = new Color(background).to(gamut).coords;
         const blended = alpha.coords.map((c, i) => under[i]! * (1 - alpha.alpha!) + c! * alpha.alpha!);
         const target = new Color(step.color).to(gamut).coords;
-        blended.forEach((c, i) => expect(c).toBeCloseTo(target[i]!, 2));
+        // Within half an output unit: 1/255 for hex, 1e-4 for display-p3.
+        const unit = gamut === "srgb" ? 1 / 255 : 1e-4;
+        blended.forEach((c, i) => expect(Math.abs(c - target[i]!)).toBeLessThanOrEqual(unit / 2 + 1e-9));
       }
     }
   }
@@ -120,4 +123,22 @@ test("a position outside the ladder is an error", () => {
   expect(() =>
     createScale(fit, { solid: "red", kind: "color", shape: { all: 1 }, categories: { all: { range: [0, 4], main: 4 } }, context: light }),
   ).toThrow("Position 4 of category \"all\" is outside the ladder of 3 steps");
+});
+
+test("between a step without chroma and a colored step, the hue is the hue of the colored step", () => {
+  const base: ReferenceBase = {
+    ...ladder,
+    solid: { step: 1, follow: [] },
+    scales: [{ name: "c", kind: "color", light: ["oklch(1 0 0)", "oklch(0.6 0.1 120)", "oklch(0.3 0.05 120)"] }],
+  };
+  const [, middle] = createScale(fitBase({ ...base, background: { light: "oklch(1 0 0)" } }), {
+    solid: "oklch(0.6 0.1 120)", kind: "color", shape: { all: 5 }, categories: { all: { range: [1, 3], main: 2 } }, context: light,
+  });
+  expect(middle!.oklch[2]).toBeCloseTo(120, 0);
+});
+
+test("a solid color that is not opaque is an error", () => {
+  expect(() =>
+    createScale(fit, { solid: "transparent", kind: "color", shape: { all: 1 }, categories, context: light }),
+  ).toThrow("The solid color transparent must be opaque");
 });

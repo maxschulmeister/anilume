@@ -1,7 +1,7 @@
 import Color from "colorjs.io";
 import type { Mode, ScaleKind } from "./base.ts";
 import { weightedSteps, type FittedBase } from "./fit.ts";
-import { fromLch, hueDifference, toLch, type Lch } from "./lch.ts";
+import { fromLch, toLch, type Lch } from "./lch.ts";
 import { sampleShape, type Categories, type Shape } from "./shape.ts";
 
 export type Gamut = "srgb" | "p3";
@@ -77,13 +77,22 @@ function toAlpha(target: readonly number[], background: readonly number[], gamut
   return format(rgb, gamut, alpha);
 }
 
-/** Moves the ladder steps toward a background that differs from the reference background. The shift fades out along the ladder. */
+/**
+ * Moves the ladder steps toward a background that differs from the reference background.
+ * A step moves by the lightness difference times u squared, where u is 1 at the reference
+ * background and 0 at the far end of the ladder. The weight follows lightness, not position,
+ * so the order of the steps stays for any background on the correct side of the ladder.
+ * The solid step and the steps that follow it do not move.
+ */
 function shiftToBackground(steps: Lch[], fit: FittedBase, background: Lch, mode: Mode): Lch[] {
-  const shift = background.l - fit.modes[mode]!.background.l;
-  const last = steps.length - 1;
-  return steps.map((step, k) =>
-    k === fit.solid.step || fit.solid.follow.includes(k) ? step : { ...step, l: step.l + shift * (1 - k / last) ** 2 },
-  );
+  const reference = fit.modes[mode]!.background.l;
+  const far = steps.at(-1)!.l;
+  const shift = background.l - reference;
+  return steps.map((step, k) => {
+    if (k === fit.solid.step || fit.solid.follow.includes(k)) return step;
+    const u = Math.min(1, Math.max(0, (step.l - far) / (reference - far)));
+    return { ...step, l: step.l + shift * u * u };
+  });
 }
 
 function interpolate(steps: readonly Lch[], position: number): Lch {
@@ -93,7 +102,12 @@ function interpolate(steps: readonly Lch[], position: number): Lch {
   const a = steps[lo]!;
   if (t === 0) return a;
   const b = steps[lo + 1]!;
-  return { l: lerp(a.l, b.l, t), c: lerp(a.c, b.c, t), h: a.h + hueDifference(b.h, a.h) * t, achromatic: a.achromatic };
+  // Interpolate chroma and hue as a point on the chroma plane, so a step without chroma has no hue to add.
+  const rad = Math.PI / 180;
+  const x = lerp(a.c * Math.cos(a.h * rad), b.c * Math.cos(b.h * rad), t);
+  const y = lerp(a.c * Math.sin(a.h * rad), b.c * Math.sin(b.h * rad), t);
+  const c = Math.hypot(x, y);
+  return { l: lerp(a.l, b.l, t), c, h: c > 0 ? Math.atan2(y, x) / rad : a.h, achromatic: a.achromatic && b.achromatic };
 }
 
 /** Renders one step in the gamut of the context, with its alpha color over the background. */

@@ -143,7 +143,10 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Facts from phase 3
 
 - Radix category presets, in 1-based step positions: background 1 to 2 (main 1), component 3 to 5 (main 3), border 6 to 8 (main 7), solid 9 to 10 (main 9), text 11 to 12 (main 11, the colored text step).
-- A base declares the background that its scales were made for (Radix: #ffffff and #111111). For another background, the ladder steps move by the lightness difference, with a weight of (1 - position along the ladder) squared. The solid step and the steps that follow it do not move.
+- A base declares the background that its scales were made for (Radix: #ffffff and #111111). For another background, a ladder step moves by the lightness difference times u squared. u is 1 at the reference background and 0 at the far end of the ladder, measured in lightness. Steps near the background move almost fully, and the text steps move very little. The solid step and the steps that follow it do not move. A weight by position (the first try) put steps 1 and 2 in the wrong order on backgrounds such as #f4f4f5; a test now checks the order on six backgrounds.
+- Between a step without chroma and a colored step, chroma and hue are interpolated on the chroma plane, so the step without chroma adds no hue.
+- Solid colors and backgrounds must be opaque.
+- Not checked: a background on the wrong side of the ladder, for example a dark background in light mode. The steps then lose their order.
 - Colors are mapped into the gamut with the CSS method. The alpha color is the smallest alpha over the background, in the encoded RGB of the gamut, rounded up to the output precision.
 - `radix-12` from step 9 gives each Radix scale back: mean 0.056 light, 0.048 dark, worst 0.60. The check passes.
 
