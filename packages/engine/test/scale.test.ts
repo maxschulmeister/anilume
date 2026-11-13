@@ -60,11 +60,11 @@ const ladder: ReferenceBase = {
 };
 
 test.each([
-  // The background is 0.1 darker than the reference white. A step moves by -0.1 * u^2,
-  // with u = (l - 0.2) / (1 - 0.2): 0.9375, 0.8125, solid, 0.25, 0.
-  { mode: "light", background: "oklch(0.9 0 0)", expected: [0.8621, 0.784, 0.6, 0.3938, 0.2] },
-  // The background is 0.1 lighter than the reference. u = (l - 0.95) / (0.2 - 0.95): 0.9333, 0.8, solid, 0.2, 0.
-  { mode: "dark", background: "oklch(0.3 0 0)", expected: [0.3371, 0.414, 0.6, 0.804, 0.95] },
+  // The reference white moves to 0.9; the solid (0.6) and the far end (0.2) stay.
+  // Steps between the solid and the background scale linearly: 0.6 + (l - 0.6) * 0.3 / 0.4.
+  { mode: "light", background: "oklch(0.9 0 0)", expected: [0.8625, 0.7875, 0.6, 0.4, 0.2] },
+  // The reference 0.2 moves to 0.3: 0.3 + (l - 0.2) * 0.3 / 0.4. Steps past the solid stay.
+  { mode: "dark", background: "oklch(0.3 0 0)", expected: [0.3375, 0.4125, 0.6, 0.8, 0.95] },
 ] as const)("another background in $mode mode moves the steps near it and keeps the solid step", ({ mode, background, expected }) => {
   const scale = createScale(fitBase(ladder), {
     solid: "oklch(0.6 0 0)", kind: "gray", shape: { all: 5 }, categories: { all: { range: [1, 5], main: 3 } },

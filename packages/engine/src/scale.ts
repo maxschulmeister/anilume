@@ -79,20 +79,35 @@ function toAlpha(target: readonly number[], background: readonly number[], gamut
 
 /**
  * Moves the ladder steps toward a background that differs from the reference background.
- * A step moves by the lightness difference times u squared, where u is 1 at the reference
- * background and 0 at the far end of the ladder. The weight follows lightness, not position,
- * so the order of the steps stays for any background on the correct side of the ladder.
- * The solid step and the steps that follow it do not move.
+ * The lightness map is piecewise linear through anchors: the reference background moves to
+ * the background, and the far end of the ladder stays. The solid step stays too, when it is
+ * between the background and the far end before and after the move. Light solid colors
+ * (Radix sky, yellow) sit off the ladder; they lose the anchor when the background passes them.
+ * The map keeps the order of the steps. The solid step and the steps that follow it do not move.
  */
 function shiftToBackground(steps: Lch[], fit: FittedBase, background: Lch, mode: Mode): Lch[] {
   const reference = fit.modes[mode]!.background.l;
+  const solid = steps[fit.solid.step]!.l;
   const far = steps.at(-1)!.l;
-  const shift = background.l - reference;
-  return steps.map((step, k) => {
-    if (k === fit.solid.step || fit.solid.follow.includes(k)) return step;
-    const u = Math.min(1, Math.max(0, (step.l - far) / (reference - far)));
-    return { ...step, l: step.l + shift * u * u };
-  });
+  const between = (x: number, a: number, b: number) => (x - a) * (x - b) < 0;
+  const anchors: [number, number][] = [
+    [reference, background.l],
+    [far, far],
+  ];
+  if (between(solid, reference, far) && between(solid, background.l, far)) anchors.push([solid, solid]);
+  anchors.sort((a, b) => a[0] - b[0]);
+
+  const map = (l: number) => {
+    // The segment that holds l; the end segments also take the values beyond them.
+    let i = 0;
+    while (i < anchors.length - 2 && l > anchors[i + 1]![0]) i++;
+    const [x0, y0] = anchors[i]!;
+    const [x1, y1] = anchors[i + 1]!;
+    return y0 + ((l - x0) * (y1 - y0)) / (x1 - x0);
+  };
+  return steps.map((step, k) =>
+    k === fit.solid.step || fit.solid.follow.includes(k) ? step : { ...step, l: map(step.l) },
+  );
 }
 
 function interpolate(steps: readonly Lch[], position: number): Lch {
