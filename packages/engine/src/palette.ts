@@ -127,6 +127,8 @@ export interface Diagnostic {
   readonly step?: number;
   /** The limits that fail, or that a correction reached. */
   readonly limits?: readonly Limit[];
+  /** Other steps that moved with this one; this diagnostic and its fix cover them too. */
+  readonly moved?: readonly number[];
   readonly fix: Fix;
 }
 
@@ -616,7 +618,7 @@ function diagnoseMode(
   const followers = new Map<number, Set<number>>();
   for (const { issues } of groups.values()) {
     const issue = issues[0]!;
-    if (issue.code === "adjusted" && issue.cause !== "contrast") {
+    if (issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid")) {
       followers.set(issue.by, (followers.get(issue.by) ?? new Set()).add(issue.step));
     }
   }
@@ -627,6 +629,21 @@ function diagnoseMode(
     const at = `"${member.name}" step ${first.step} (${first.category}, ${mode})`;
     const moved = [...(followers.get(first.step) ?? [])];
     const along = moved.length ? ` Steps ${moved.join(", ")} moved with it.` : "";
+    const withMoved = moved.length ? { moved } : {};
+    if (first.code === "adjusted" && first.cause === "held") {
+      const measured = union(issues as unknown as Measured[]);
+      const message = `${at} moved from ${first.from}: step ${first.by} (${first.byCategory}) needs it there for ${measured.limits.map(describe).join(" and ")}.${along}`;
+      diagnostics.push({
+        severity: "warning",
+        code: "adjusted",
+        message,
+        ...where,
+        ...withMoved,
+        limits: measured.limits,
+        fix: lower(key, first.byCategory, measured),
+      });
+      continue;
+    }
     if (first.code === "adjusted" && first.cause !== "contrast") {
       // Folded into the diagnostic of its cause, unless the cause is an override.
       if (member.config.overrides?.[mode]?.[String(first.by)] === undefined) continue;
@@ -638,7 +655,15 @@ function diagnoseMode(
     const measured = union(issues as Measured[]);
     if (first.code === "adjusted") {
       const message = `${at} moved from ${first.from} to reach ${measured.limits.map(describe).join(" and ")}.${along}`;
-      diagnostics.push({ severity: "warning", code: "adjusted", message, ...where, limits: measured.limits, fix: lower(key, first.category, measured) });
+      diagnostics.push({
+        severity: "warning",
+        code: "adjusted",
+        message,
+        ...where,
+        ...withMoved,
+        limits: measured.limits,
+        fix: lower(key, first.category, measured),
+      });
       continue;
     }
     if (first.code === "order") {

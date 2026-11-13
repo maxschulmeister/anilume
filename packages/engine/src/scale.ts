@@ -79,6 +79,20 @@ export type ScaleIssue =
       readonly by: number;
     }
   | {
+      /** The step stays away from the ladder because another step needs it there for its limits. */
+      readonly code: "adjusted";
+      readonly cause: "held";
+      readonly step: number;
+      readonly category: string;
+      /** The ladder color, before any correction. */
+      readonly from: string;
+      /** The step whose limits hold it, its category, and those limits with the contrast they would have with this step on the ladder. */
+      readonly by: number;
+      readonly byCategory: string;
+      readonly limits: readonly Limit[];
+      readonly achieved: readonly number[];
+    }
+  | {
       /** The step is nearer to the background than the step before it, because no ordered lightness meets its limits. */
       readonly code: "order";
       readonly step: number;
@@ -478,11 +492,71 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   });
   // Steps back on the ladder have no issue. A lowered limit needs the smaller contrast of the ladder color:
   // against the steps at the time of the correction, or against the final steps.
-  const issues = [...found.values()].flatMap((issue): ScaleIssue[] => {
+  const kept = [...found.values()].flatMap((issue): ScaleIssue[] => {
     if (issue.code === "adjusted" && steps[issue.step - 1]!.source === "ladder") return [];
     if (issue.code !== "adjusted" || issue.cause !== "contrast") return [issue];
     const ladderColor = steps[issue.step - 1]!.ladderColor;
     return [{ ...issue, achieved: issue.limits.map((limit, k) => Math.min(issue.achieved[k]!, worst(ladderColor, limit, targets(limit)))) }];
+  });
+  // A step that moved with another step, whose cause went back to the ladder, is held by the limits of other steps.
+  // All such steps are measured together on their ladder colors, so their fixes share one value.
+  const causes = new Set(kept.flatMap((issue) => (issue.code === "adjusted" && issue.cause === "contrast" ? [issue.step - 1] : [])));
+  const loose = kept.filter(
+    (issue) =>
+      issue.code === "adjusted" &&
+      (issue.cause === "order" || issue.cause === "solid") &&
+      !causes.has(issue.by - 1) &&
+      steps[issue.by - 1]!.source !== "override",
+  );
+  let holder: { by: number; category: string; limits: Limit[]; achieved: number[] } | undefined;
+  if (loose.length > 0) {
+    const before = failures();
+    const saved = loose.map((issue) => {
+      const step = steps[issue.step - 1]!;
+      const kept = { lch: step.lch, rendered: step.rendered };
+      step.lch = { ...step.lch, l: step.ladderL };
+      step.rendered = render(toColor(step.lch), gamut, under);
+      return () => Object.assign(step, kept);
+    });
+    const blocking = [...failures()].filter((f) => !before.has(f)).map((f) => f.split(" ").map(Number) as [number, number]);
+    const category = blocking.length ? steps[blocking[0]![0]]!.category : undefined;
+    if (category !== undefined) {
+      // The smallest contrast of each blocking limit of that category, over its steps.
+      const smallest = new Map<Limit, number>();
+      for (const [k, n] of blocking.filter(([k]) => steps[k]!.category === category)) {
+        const limit = limitsOf(k)[n]!;
+        smallest.set(limit, Math.min(smallest.get(limit) ?? Infinity, worst(steps[k]!.rendered.parsed, limit, targets(limit))));
+      }
+      holder = { by: blocking[0]![0] + 1, category, limits: [...smallest.keys()], achieved: [...smallest.values()] };
+    }
+    saved.forEach((restore) => restore());
+  }
+  const resolved = kept.map((issue): ScaleIssue => {
+    if (!holder || !loose.includes(issue) || issue.code !== "adjusted") return issue;
+    return {
+      code: "adjusted",
+      cause: "held",
+      step: issue.step,
+      category: issue.category,
+      from: issue.from,
+      by: holder.by,
+      byCategory: holder.category,
+      limits: holder.limits,
+      achieved: holder.achieved,
+    };
+  });
+
+  // A step that keeps the order behind a step that is held or corrected folds into the nearest such step before it.
+  const reported = new Set(
+    resolved.flatMap((issue) =>
+      issue.code === "adjusted" && (issue.cause === "contrast" || issue.cause === "held") ? [issue.step - 1] : [],
+    ),
+  );
+  steps.forEach((step, i) => step.source === "override" && reported.add(i));
+  const issues = resolved.map((issue): ScaleIssue => {
+    if (issue.code !== "adjusted" || (issue.cause !== "order" && issue.cause !== "solid") || reported.has(issue.by - 1)) return issue;
+    const earlier = [...reported].filter((k) => k < issue.step - 1).sort((a, b) => b - a)[0];
+    return earlier === undefined ? issue : { ...issue, by: earlier + 1 };
   });
 
   // Order conflicts that stay: the limits of the step do not pass at the ordered lightness.

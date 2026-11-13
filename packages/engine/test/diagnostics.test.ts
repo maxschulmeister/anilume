@@ -2,7 +2,7 @@ import { radixBase } from "@color/base-radix";
 import Color from "colorjs.io";
 import { expect, test } from "vitest";
 import { applyFix, applyPatch, contrast, definePalette, fix, radixCategories, relate, type Categories, type Config } from "../src/index.ts";
-import { diagnosticsOf as of } from "./helpers.ts";
+import { diagnosticsOf as of, uncovered } from "./helpers.ts";
 
 // Radix amber: a light solid color, below WCAG 3 on white.
 const amberConfig: Config = {
@@ -161,6 +161,7 @@ test.each(Object.entries(setups))("with %s, each declared contrast pair passes o
     }
   }
   expect(pairs).toBeGreaterThan(1000);
+  expect(uncovered(result)).toEqual([]);
   // Some pairs fail on purpose (kept light solids, overrides), so the test covers both outcomes.
   expect(result.diagnostics.filter((d) => d.code === "contrast").length).toBeGreaterThan(0);
 });
@@ -321,7 +322,25 @@ test.each([
     categories: { ...radixCategories, [category]: { ...radixCategories[category]!, limits: [{ against, min, model }] } },
     palettes: { p: { color } },
   };
-  const { diagnostics } = definePalette(config);
-  const fixed = diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
+  const result = definePalette(config);
+  expect(uncovered(result)).toEqual([]);
+  const fixed = result.diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
   expect(definePalette(fixed).diagnostics).toEqual([]);
+});
+
+test.each([
+  { color: "#868e87", against: "border", min: 5, model: "wcag" },
+  { color: "#ab4aba", against: "border", min: 4.2, model: "wcag" },
+  { color: "#30a46c", against: "component", min: 29, model: "apca" },
+] as const)("steps held away from the ladder by the limit of $color are reported, and each fix removes its diagnostic", ({ color, against, min, model }) => {
+  const config: Config = {
+    categories: { ...radixCategories, background: { range: [1, 2], main: 1, limits: [{ against, min, model }] } },
+    palettes: { p: { color } },
+  };
+  const result = definePalette(config);
+  expect(uncovered(result)).toEqual([]);
+  for (const d of result.diagnostics) {
+    const after = definePalette(applyFix(config, d.fix)).diagnostics;
+    expect([d.message, after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step)]).toEqual([d.message, []]);
+  }
 });

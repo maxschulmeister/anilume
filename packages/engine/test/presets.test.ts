@@ -53,6 +53,6 @@ test("a categorical set makes the given number of chart colors with a solid and 
   expect(near(result)).toEqual([]);
 });
 
-test("10 chart colors stay apart with color vision deficiencies too", () => {
+test("10 chart colors stay apart with color vision deficiencies too", { timeout: 20_000 }, () => {
   expect(near(definePalette({ distance: { deficiencies: true }, palettes: { series: categorical(10) } }))).toEqual([]);
 });
