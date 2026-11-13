@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
