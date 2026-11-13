@@ -38,6 +38,8 @@ test("a corrected step is a warning, and its fix lowers the limit to the ladder 
   const step11 = result.palettes[0]!.scales.light!.srgb[10]!;
   expect(step11).toMatchObject({ source: "adjusted" });
   expect(step11.contrast.wcag).toBeGreaterThanOrEqual(4.5);
+  // The smallest change: one 8-bit step less would fail.
+  expect(step11.contrast.wcag).toBeLessThan(4.56);
   const [adjusted] = of(result, "adjusted", "orange").filter((d) => d.mode === "light" && d.step === 11);
   expect(adjusted!.fix.label).toMatch(/^Lower the limit of "text" to 4\.3/);
 
@@ -96,8 +98,8 @@ test("applyPatch sets and removes values without changing the input", () => {
 // The step 9 colors of the 29 Radix scales.
 const radixSolids = Object.fromEntries(radixBase.scales.map((scale) => [scale.name, scale.light[radixBase.solid.step]!]));
 
-test("each declared contrast pair passes or shows in the diagnostics, in both modes and both gamuts", () => {
-  const categories: Categories = {
+const setups: Record<string, Categories> = {
+  "limits on each category": {
     ...radixCategories,
     border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 1.5 }] },
     solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] },
@@ -109,7 +111,16 @@ test("each declared contrast pair passes or shows in the diagnostics, in both mo
         { against: "component", min: 60, model: "apca" },
       ],
     },
-  };
+  },
+  "limits between categories": {
+    ...radixCategories,
+    component: { range: [3, 5], main: 3, limits: [{ against: "text", min: 4.5 }] },
+    border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 3 }] },
+    text: { range: [11, 12], main: 11, limits: [{ against: "background", min: 7 }] },
+  },
+};
+
+test.each(Object.entries(setups))("with %s, each declared contrast pair passes or shows in the diagnostics, in both modes and both gamuts", (_, categories) => {
   const palettes = Object.fromEntries(
     Object.entries(radixSolids).map(([name, color], i) => [
       name,
@@ -229,4 +240,23 @@ test("two near grays get a fix that lowers the minimum, and a color shorthand ge
   const [near] = of(definePalette(config), "distance");
   expect(near!.fix.label).toBe('Let the engine choose the hue of "tomato"');
   expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the distance fix of a gray and a color does not free the hue of the gray", () => {
+  const result = definePalette({
+    palettes: {
+      gray: { hue: fix(0), chroma: fix(0), lightness: fix(0.6) },
+      dull: { hue: fix(30), chroma: fix(0.02), lightness: fix(0.6) },
+    },
+  });
+  const [near] = of(result, "distance");
+  expect(near!.fix.patches[0]!.path).toEqual(["distance", "minimum"]);
+});
+
+test("the label of a shared fix shows the shared value", () => {
+  const result = definePalette({ palettes: { orange: { color: "#f76a15" }, yellow: { color: "#ffe629" } } });
+  for (const d of of(result, "adjusted")) {
+    const value = d.fix.patches[0]!.value as number;
+    expect(d.fix.label).toBe(`Lower the limit of "text" to ${value}`);
+  }
 });

@@ -494,7 +494,13 @@ function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, relate
   const lower = { label: `Lower the minimum distance to ${Math.floor(d)}`, patches: [{ path: ["distance", "minimum"], value: Math.floor(d) }] };
   // Hue does not separate two grays.
   if (pair.every((m) => solids.get(m.name)!.c < GRAY_CHROMA)) return lower;
-  const free = pair.find((m) => m.count === 1 && !related.has(m.source) && (m.config.hue?.rule === "fix" || m.config.color !== undefined));
+  const free = pair.find(
+    (m) =>
+      m.count === 1 &&
+      !related.has(m.source) &&
+      solids.get(m.name)!.c >= GRAY_CHROMA &&
+      (m.config.hue?.rule === "fix" || m.config.color !== undefined),
+  );
   if (!free) return lower;
   const label = `Let the engine choose the hue of "${free.source}"`;
   if (free.config.hue) return { label, patches: [{ path: ["palettes", free.source, "hue"], value: spread() }] };
@@ -517,13 +523,17 @@ function shareValues(diagnostics: Diagnostic[]): Diagnostic[] {
       smallest.set(key, Math.min(smallest.get(key) ?? Infinity, p.value));
     }
   }
-  return diagnostics.map((d) => ({
-    ...d,
-    fix: {
-      ...d.fix,
-      patches: d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p)),
-    },
-  }));
+  return diagnostics.map((d) => {
+    const patches = d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p));
+    const values = patches.map((p) => p.value).join(" and ");
+    // Labels of fixes that set numbers show the shared values.
+    const label = d.fix.label.startsWith("Lower the limit of")
+      ? `Lower the limit of "${patches[0]!.path[1]}" to ${values}`
+      : d.fix.label.startsWith("Lower the minimum distance")
+        ? `Lower the minimum distance to ${values}`
+        : d.fix.label;
+    return { ...d, fix: { label, patches } };
+  });
 }
 
 const describe = (limit: Limit) =>

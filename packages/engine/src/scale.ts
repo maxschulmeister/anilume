@@ -270,7 +270,6 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     };
   });
 
-  const issues: ScaleIssue[] = [];
   const solidPosition = fit.solid.step + 1;
   const solidIndex = steps.findIndex((s) => s.position === solidPosition);
   const solidCategory = steps[solidIndex]?.category;
@@ -314,8 +313,8 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     const failing = candidates
       .filter((l) => !passes(l) && (l - current) * (best - current) >= 0 && Math.abs(l - current) < Math.abs(best - current))
       .sort((a, b) => Math.abs(b - current) - Math.abs(a - current))[0];
-    if (failing === undefined) return best;
-    let near = failing;
+    // Without a failing sample in between, the current lightness is the failing edge.
+    let near = failing ?? current;
     let far = best;
     for (let k = 0; k < SEARCH; k++) {
       const mid = (near + far) / 2;
@@ -325,19 +324,37 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     return far;
   };
 
+  // Issues by step and kind; a step that moves again keeps its first ladder color and gains the new limits.
+  const found = new Map<string, ScaleIssue>();
+  const report = (issue: ScaleIssue) => {
+    const key = `${issue.code} ${issue.code === "adjusted" ? issue.cause : ""} ${issue.step}`;
+    const known = found.get(key);
+    if (known?.code === "adjusted" && known.cause === "contrast" && issue.code === "adjusted" && issue.cause === "contrast") {
+      const limits = [...known.limits];
+      const achieved = [...known.achieved];
+      issue.limits.forEach((limit, k) => {
+        if (!limits.includes(limit)) {
+          limits.push(limit);
+          achieved.push(issue.achieved[k]!);
+        }
+      });
+      found.set(key, { ...known, limits, achieved });
+    } else if (!known) found.set(key, issue);
+  };
+
   // 1. Contrast limits: the smallest lightness change that passes all limits of the step.
   // Limits against the background only move the step away from the background.
-  const correct = (i: number) => {
+  const correct = (i: number): boolean => {
     const step = steps[i]!;
-    if (fixed(i)) return;
+    if (fixed(i)) return false;
     const failing = failingAt(i, step.rendered.parsed);
-    if (failing.length === 0) return;
+    if (failing.length === 0) return false;
     const current = step.lch.l;
     const away = limitsOf(i).every((limit) => limit.against === "background");
     const l = nearest(i, (x) => !away || (lighter ? x >= current : x <= current));
-    if (l === undefined) return;
+    if (l === undefined) return false;
     move(i, { ...step.lch, l }, i);
-    issues.push({
+    report({
       code: "adjusted",
       cause: "contrast",
       step: i + 1,
@@ -346,6 +363,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       limits: failing.map((f) => f.limit),
       achieved: failing.map((f) => f.achieved),
     });
+    return true;
   };
 
   // The solid step first; the other solid steps keep their lightness gap to it, then meet their own limits.
@@ -357,44 +375,65 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       steps.forEach((step, i) => {
         if (step.category !== solidCategory || i === solidIndex || step.source === "override") return;
         move(i, { ...step.lch, l: step.lch.l + shift }, solidIndex);
-        issues.push({ code: "adjusted", cause: "solid", step: i + 1, category: step.category, from: step.ladder, by: solidIndex + 1 });
+        report({ code: "adjusted", cause: "solid", step: i + 1, category: step.category, from: step.ladder, by: solidIndex + 1 });
       });
     }
   }
-  // Then limits against the background, then limits against other categories.
-  const pass = (background: boolean) =>
-    steps.forEach((_, i) => {
-      if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "background") === background)) correct(i);
-    });
-  pass(true);
-  pass(false);
 
   // 2. Order: outside the solid category, a step must not be nearer to the background than the step before it.
   // A contrast limit comes first: the step moves only to a lightness where its limits still pass.
+  const ordered = (before: number) => (l: number) => (lighter ? l >= before : l <= before);
+  const order = (): boolean => {
+    let changed = false;
+    let previous: number | undefined;
+    steps.forEach((step, i) => {
+      if (step.category === solidCategory) return;
+      if (previous !== undefined && step.source !== "override") {
+        const before = steps[previous]!.lch.l;
+        const allowed = ordered(before);
+        if (!allowed(step.lch.l)) {
+          const l = nearest(i, allowed, [before]);
+          if (l !== undefined) {
+            // The cause is the step before, if it moved or is an override; else this step's own correction.
+            const root = steps[previous]!.root ?? step.root ?? previous;
+            move(i, { ...step.lch, l }, root);
+            report({ code: "adjusted", cause: "order", step: i + 1, category: step.category, from: step.ladder, by: root + 1 });
+            changed = true;
+          }
+        }
+      }
+      previous = i;
+    });
+    return changed;
+  };
+
+  // Limits against the background, then limits against other categories, then the order; again until nothing moves,
+  // because an order move can change the contrast of limits against the moved step.
+  for (let round = 0; round < 4; round++) {
+    let changed = false;
+    for (const background of [true, false]) {
+      steps.forEach((_, i) => {
+        if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "background") === background)) changed = correct(i) || changed;
+      });
+    }
+    if (!order() && !changed) break;
+  }
+  const issues = [...found.values()];
+
+  // Order conflicts that stay: the limits of the step do not pass at the ordered lightness.
   let previous: number | undefined;
   steps.forEach((step, i) => {
     if (step.category === solidCategory) return;
-    if (previous !== undefined && step.source !== "override") {
-      const before = steps[previous]!.lch.l;
-      const ordered = (l: number) => (lighter ? l >= before : l <= before);
-      if (!ordered(step.lch.l)) {
-        const l = nearest(i, ordered, [before]);
-        if (l !== undefined) {
-          const root = steps[previous]!.root ?? previous;
-          move(i, { ...step.lch, l }, root);
-          issues.push({ code: "adjusted", cause: "order", step: i + 1, category: step.category, from: step.ladder, by: root + 1 });
-        } else {
-          const failing = failingAt(i, shown(toColor({ ...step.lch, l: before }), gamut));
-          issues.push({
-            code: "order",
-            step: i + 1,
-            category: step.category,
-            after: previous + 1,
-            limits: failing.map((f) => f.limit),
-            achieved: failing.map((f) => f.achieved),
-          });
-        }
-      }
+    if (previous !== undefined && step.source !== "override" && !ordered(steps[previous]!.lch.l)(step.lch.l)) {
+      const failing = failingAt(i, shown(toColor({ ...step.lch, l: steps[previous]!.lch.l }), gamut));
+      issues.push({
+        code: "order",
+        step: i + 1,
+        category: step.category,
+        after: previous + 1,
+        limits: failing.map((f) => f.limit),
+        achieved: failing.map((f) => f.achieved),
+      });
     }
     previous = i;
   });
