@@ -260,3 +260,21 @@ test("the label of a shared fix shows the shared value", () => {
     expect(d.fix.label).toBe(`Lower the limit of "text" to ${value}`);
   }
 });
+
+test("each fix removes its own diagnostic, also when the steps that a limit is against moved", () => {
+  const config: Config = {
+    categories: {
+      ...radixCategories,
+      component: { range: [3, 5], main: 3, limits: [{ against: "background", min: 3 }] },
+      text: { range: [11, 12], main: 11, limits: [{ against: "border", min: 4.5 }] },
+    },
+    palettes: { gray: { hue: fix(0), chroma: fix(0) } },
+  };
+  const result = definePalette(config);
+  expect(result.diagnostics.length).toBeGreaterThan(0);
+  for (const d of result.diagnostics) {
+    const after = definePalette(applyFix(config, d.fix)).diagnostics;
+    const same = after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step && a.palettes[0] === d.palettes[0]);
+    expect([d.message, same]).toEqual([d.message, []]);
+  }
+});

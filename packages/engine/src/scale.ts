@@ -215,6 +215,7 @@ interface Working {
   source: Step["source"];
   /** The ladder color, before any correction. */
   readonly ladder: string;
+  readonly ladderColor: Color;
   /** The step whose correction or override caused a move of this step. */
   root?: number;
 }
@@ -255,7 +256,9 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     const lch = interpolate(ladder, position);
     const rendered = render(toColor(lch), gamut, under);
     const override = options.overrides?.[String(i + 1)];
-    if (override === undefined) return { category, position, lch, rendered, source: "ladder", ladder: rendered.color };
+    if (override === undefined) {
+      return { category, position, lch, rendered, source: "ladder", ladder: rendered.color, ladderColor: rendered.parsed };
+    }
     const color = new Color(override);
     if (color.alpha !== 1) throw new Error(`The override of step ${i + 1} must be opaque`);
     // The steps after an override follow its lightness in the order pass.
@@ -266,6 +269,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       rendered: render(color, gamut, under),
       source: "override",
       ladder: rendered.color,
+      ladderColor: rendered.parsed,
       root: i,
     };
   });
@@ -305,16 +309,23 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       return limits.every((limit, k) => worst(color, limit, against[k]!) >= limit.min);
     };
     const current = step.lch.l;
-    const candidates = [...Array.from({ length: SAMPLES + 1 }, (_, k) => k / SAMPLES), ...extra].filter(allowed);
-    const passing = candidates.filter(passes).sort((a, b) => Math.abs(a - current) - Math.abs(b - current));
-    const best = passing[0];
+    // Test the samples from the nearest outward and stop at the first that passes.
+    const candidates = [...Array.from({ length: SAMPLES + 1 }, (_, k) => k / SAMPLES), ...extra]
+      .filter(allowed)
+      .sort((a, b) => Math.abs(a - current) - Math.abs(b - current));
+    const lastFailing: Record<string, number> = {};
+    let best: number | undefined;
+    for (const l of candidates) {
+      if (passes(l)) {
+        best = l;
+        break;
+      }
+      lastFailing[l < current ? "below" : "above"] = l;
+    }
     if (best === undefined) return undefined;
-    // Refine toward the current lightness, up to the nearest allowed value that fails.
-    const failing = candidates
-      .filter((l) => !passes(l) && (l - current) * (best - current) >= 0 && Math.abs(l - current) < Math.abs(best - current))
-      .sort((a, b) => Math.abs(b - current) - Math.abs(a - current))[0];
-    // Without a failing sample in between, the current lightness is the failing edge.
-    let near = failing ?? current;
+    // Refine toward the current lightness, up to the nearest tested value on that side that fails.
+    // Without one, the current lightness is the failing edge.
+    let near = lastFailing[best < current ? "below" : "above"] ?? current;
     let far = best;
     for (let k = 0; k < SEARCH; k++) {
       const mid = (near + far) / 2;
@@ -418,7 +429,12 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     }
     if (!order() && !changed) break;
   }
-  const issues = [...found.values()];
+  // The contrast of each ladder color against the final steps: the value a lowered limit needs.
+  const issues = [...found.values()].map((issue) => {
+    if (issue.code !== "adjusted" || issue.cause !== "contrast") return issue;
+    const ladderColor = steps[issue.step - 1]!.ladderColor;
+    return { ...issue, achieved: issue.limits.map((limit) => Math.min(limit.min, worst(ladderColor, limit, targets(limit)))) };
+  });
 
   // Order conflicts that stay: the limits of the step do not pass at the ordered lightness.
   let previous: number | undefined;
