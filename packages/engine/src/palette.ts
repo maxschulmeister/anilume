@@ -113,8 +113,11 @@ export interface Fix {
 
 export interface Diagnostic {
   readonly severity: "error" | "warning";
-  /** contrast: a limit fails. adjusted: a correction moved a step away from the ladder. distance: two palettes are near. */
-  readonly code: "contrast" | "adjusted" | "distance";
+  /**
+   * contrast: a limit fails. adjusted: a correction moved a step away from the ladder (with the steps that moved with it).
+   * order: a limit keeps a step nearer to the background than the step before it. distance: two palettes are near.
+   */
+  readonly code: "contrast" | "adjusted" | "order" | "distance";
   readonly message: string;
   readonly palettes: readonly string[];
   readonly mode?: Mode;
@@ -443,17 +446,12 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     names.slice(i + 1).forEach((b) => {
       const d = distance(seen.get(a)!, seen.get(b)!);
       if (d >= minimum) return;
-      // Free the hue of a palette that has a fixed hue and that no other palette follows; else lower the minimum.
-      const free = [b, a].map((name) => byName.get(name)!).find((m) => m.config.hue?.rule === "fix" && !related.has(m.source));
-      const fix: Fix = free
-        ? { label: `Let the engine choose the hue of "${free.source}"`, patches: [{ path: ["palettes", free.source, "hue"], value: spread() }] }
-        : { label: `Lower the minimum distance to ${Math.floor(d)}`, patches: [{ path: ["distance", "minimum"], value: Math.floor(d) }] };
       diagnostics.push({
         severity: "warning",
         code: "distance",
         message: `"${a}" and "${b}" are hard to tell apart: distance ${d.toFixed(1)}, minimum ${minimum}.`,
         palettes: [a, b],
-        fix,
+        fix: distanceFix([byName.get(b)!, byName.get(a)!], solids, related, d),
       });
     }),
   );
@@ -469,7 +467,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     for (const mode of modes) {
       const background = config.contexts?.[mode] ?? base.background[mode]!;
       const overrides = member.config.overrides?.[mode];
-      const merged = new Map<string, { issue: ScaleIssue; gamuts: Gamut[] }>();
+      const found: { issue: ScaleIssue; gamut: Gamut }[] = [];
       const make = (gamut: Gamut) => {
         const { steps, issues } = createScale(fit, {
           solid: css,
@@ -480,71 +478,149 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
           adjustSolid: member.config.adjust ?? false,
           ...(overrides ? { overrides } : {}),
         });
-        // One finding for both gamuts. The P3 one comes first, so a fix with a color keeps the P3 color;
-        // a lowered limit takes the smallest contrast of the gamuts.
-        for (const issue of issues) {
-          const key = `${issue.code} ${issue.code === "contrast" ? issue.reason : issue.cause} ${issue.step}`;
-          const known = merged.get(key);
-          if (!known) merged.set(key, { issue, gamuts: [gamut] });
-          else {
-            known.gamuts.push(gamut);
-            const same = (a: readonly Limit[], b: readonly Limit[]) => a.length === b.length && a.every((l, k) => l === b[k]);
-            if ("achieved" in known.issue && "achieved" in issue && same(known.issue.limits, issue.limits)) {
-              known.issue = { ...known.issue, achieved: known.issue.achieved.map((a, k) => Math.min(a, issue.achieved[k]!)) };
-            }
-          }
-        }
+        found.push(...issues.map((issue) => ({ issue, gamut })));
         return steps;
       };
-      const p3 = make("p3");
-      scales[mode] = { srgb: make("srgb"), p3 };
-      for (const { issue, gamuts } of merged.values()) {
-        diagnostics.push({ ...diagnose(issue, member, mode, categories, config.strict ?? false), gamuts });
-      }
+      scales[mode] = { srgb: make("srgb"), p3: make("p3") };
+      diagnostics.push(...diagnoseMode(found, member, mode, categories, config.strict ?? false));
     }
     return { name: member.name, source: member.source, kind, solid, scales };
   });
-  return { palettes, diagnostics };
+  return { palettes, diagnostics: shareValues(diagnostics) };
+}
+
+/** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */
+function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, related: Set<string>, d: number): Fix {
+  const lower = { label: `Lower the minimum distance to ${Math.floor(d)}`, patches: [{ path: ["distance", "minimum"], value: Math.floor(d) }] };
+  // Hue does not separate two grays.
+  if (pair.every((m) => solids.get(m.name)!.c < GRAY_CHROMA)) return lower;
+  const free = pair.find((m) => m.count === 1 && !related.has(m.source) && (m.config.hue?.rule === "fix" || m.config.color !== undefined));
+  if (!free) return lower;
+  const label = `Let the engine choose the hue of "${free.source}"`;
+  if (free.config.hue) return { label, patches: [{ path: ["palettes", free.source, "hue"], value: spread() }] };
+  // A color shorthand becomes rules that keep its chroma and lightness.
+  const { color: _, ...rest } = free.config;
+  const { c, l } = solids.get(free.name)!;
+  return { label, patches: [{ path: ["palettes", free.source], value: { ...rest, hue: spread(), chroma: fix(c), lightness: fix(l) } }] };
+}
+
+/**
+ * When several fixes set the same number (a limit or the minimum distance), each takes the smallest of them,
+ * so a fix applied later does not raise a value that an earlier fix lowered.
+ */
+function shareValues(diagnostics: Diagnostic[]): Diagnostic[] {
+  const smallest = new Map<string, number>();
+  for (const d of diagnostics) {
+    for (const p of d.fix.patches) {
+      if (typeof p.value !== "number") continue;
+      const key = p.path.join("/");
+      smallest.set(key, Math.min(smallest.get(key) ?? Infinity, p.value));
+    }
+  }
+  return diagnostics.map((d) => ({
+    ...d,
+    fix: {
+      ...d.fix,
+      patches: d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p)),
+    },
+  }));
 }
 
 const describe = (limit: Limit) =>
   `${limit.model === "apca" ? "APCA Lc" : "WCAG"} ${limit.min} against ${limit.against === "background" ? "the background" : `"${limit.against}"`}`;
 
-/** Turns a finding on one step into a diagnostic with a one-step fix. */
-function diagnose(issue: ScaleIssue, member: Member, mode: Mode, categories: Categories, strict: boolean): Diagnostic {
-  const where = { palettes: [member.name], mode, step: issue.step };
-  const at = `"${member.name}" step ${issue.step} (${issue.category}, ${mode})`;
-  const overridePath = ["palettes", member.source, "overrides", mode, String(issue.step)];
-  // Lower each failing limit to the contrast that the step reaches.
-  const lower = (limits: readonly Limit[], achieved: readonly number[]): Fix => {
-    const mins = achieved.map((a) => Math.floor(a * 100) / 100);
+type Measured = { readonly limits: readonly Limit[]; readonly achieved: readonly number[] };
+
+/** The union of the limits of several findings, with the smallest contrast for each. */
+function union(findings: readonly Measured[]): Measured {
+  const smallest = new Map<Limit, number>();
+  for (const f of findings) f.limits.forEach((limit, k) => smallest.set(limit, Math.min(smallest.get(limit) ?? Infinity, f.achieved[k]!)));
+  return { limits: [...smallest.keys()], achieved: [...smallest.values()] };
+}
+
+/**
+ * Turns the findings of one palette in one mode into diagnostics: one for each finding over both gamuts.
+ * Steps that moved because another step moved are folded into the diagnostic of that step.
+ */
+function diagnoseMode(
+  found: readonly { issue: ScaleIssue; gamut: Gamut }[],
+  member: Member,
+  mode: Mode,
+  categories: Categories,
+  strict: boolean,
+): Diagnostic[] {
+  const groups = new Map<string, { issues: ScaleIssue[]; gamuts: Set<Gamut> }>();
+  for (const { issue, gamut } of found) {
+    const kind = issue.code === "contrast" ? issue.reason : issue.code === "adjusted" ? issue.cause : "order";
+    const key = `${issue.code} ${kind} ${issue.step}`;
+    const group = groups.get(key) ?? { issues: [], gamuts: new Set<Gamut>() };
+    group.issues.push(issue);
+    group.gamuts.add(gamut);
+    groups.set(key, group);
+  }
+  const overridePath = (step: number) => ["palettes", member.source, "overrides", mode, String(step)];
+  const lower = (category: string, measured: Measured): Fix => {
+    const mins = measured.achieved.map((a) => Math.floor(a * 100) / 100);
     return {
-      label: `Lower the limit of "${issue.category}" to ${mins.join(" and ")}`,
-      patches: limits.map((limit, k) => {
-        const index = categories[issue.category]!.limits!.indexOf(limit);
-        return { path: ["categories", issue.category, "limits", String(index), "min"], value: mins[k] };
+      label: `Lower the limit of "${category}" to ${mins.join(" and ")}`,
+      patches: measured.limits.map((limit, k) => {
+        const index = categories[category]!.limits!.indexOf(limit);
+        return { path: ["categories", category, "limits", String(index), "min"], value: mins[k] };
       }),
     };
   };
-  if (issue.code === "adjusted") {
-    if (issue.cause === "contrast") {
-      const fix = lower(issue.limits, issue.achieved);
-      const message = `${at} moved from ${issue.from} to reach ${issue.limits.map(describe).join(" and ")}.`;
-      return { severity: "warning", code: "adjusted", message, ...where, limits: issue.limits, fix };
+  // Moves caused by another step: by the step number of the cause.
+  const followers = new Map<number, Set<number>>();
+  for (const { issues } of groups.values()) {
+    const issue = issues[0]!;
+    if (issue.code === "adjusted" && issue.cause !== "contrast") {
+      followers.set(issue.by, (followers.get(issue.by) ?? new Set()).add(issue.step));
     }
-    const why = issue.cause === "order" ? "to keep the order of the steps" : "to follow the solid step";
-    const fix = { label: `Keep the ladder color ${issue.from} as an override`, patches: [{ path: overridePath, value: issue.from }] };
-    return { severity: "warning", code: "adjusted", message: `${at} moved from ${issue.from} ${why}.`, ...where, fix };
   }
-  const fix: Fix =
-    issue.reason === "input"
-      ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }
-      : issue.reason === "override"
-        ? { label: "Remove the override", patches: [{ path: overridePath, value: undefined }] }
-        : lower(issue.limits, issue.achieved);
-  const why = { input: "the input color stays", override: "the step is a manual override", unreachable: "no lightness reaches it" }[issue.reason];
-  const values = issue.limits.map((limit, k) => `${issue.achieved[k]!.toFixed(2)} for ${describe(limit)}`).join(", ");
-  return { severity: strict ? "error" : "warning", code: "contrast", message: `${at} has ${values}: ${why}.`, ...where, limits: issue.limits, fix };
+  const diagnostics: Diagnostic[] = [];
+  for (const { issues, gamuts } of groups.values()) {
+    const first = issues[0]!;
+    const where = { palettes: [member.name], mode, gamuts: [...gamuts], step: first.step };
+    const at = `"${member.name}" step ${first.step} (${first.category}, ${mode})`;
+    const moved = [...(followers.get(first.step) ?? [])];
+    const along = moved.length ? ` Steps ${moved.join(", ")} moved with it.` : "";
+    if (first.code === "adjusted" && first.cause !== "contrast") {
+      // Folded into the diagnostic of its cause, unless the cause is an override.
+      if (member.config.overrides?.[mode]?.[String(first.by)] === undefined) continue;
+      const fix = { label: `Remove the override of step ${first.by}`, patches: [{ path: overridePath(first.by), value: undefined }] };
+      const message = `${at} moved from ${first.from} to keep the order after the override of step ${first.by}.`;
+      diagnostics.push({ severity: "warning", code: "adjusted", message, ...where, fix });
+      continue;
+    }
+    const measured = union(issues as Measured[]);
+    if (first.code === "adjusted") {
+      const message = `${at} moved from ${first.from} to reach ${measured.limits.map(describe).join(" and ")}.${along}`;
+      diagnostics.push({ severity: "warning", code: "adjusted", message, ...where, limits: measured.limits, fix: lower(first.category, measured) });
+      continue;
+    }
+    if (first.code === "order") {
+      const message = `${at} stays nearer to the background than step ${first.after}, because its limits do not pass there.`;
+      diagnostics.push({ severity: "warning", code: "order", message, ...where, limits: measured.limits, fix: lower(first.category, measured) });
+      continue;
+    }
+    const fix: Fix =
+      first.reason === "input"
+        ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }
+        : first.reason === "override"
+          ? { label: "Remove the override", patches: [{ path: overridePath(first.step), value: undefined }] }
+          : lower(first.category, measured);
+    const why = { input: "the input color stays", override: "the step is a manual override", unreachable: "no lightness reaches it" }[first.reason];
+    const values = measured.limits.map((limit, k) => `${measured.achieved[k]!.toFixed(2)} for ${describe(limit)}`).join(", ");
+    diagnostics.push({
+      severity: strict ? "error" : "warning",
+      code: "contrast",
+      message: `${at} has ${values}: ${why}.`,
+      ...where,
+      limits: measured.limits,
+      fix,
+    });
+  }
+  return diagnostics;
 }
 
 /**

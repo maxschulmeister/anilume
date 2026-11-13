@@ -15,7 +15,7 @@ test("a failed limit on the input color is a warning, and its fix lets the engin
   const [failed] = of(result, "contrast", "amber").filter((d) => d.mode === "light" && d.step === 9);
   expect(failed).toMatchObject({
     severity: "warning",
-    gamuts: ["p3", "srgb"],
+    gamuts: ["srgb", "p3"],
     fix: { patches: [{ path: ["palettes", "amber", "adjust"], value: true }] },
   });
   expect(result.palettes[0]!.scales.light!.srgb[8]!.color).toBe("#ffc53d");
@@ -81,7 +81,7 @@ test("the fixes of all diagnostics can be applied one after another", () => {
   const result = definePalette(config);
   expect(result.diagnostics.length).toBeGreaterThan(2);
   const fixed = result.diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
-  expect(definePalette(fixed).diagnostics.filter((d) => d.code !== "adjusted" || d.limits)).toEqual([]);
+  expect(definePalette(fixed).diagnostics).toEqual([]);
 });
 
 test("applyPatch sets and removes values without changing the input", () => {
@@ -152,4 +152,81 @@ test("each declared contrast pair passes or shows in the diagnostics, in both mo
   expect(pairs).toBeGreaterThan(1000);
   // Some pairs fail on purpose (kept light solids, overrides), so the test covers both outcomes.
   expect(result.diagnostics.filter((d) => d.code === "contrast").length).toBeGreaterThan(0);
+});
+
+test("fixes that lower the same limit can be applied one after another", () => {
+  // Radix orange and yellow both lower the text limit, to 4.37 and 4.43 on white.
+  const config: Config = { palettes: { orange: { color: "#f76a15" }, yellow: { color: "#ffe629" } } };
+  const result = definePalette(config);
+  const fixed = result.diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
+  expect(definePalette(fixed).diagnostics).toEqual([]);
+});
+
+test("a moved solid step folds its hover step into one diagnostic, and the fix ends without a cycle", () => {
+  const config: Config = {
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] } },
+    palettes: { amber: { color: "#ffc53d", adjust: true } },
+  };
+  const light = of(definePalette(config), "adjusted", "amber").filter((d) => d.mode === "light");
+  expect(light.map((d) => d.step)).toEqual([9]);
+  expect(light[0]!.message).toContain("Steps 10 moved with it.");
+  let current = config;
+  for (let round = 0; round < 3; round++) {
+    const { diagnostics } = definePalette(current);
+    if (diagnostics.length === 0) break;
+    current = diagnostics.reduce((c, d) => applyFix(c, d.fix), current);
+  }
+  expect(definePalette(current).diagnostics).toEqual([]);
+});
+
+test("a finding in both gamuts lists every failing limit of either gamut", () => {
+  const text = [
+    { against: "background", min: 4.5 },
+    { against: "background", min: 41.58, model: "apca" },
+  ] as const;
+  const result = definePalette({
+    categories: { ...radixCategories, text: { range: [11, 12], main: 11, limits: text } },
+    palettes: { a: { color: "#3d63dd", overrides: { light: { "11": "color(display-p3 0.2 0.8 0.2)" } } } },
+  });
+  const [failed] = of(result, "contrast", "a").filter((d) => d.mode === "light" && d.step === 11);
+  expect(failed!.limits).toHaveLength(2);
+});
+
+test("a step can sit between two limits: the search finds the passing range inside the ladder", () => {
+  const result = definePalette({
+    categories: {
+      ...radixCategories,
+      border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 2 }, { against: "text", min: 2 }] },
+    },
+    palettes: { gray: { hue: fix(0), chroma: fix(0) } },
+  });
+  expect(of(result, "contrast", "gray")).toEqual([]);
+});
+
+test("contrast comes before order: a step keeps its limit and the order conflict is reported", () => {
+  const result = definePalette({
+    categories: {
+      ...radixCategories,
+      border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 19.5 }] },
+      text: { range: [11, 12], main: 11, limits: [{ against: "border", min: 4.5 }] },
+    },
+    palettes: { gray: { hue: fix(0), chroma: fix(0) } },
+  });
+  const light = result.palettes[0]!.scales.light!.srgb;
+  for (const step of light.filter((s) => s.category === "text")) {
+    for (const border of light.filter((s) => s.category === "border")) {
+      expect(contrast(new Color(step.color), new Color(border.color), "wcag")).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  expect(of(result, "order", "gray").length).toBeGreaterThan(0);
+});
+
+test("two near grays get a fix that lowers the minimum, and a color shorthand gets a free hue", () => {
+  const grays = definePalette({ palettes: { a: { hue: fix(0), chroma: fix(0) }, b: { hue: fix(0), chroma: fix(0.005) } } });
+  expect(of(grays, "distance")[0]!.fix.patches[0]!.path).toEqual(["distance", "minimum"]);
+
+  const config: Config = { palettes: { red: { color: "#e5484d" }, tomato: { color: "#e54d2e" } } };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix.label).toBe('Let the engine choose the hue of "tomato"');
+  expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
 });

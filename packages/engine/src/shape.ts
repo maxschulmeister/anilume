@@ -41,7 +41,6 @@ export const radixCategories: Categories = {
 /** The 12 Radix steps. */
 export const radix12 = { background: 2, component: 3, border: 3, solid: 2, text: 2 } as const satisfies Shape;
 
-/** Places the steps of a shape on the ladder, ordered by position. */
 /** Checks the ranges and contrast limits of the categories. */
 export function validateCategories(categories: Categories) {
   for (const [name, category] of Object.entries(categories)) {
@@ -63,6 +62,7 @@ export function validateCategories(categories: Categories) {
   }
 }
 
+/** Places the steps of a shape on the ladder, ordered by position. */
 export function sampleShape(shape: Shape, categories: Categories): ShapeStep[] {
   validateCategories(categories);
   return Object.entries(shape)
