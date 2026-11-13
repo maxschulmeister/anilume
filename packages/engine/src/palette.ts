@@ -492,8 +492,8 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
 /** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */
 function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, related: Set<string>, d: number): Fix {
   const lower = { label: `Lower the minimum distance to ${Math.floor(d)}`, patches: [{ path: ["distance", "minimum"], value: Math.floor(d) }] };
-  // Hue does not separate two grays.
-  if (pair.every((m) => solids.get(m.name)!.c < GRAY_CHROMA)) return lower;
+  // The distance to a gray hardly depends on hue, so a hue change only helps two color palettes.
+  if (pair.some((m) => solids.get(m.name)!.c < GRAY_CHROMA)) return lower;
   const free = pair.find(
     (m) =>
       m.count === 1 &&
@@ -527,7 +527,9 @@ function shareValues(diagnostics: Diagnostic[]): Diagnostic[] {
     const patches = d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p));
     const values = patches.map((p) => p.value).join(" and ");
     // Labels of fixes that set numbers show the shared values.
-    const label = d.fix.label.startsWith("Lower the limit of")
+    const label = patches.length === 0
+      ? d.fix.label
+      : d.fix.label.startsWith("Lower the limit of")
       ? `Lower the limit of "${patches[0]!.path[1]}" to ${values}`
       : d.fix.label.startsWith("Lower the minimum distance")
         ? `Lower the minimum distance to ${values}`

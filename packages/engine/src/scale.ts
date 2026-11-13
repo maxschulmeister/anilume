@@ -354,15 +354,33 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   };
 
   // 1. Contrast limits: the smallest lightness change that passes all limits of the step.
-  // Limits against the background only move the step away from the background.
+  // A step stays on the ladder side of the background. It first tries to stay on its own side of each category
+  // it has a limit against, so a correction does not cross the steps it is measured against; contrast comes first,
+  // so it crosses them only when nothing passes on its own side.
+  const pageL = toLch(backdrop, fit.space, fit.white).l;
+  const ladderSide = (x: number) => (lighter ? x >= pageL : x <= pageL);
+  const sideOf = (i: number) => {
+    const step = steps[i]!;
+    const bounds = limitsOf(i).flatMap((limit) => {
+      if (limit.against === "background") return [];
+      const others = steps.filter((s) => s.category === limit.against);
+      const before = others.filter((s) => s.position < step.position).map((s) => s.lch.l);
+      const after = others.filter((s) => s.position > step.position).map((s) => s.lch.l);
+      // Toward the far end of the ladder means darker in light mode and lighter in dark mode.
+      const farther = (a: number, b: number) => (lighter ? a >= b : a <= b);
+      return [
+        ...before.map((l) => (x: number) => farther(x, l)),
+        ...after.map((l) => (x: number) => farther(l, x)),
+      ];
+    });
+    return (x: number) => ladderSide(x) && bounds.every((inside) => inside(x));
+  };
   const correct = (i: number): boolean => {
     const step = steps[i]!;
     if (fixed(i)) return false;
     const failing = failingAt(i, step.rendered.parsed);
     if (failing.length === 0) return false;
-    const current = step.lch.l;
-    const away = limitsOf(i).every((limit) => limit.against === "background");
-    const l = nearest(i, (x) => !away || (lighter ? x >= current : x <= current));
+    const l = nearest(i, sideOf(i)) ?? nearest(i, ladderSide);
     if (l === undefined) return false;
     move(i, { ...step.lch, l }, i);
     report({
@@ -429,6 +447,8 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     }
     if (!order() && !changed) break;
   }
+  // A last order pass, in case the rounds ran out; limits that it cannot keep show in the final checks.
+  order();
   // The contrast of each ladder color against the final steps: the value a lowered limit needs.
   const issues = [...found.values()].map((issue) => {
     if (issue.code !== "adjusted" || issue.cause !== "contrast") return issue;
@@ -440,13 +460,16 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   let previous: number | undefined;
   steps.forEach((step, i) => {
     if (step.category === solidCategory) return;
-    if (previous !== undefined && step.source !== "override" && !ordered(steps[previous]!.lch.l)(step.lch.l)) {
-      const failing = failingAt(i, shown(toColor({ ...step.lch, l: steps[previous]!.lch.l }), gamut));
+    const failing =
+      previous !== undefined && step.source !== "override" && !ordered(steps[previous]!.lch.l)(step.lch.l)
+        ? failingAt(i, shown(toColor({ ...step.lch, l: steps[previous]!.lch.l }), gamut))
+        : [];
+    if (failing.length > 0) {
       issues.push({
         code: "order",
         step: i + 1,
         category: step.category,
-        after: previous + 1,
+        after: previous! + 1,
         limits: failing.map((f) => f.limit),
         achieved: failing.map((f) => f.achieved),
       });

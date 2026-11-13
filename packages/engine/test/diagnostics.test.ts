@@ -242,11 +242,12 @@ test("two near grays get a fix that lowers the minimum, and a color shorthand ge
   expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
 });
 
-test("the distance fix of a gray and a color does not free the hue of the gray", () => {
+test("the distance fix of a gray and a color lowers the minimum, because no hue change separates them", () => {
   const result = definePalette({
+    distance: { minimum: 20 },
     palettes: {
       gray: { hue: fix(0), chroma: fix(0), lightness: fix(0.6) },
-      dull: { hue: fix(30), chroma: fix(0.02), lightness: fix(0.6) },
+      dull: { hue: fix(30), chroma: fix(0.045), lightness: fix(0.6) },
     },
   });
   const [near] = of(result, "distance");
@@ -276,5 +277,34 @@ test("each fix removes its own diagnostic, also when the steps that a limit is a
     const after = definePalette(applyFix(config, d.fix)).diagnostics;
     const same = after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step && a.palettes[0] === d.palettes[0]);
     expect([d.message, same]).toEqual([d.message, []]);
+  }
+});
+
+test("a limit against another category does not push a step past that category", () => {
+  const result = definePalette({
+    categories: { ...radixCategories, background: { range: [1, 2], main: 1, limits: [{ against: "component", min: 11, model: "apca" }] } },
+    palettes: { gray: { hue: fix(0), chroma: fix(0) } },
+  });
+  const dark = result.palettes[0]!.scales.dark!.srgb;
+  const solid = dark.find((s) => s.category === "solid")!.oklch[0];
+  for (const step of dark.filter((s) => s.category === "background" || s.category === "component")) {
+    expect(step.oklch[0]).toBeLessThan(solid);
+  }
+});
+
+test("a config made by applying fixes is valid, and its diagnostics all have fixes", () => {
+  let config: Config = {
+    categories: {
+      ...radixCategories,
+      background: { range: [1, 2], main: 1, limits: [{ against: "border", min: 1.93 }] },
+      component: { range: [3, 5], main: 3, limits: [{ against: "text", min: 1.04 }] },
+    },
+    contexts: { light: "#f4f4f5", dark: "#18181b" },
+    palettes: { p: { color: "#46a758" } },
+  };
+  for (let round = 0; round < 3; round++) {
+    const { diagnostics } = definePalette(config);
+    for (const d of diagnostics) expect(d.fix.patches.length).toBeGreaterThan(0);
+    config = diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
   }
 });
