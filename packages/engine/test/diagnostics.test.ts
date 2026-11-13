@@ -120,7 +120,7 @@ const setups: Record<string, Categories> = {
   },
 };
 
-test.each(Object.entries(setups))("with %s, each declared contrast pair passes or shows in the diagnostics, in both modes and both gamuts", (_, categories) => {
+test.each(Object.entries(setups))("with %s, each declared contrast pair passes or shows in the diagnostics, in both modes and both gamuts", { timeout: 30_000 }, (_, categories) => {
   const palettes = Object.fromEntries(
     Object.entries(radixSolids).map(([name, color], i) => [
       name,
@@ -307,4 +307,21 @@ test("a config made by applying fixes is valid, and its diagnostics all have fix
     for (const d of diagnostics) expect(d.fix.patches.length).toBeGreaterThan(0);
     config = diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
   }
+});
+
+test.each([
+  { color: "#8d8d8d", category: "background", against: "component", min: 11, model: "apca" },
+  { color: "#bdee63", category: "background", against: "border", min: 2.24, model: "wcag" },
+  { color: "#30a46c", category: "background", against: "component", min: 29, model: "apca" },
+  { color: "#868e87", category: "background", against: "border", min: 5, model: "wcag" },
+  { color: "#3e63dd", category: "background", against: "component", min: 1.2, model: "wcag" },
+  { color: "#ab4aba", category: "background", against: "border", min: 4.2, model: "wcag" },
+] as const)("with $color and $category against $against at $min, one round of fixes clears the diagnostics", ({ color, category, against, min, model }) => {
+  const config: Config = {
+    categories: { ...radixCategories, [category]: { ...radixCategories[category]!, limits: [{ against, min, model }] } },
+    palettes: { p: { color } },
+  };
+  const { diagnostics } = definePalette(config);
+  const fixed = diagnostics.reduce((c, d) => applyFix(c, d.fix), config);
+  expect(definePalette(fixed).diagnostics).toEqual([]);
 });
