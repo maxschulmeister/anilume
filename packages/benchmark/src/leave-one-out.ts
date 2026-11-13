@@ -5,7 +5,7 @@ import type { Generator } from "./generator.ts";
 export interface ScaleResult {
   readonly name: string;
   readonly kind: ScaleKind;
-  /** Mean CIEDE2000 difference over the 12 steps, after P3 gamut mapping. */
+  /** Mean CIEDE2000 difference over the steps, after P3 gamut mapping. */
   readonly score: number;
 }
 
@@ -25,8 +25,9 @@ const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / 
 export function leaveOneOut(generator: Generator, base: ReferenceBase, mode: Mode): BenchmarkResult {
   const scales = base.scales.map((scale) => {
     const official = scale[mode];
+    if (!official) throw new Error(`Scale ${scale.name} has no ${mode} mode`);
     const generated = generator.generate({
-      solid: official[8]!,
+      solid: official[base.solid.step]!,
       kind: scale.kind,
       mode,
       background: backgrounds[mode],

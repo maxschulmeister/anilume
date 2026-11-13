@@ -7,6 +7,7 @@ const black = Array<string>(12).fill("#000");
 const white = Array<string>(12).fill("#fff");
 const base: ReferenceBase = {
   name: "test",
+  solid: { step: 8, follow: [] },
   scales: [
     { name: "black", kind: "color", light: black, dark: white },
     { name: "white", kind: "color", light: white, dark: black },
