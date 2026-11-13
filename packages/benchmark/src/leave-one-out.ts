@@ -21,6 +21,14 @@ export const backgrounds: Record<Mode, string> = { light: "#ffffff", dark: "#111
 
 const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
+/** Mean CIEDE2000 difference between official and generated steps. Generated colors are first mapped into P3, as a browser shows them. */
+export function scaleScore(official: readonly string[], generated: readonly string[]): number {
+  if (generated.length !== official.length) {
+    throw new Error(`Expected ${official.length} generated steps, got ${generated.length}`);
+  }
+  return mean(official.map((step, i) => new Color(step).deltaE2000(new Color(generated[i]!).toGamut({ space: "p3" }))));
+}
+
 /** Generates each scale from its step 9 with the scale removed from the base, and measures the difference to the official scale. */
 export function leaveOneOut(generator: Generator, base: ReferenceBase, mode: Mode): BenchmarkResult {
   const scales = base.scales.map((scale) => {
@@ -33,11 +41,7 @@ export function leaveOneOut(generator: Generator, base: ReferenceBase, mode: Mod
       background: backgrounds[mode],
       base: { ...base, scales: base.scales.filter((other) => other !== scale) },
     });
-    // The official steps are in P3, and a browser shows a generated color inside P3.
-    const steps = official.map((step, i) =>
-      new Color(step).deltaE2000(new Color(generated[i]!).toGamut({ space: "p3" })),
-    );
-    return { name: scale.name, kind: scale.kind, score: mean(steps) };
+    return { name: scale.name, kind: scale.kind, score: scaleScore(official, generated) };
   });
   return { generator: generator.name, mode, score: mean(scales.map((s) => s.score)), scales };
 }

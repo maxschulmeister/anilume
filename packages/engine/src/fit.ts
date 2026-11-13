@@ -1,5 +1,5 @@
 import Color from "colorjs.io";
-import type { Mode, ReferenceBase, ScaleKind } from "./base.ts";
+import type { Mode, ReferenceBase, ReferenceScale, ScaleKind } from "./base.ts";
 
 /** Cylindrical color spaces with coordinates in the order lightness, chroma, hue. */
 export type FitSpace = "oklch" | "lch" | "cam16-jmh" | "jzczhz";
@@ -10,17 +10,18 @@ export interface FitOptions {
 }
 
 interface Lch {
+  /** Lightness, divided by the lightness of white. */
   readonly l: number;
   readonly c: number;
   readonly h: number;
+  /** True when the color has no usable hue. */
+  readonly achromatic: boolean;
 }
 
 /** One reference step, relative to the solid step of its scale. */
 interface FittedStep {
   /** Lightness, divided by the lightness of white. */
   readonly l: number;
-  /** Lightness difference to the solid step. Used for the steps that follow the solid step. */
-  readonly offset: number;
   /** Chroma, divided by the chroma of the solid step. */
   readonly ratio: number;
   /** Hue difference to the solid step, in degrees. */
@@ -35,8 +36,10 @@ interface FittedScale {
 
 export interface FittedBase {
   readonly space: FitSpace;
+  /** Lightness of white in the fit space. */
+  readonly white: number;
   readonly solid: ReferenceBase["solid"];
-  readonly modes: Partial<Record<Mode, readonly FittedScale[]>>;
+  readonly modes: Record<Mode, readonly FittedScale[]>;
 }
 
 export interface ScaleInput {
@@ -53,43 +56,73 @@ const HUE_UNIT = 25;
 const LIGHTNESS_UNIT = 0.07;
 const POWER = 3;
 
-/** Below this solid chroma, the hue of the solid step is noise. */
+/** Below this OKLCH chroma, a hue is noise. */
 const ACHROMATIC = 1e-4;
 
+const DEGREES = Math.PI / 180;
 const hueDifference = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
 function toLch(css: string, space: FitSpace, white: number): Lch {
-  const [l, c, h] = new Color(css).to(space).coords;
-  return { l: (l ?? 0) / white, c: c ?? 0, h: Number.isFinite(h) ? h! : 0 };
+  const color = new Color(css);
+  const [l, c, h] = color.to(space).coords;
+  const achromatic = !(color.to("oklch").coords[1]! > ACHROMATIC);
+  return { l: (l ?? 0) / white, c: c ?? 0, h: Number.isFinite(h) ? h! : 0, achromatic };
 }
 
-const whiteLightness = (space: FitSpace) => new Color("white").to(space).coords[0]!;
+function fitScale(steps: readonly string[], kind: ScaleKind, solidStep: number, space: FitSpace, white: number): FittedScale {
+  const lch = steps.map((step) => toLch(step, space, white));
+  const solid = lch[solidStep]!;
+  return {
+    kind,
+    solid,
+    steps: lch.map((step) => ({
+      l: step.l,
+      ratio: solid.achromatic ? 0 : step.c / solid.c,
+      // The hue of a gray scale is noise, so gray scales keep the solid hue.
+      drift: solid.achromatic || kind === "gray" ? 0 : hueDifference(step.h, solid.h),
+    })),
+  };
+}
+
+// Fitted scales by reference scale object, so a base that reuses its scales is not fitted again.
+const cache = new WeakMap<ReferenceScale, Map<string, FittedScale>>();
+
+function validate(base: ReferenceBase) {
+  const count = base.scales[0]?.light.length ?? 0;
+  const { step, follow } = base.solid;
+  if (!(step >= 0 && step < count)) throw new Error(`The solid step ${step} is outside the ${count} steps`);
+  for (const index of follow) {
+    if (!(index >= 0 && index < count) || index === step) {
+      throw new Error(`The follow step ${index} is outside the ${count} steps or is the solid step`);
+    }
+  }
+  const dark = base.scales.some((scale) => scale.dark);
+  for (const scale of base.scales) {
+    if (dark && !scale.dark) throw new Error(`Scale ${scale.name} has no dark mode, but other scales have one`);
+    for (const mode of ["light", "dark"] as const) {
+      const length = scale[mode]?.length ?? count;
+      if (length !== count) throw new Error(`Scale ${scale.name} has ${length} ${mode} steps, not ${count}`);
+    }
+  }
+}
 
 /** Fits each reference scale into a ladder, a chroma curve and a hue drift, relative to its solid step. */
 export function fitBase(base: ReferenceBase, options: FitOptions = {}): FittedBase {
+  validate(base);
   const space = options.space ?? "oklch";
-  const white = whiteLightness(space);
+  const white = new Color("white").to(space).coords[0]!;
   const fitMode = (mode: Mode) =>
     base.scales.flatMap((scale) => {
       const steps = scale[mode];
       if (!steps) return [];
-      const lch = steps.map((step) => toLch(step, space, white));
-      const solid = lch[base.solid.step]!;
-      const chromatic = solid.c > ACHROMATIC;
-      return [
-        {
-          kind: scale.kind,
-          solid,
-          steps: lch.map((step) => ({
-            l: step.l,
-            offset: step.l - solid.l,
-            ratio: chromatic ? step.c / solid.c : 0,
-            drift: chromatic && scale.kind === "color" ? hueDifference(step.h, solid.h) : 0,
-          })),
-        },
-      ];
+      const key = `${space} ${mode} ${base.solid.step}`;
+      let fitted = cache.get(scale);
+      if (!fitted) cache.set(scale, (fitted = new Map()));
+      let result = fitted.get(key);
+      if (!result) fitted.set(key, (result = fitScale(steps, scale.kind, base.solid.step, space, white)));
+      return [result];
     });
-  return { space, solid: base.solid, modes: { light: fitMode("light"), dark: fitMode("dark") } };
+  return { space, white, solid: base.solid, modes: { light: fitMode("light"), dark: fitMode("dark") } };
 }
 
 function weights(scales: readonly FittedScale[], input: Lch): number[] {
@@ -103,27 +136,37 @@ function weights(scales: readonly FittedScale[], input: Lch): number[] {
   return squared.map((d) => d ** (-POWER / 2));
 }
 
-/** Generates all steps of a scale from its solid color. Returns OKLCH CSS strings. */
-export function generateScale(fit: FittedBase, input: ScaleInput): string[] {
-  const scales = fit.modes[input.mode]?.filter((scale) => scale.kind === input.kind) ?? [];
+/** The weighted steps of a scale, in the fit space. */
+function weightedSteps(fit: FittedBase, input: ScaleInput): Lch[] {
+  const scales = fit.modes[input.mode].filter((scale) => scale.kind === input.kind);
   if (scales.length === 0) throw new Error(`The base has no ${input.kind} scales in ${input.mode} mode`);
 
-  const white = whiteLightness(fit.space);
-  const solid = toLch(input.solid, fit.space, white);
+  const solid = toLch(input.solid, fit.space, fit.white);
   const w = weights(scales, solid);
   const total = w.reduce((a, b) => a + b, 0);
-  const mean = (value: (scale: FittedScale) => number) =>
-    scales.reduce((sum, scale, i) => sum + value(scale) * w[i]!, 0) / total;
+  const mean = (value: (scale: FittedScale, step: FittedStep) => number, k: number) =>
+    scales.reduce((sum, scale, i) => sum + value(scale, scale.steps[k]!) * w[i]!, 0) / total;
 
   return scales[0]!.steps.map((_, k) => {
-    const l =
-      k === fit.solid.step
-        ? solid.l
-        : fit.solid.follow.includes(k)
-          ? solid.l + mean((s) => s.steps[k]!.offset)
-          : mean((s) => s.steps[k]!.l);
-    const c = k === fit.solid.step ? solid.c : solid.c * mean((s) => s.steps[k]!.ratio);
-    const h = k === fit.solid.step ? solid.h : solid.h + mean((s) => s.steps[k]!.drift);
-    return new Color(fit.space, [l * white, Math.max(0, c), h]).to("oklch").toString({ precision: 17 });
+    if (k === fit.solid.step) return solid;
+    const l = fit.solid.follow.includes(k)
+      ? solid.l + mean((scale, step) => step.l - scale.solid.l, k)
+      : mean((_, step) => step.l, k);
+    // Circular mean, so drifts across the 180 degree wrap do not cancel.
+    const x = mean((_, step) => Math.cos(step.drift * DEGREES), k);
+    const y = mean((_, step) => Math.sin(step.drift * DEGREES), k);
+    return {
+      l,
+      c: solid.c * mean((_, step) => step.ratio, k),
+      h: solid.h + Math.atan2(y, x) / DEGREES,
+      achromatic: solid.achromatic,
+    };
   });
+}
+
+/** Generates all steps of a scale from its solid color. Returns OKLCH CSS strings. */
+export function generateScale(fit: FittedBase, input: ScaleInput): string[] {
+  return weightedSteps(fit, input).map(({ l, c, h }) =>
+    new Color(fit.space, [l * fit.white, Math.max(0, c), h]).to("oklch").toString({ precision: 17 }),
+  );
 }

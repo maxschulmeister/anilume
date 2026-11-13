@@ -66,7 +66,7 @@ test("a gray solid uses only the gray scales, in the requested mode", () => {
   const mixed: ReferenceBase = {
     ...base,
     scales: [
-      ...base.scales,
+      ...base.scales.map((scale) => ({ ...scale, dark: scale.light })),
       {
         name: "g",
         kind: "gray",
@@ -96,4 +96,22 @@ test("gray scales keep the hue of the solid step, because their hue drift is noi
   };
   const scale = generateScale(fitBase(grays), { solid: "oklch(0.6 0.02 100)", kind: "gray", mode: "light" });
   expect(scale.map((css) => oklch(css)[2])).toEqual([expect.closeTo(100, 2), expect.closeTo(100, 2), expect.closeTo(100, 2)]);
+});
+
+test("a base with a solid step outside the scales is an error", () => {
+  expect(() => fitBase({ ...base, solid: { step: 3, follow: [] } })).toThrow("The solid step 3 is outside the 3 steps");
+  expect(() => fitBase({ ...base, solid: { step: 1, follow: [1] } })).toThrow("The follow step 1 is outside the 3 steps or is the solid step");
+});
+
+test("a base with scales of different lengths is an error", () => {
+  const uneven: ReferenceBase = {
+    ...base,
+    scales: [...base.scales, { name: "c", kind: "color", light: ["red", "green"] }],
+  };
+  expect(() => fitBase(uneven)).toThrow("Scale c has 2 light steps, not 3");
+});
+
+test("a base where only some scales have a dark mode is an error", () => {
+  const halfDark: ReferenceBase = { ...base, scales: [base.scales[0]!, { ...base.scales[1]!, dark: base.scales[1]!.light }] };
+  expect(() => fitBase(halfDark)).toThrow("Scale a has no dark mode, but other scales have one");
 });

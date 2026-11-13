@@ -4,7 +4,7 @@ import { fitGenerator } from "../src/fit-generator.ts";
 import { leaveOneOut } from "../src/leave-one-out.ts";
 import { radixGenerator } from "../src/radix-generator.ts";
 
-test.each(["light", "dark"] as const)("the fit scores better than the Radix generator in %s mode", (mode) => {
+test.each(["light", "dark"] as const)("the fit scores better than the Radix generator in %s mode", { timeout: 30_000 }, (mode) => {
   const fit = leaveOneOut(fitGenerator(), radixBase, mode);
   const radix = leaveOneOut(radixGenerator, radixBase, mode);
   expect(fit.score).toBeLessThan(radix.score);

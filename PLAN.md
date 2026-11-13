@@ -141,10 +141,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ## Facts from phase 2
 
-- The fit stores each reference scale relative to its solid step: a lightness ladder, a chroma curve (ratio to the solid chroma), and a hue drift. A new scale takes the inverse-distance weighted mean of the reference scales, with the distance measured in solid hue (unit 25 degrees) and solid lightness (unit 0.07), power 3. The steps that follow the solid step (Radix step 10) keep their lightness offset. Gray scales keep the hue of the solid step.
+- The fit stores each reference scale relative to its solid step: a lightness ladder, a chroma curve (ratio to the solid chroma), and a hue drift. A new scale takes the inverse-distance weighted mean of the reference scales, with the distance measured in solid hue (unit 25 degrees) and solid lightness (unit 0.07), power 3. The steps that follow the solid step (Radix step 10) keep their lightness offset. The hue drift is a circular mean. Gray scales keep the hue of the solid step.
+- Measured and rejected: ignoring the hue distance for achromatic scales (gray scores rise from 0.43 to 2.2, because the pure gray scale takes all the weight).
 - The weights make the fit exact at the reference scales: in-sample, each color scale comes back with a difference of 0. Gray scales come back within 0.6, because they have no hue drift.
-- Leave-one-out, mean CIEDE2000: fit light 1.471, dark 1.476. Radix generator light 2.116, dark 2.245. The check passes.
-- Color spaces, leave-one-out light and dark: OKLCH 1.471 and 1.476, CIE LCh 1.466 and 1.519, CAM16 JMh 1.671 and 1.589, JzCzHz 1.599 and 1.585. OKLCH has the best sum and is the default.
+- Leave-one-out, mean CIEDE2000: fit light 1.472, dark 1.476. Radix generator light 2.116, dark 2.245. The check passes.
+- Color spaces, leave-one-out light and dark: OKLCH 1.472 and 1.476, CIE LCh 1.466 and 1.518, CAM16 JMh 1.663 and 1.603, JzCzHz 1.574 and 1.560. OKLCH has the best sum and is the default.
 - The fit is weaker than the Radix generator on orange, yellow and amber in light mode. Orange is the weakest scale (5.7 light, 4.3 dark): its steps 2 to 5 drift by up to 34 degrees, and no neighbor hue does this.
 - The Tailwind v4.3 palette (26 scales, 11 steps, light only) fits through the same interface. In-sample within 0.6, leave-one-out 1.806. It is not shipped.
 - **Threshold for "done":** the mean CIEDE2000 of each scale, after P3 gamut mapping, is 1.0 or less.
