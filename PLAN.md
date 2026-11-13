@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 3 are done.
+Status: in progress. Phases 0 to 4 are done.
 
 ## Goal
 
@@ -40,8 +40,8 @@ definePalette({
   palettes: {
     brand:    { hue: fix(264), chroma: fix(0.19) },
     neutral:  { hue: relate("brand"), chroma: fix(0.01) },
-    negative: { hue: spread({ range: [0, 50] }), chroma: relate("brand") },
-    series:   { hue: spread({ count: 10 }), shape: { solid: 1, text: 1 } },
+    negative: { hue: spread([0, 50]), chroma: relate("brand") },
+    series:   { count: 10, hue: spread(), shape: { solid: 1, text: 1 } },
   },
 })
 ```
@@ -139,6 +139,15 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 4
+
+- Rules are plain objects (`fix`, `relate`, `spread` make them), so a JSON config can hold them. A `color` shorthand fixes all three properties. Without a rule, chroma and lightness take the natural solid of the base at the hue (the inverse-distance mean of the reference solids by hue, with the weights of the fit). A palette with an OKLCH chroma below 0.04 uses the gray reference scales.
+- Each solid is a function of the spread values: fix, relate (value * factor + offset; hue takes only an offset; recursive, with cycle detection) and the natural defaults. Hue wraps into [0, 360), chroma stays at 0 or more, lightness stays in [0, 1]. Relate to a palette with a count is an error.
+- `count` belongs to the palette: it makes `name-1` to `name-n`, each with its own spread values.
+- Spread: a repeatable coordinate search (36 candidates per variable, 3 rounds on finer grids). It compares the sorted distances between each moving palette (spread directly or through relate) and every other palette, smallest first (leximin), in CIEDE2000 between the sRGB-mapped solids. With `distance.deficiencies`, the distance is the smallest over normal, protan, deutan and tritan vision (Machado 2009, full severity). Pairs nearer than `distance.minimum` (default 10) get a warning.
+- Presets: `neutral.pure`, `neutral.tinted`, `neutral.harmonic`; `semantics.classic` (red, amber, green, blue), `semantics.withoutRedGreen` (orange, yellow, blue, purple); `categorical(count)`, which also spreads lightness above 8 colors. 10 chart colors stay 10 or more apart, also with deficiencies.
+- Speed: `categorical(10)` with a brand takes about 0.8 s, 1.5 s with deficiencies. The web app must run the engine off the main thread.
 
 ## Facts from phase 3
 

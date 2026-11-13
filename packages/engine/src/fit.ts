@@ -19,7 +19,7 @@ interface FittedStep {
   readonly drift: number;
 }
 
-interface FittedScale {
+export interface FittedScale {
   readonly kind: ScaleKind;
   readonly solid: Lch;
   readonly steps: readonly FittedStep[];
@@ -126,15 +126,20 @@ export function fitBase(base: ReferenceBase, options: FitOptions = {}): FittedBa
   return { space, white, steps, solid: base.solid, modes };
 }
 
-function weights(scales: readonly FittedScale[], input: Lch): number[] {
-  const squared = scales.map(({ solid }) => {
-    const dh = hueDifference(solid.h, input.h) / HUE_UNIT;
-    const dl = (solid.l - input.l) / LIGHTNESS_UNIT;
-    return dh * dh + dl * dl;
-  });
-  // An input on a reference scale gives that scale back.
+/** Inverse-distance weights from squared distances. A distance of 0 gives all weight to that point. */
+export function inverseDistance(squared: readonly number[]): number[] {
   if (squared.includes(0)) return squared.map((d) => (d === 0 ? 1 : 0));
   return squared.map((d) => d ** (-POWER / 2));
+}
+
+function weights(scales: readonly FittedScale[], input: Lch): number[] {
+  return inverseDistance(
+    scales.map(({ solid }) => {
+      const dh = hueDifference(solid.h, input.h) / HUE_UNIT;
+      const dl = (solid.l - input.l) / LIGHTNESS_UNIT;
+      return dh * dh + dl * dl;
+    }),
+  );
 }
 
 /** The weighted steps of a scale, in the fit space. */

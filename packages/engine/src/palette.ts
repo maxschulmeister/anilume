@@ -1,0 +1,444 @@
+import { radixBase } from "@color/base-radix";
+import Color from "colorjs.io";
+import type { Mode, ReferenceBase, ScaleKind } from "./base.ts";
+import { fitBase, inverseDistance, type FittedBase } from "./fit.ts";
+import { fromLch, hueDifference, toLch } from "./lch.ts";
+import { deficiencies, simulate } from "./perception.ts";
+import { createScale, type Gamut, type Step } from "./scale.ts";
+import { radix12, radixCategories, type Categories, type Shape } from "./shape.ts";
+
+export type Property = "hue" | "chroma" | "lightness";
+
+/** A given value. */
+export interface FixRule {
+  readonly rule: "fix";
+  readonly value: number;
+}
+
+/** Follows the same property of another palette: value * factor + offset. Hue takes only an offset. */
+export interface RelateRule {
+  readonly rule: "relate";
+  readonly palette: string;
+  readonly offset?: number;
+  readonly factor?: number;
+}
+
+/** Free inside a range. The engine places it as far as possible from the other palettes. */
+export interface SpreadRule {
+  readonly rule: "spread";
+  /**
+   * Default: the full hue circle, chroma 0.05 to 0.25, lightness 0.45 to 0.85.
+   * A hue range can wrap past 360, for example [330, 30].
+   */
+  readonly range?: readonly [number, number];
+}
+
+export type Rule = FixRule | RelateRule | SpreadRule;
+
+export const fix = (value: number): FixRule => ({ rule: "fix", value });
+export const relate = (palette: string, options: { offset?: number; factor?: number } = {}): RelateRule => ({
+  rule: "relate",
+  palette,
+  ...options,
+});
+export const spread = (range?: readonly [number, number]): SpreadRule => (range ? { rule: "spread", range } : { rule: "spread" });
+
+/**
+ * A palette: a rule for each property of its solid step, in OKLCH.
+ * Without a rule, chroma and lightness take the natural values of the base at the hue.
+ */
+export interface PaletteConfig {
+  /** Shorthand that fixes hue, chroma and lightness to this color. */
+  readonly color?: string;
+  readonly hue?: Rule;
+  readonly chroma?: Rule;
+  readonly lightness?: Rule;
+  /** Makes this many palettes, named "name-1" to "name-n". Each gets its own spread values. */
+  readonly count?: number;
+  /** Default: the shape of the config. */
+  readonly shape?: Shape;
+}
+
+export interface Config {
+  readonly palettes: Readonly<Record<string, PaletteConfig>>;
+  /** The page background for each mode. Default: the backgrounds of the base. */
+  readonly contexts?: Partial<Record<Mode, string>>;
+  /** Default: radix-12. */
+  readonly shape?: Shape;
+  /** Default: the Radix categories. */
+  readonly categories?: Categories;
+  /** How the distance between palettes is measured, for spread rules and warnings. */
+  readonly distance?: {
+    /** Also measure the distance as seen with protan, deutan and tritan color vision. Default: false. */
+    readonly deficiencies?: boolean;
+    /** Pairs of palettes nearer than this CIEDE2000 distance get a warning. Default: 10. */
+    readonly minimum?: number;
+  };
+}
+
+/** A solid color in OKLCH. */
+export interface Solid {
+  readonly l: number;
+  readonly c: number;
+  readonly h: number;
+}
+
+export interface Palette {
+  readonly name: string;
+  /** The palette in the config that made this one. It differs from the name for the palettes of a count. */
+  readonly source: string;
+  readonly kind: ScaleKind;
+  readonly solid: Solid;
+  /** A mode is absent when the base does not have it. */
+  readonly scales: Partial<Record<Mode, Record<Gamut, Step[]>>>;
+}
+
+export interface DistanceWarning {
+  readonly type: "distance";
+  readonly palettes: readonly [string, string];
+  /** CIEDE2000 between the solid steps, the smallest over the measured color visions. */
+  readonly distance: number;
+  readonly minimum: number;
+  readonly message: string;
+}
+
+export interface PaletteResult {
+  readonly palettes: Palette[];
+  readonly warnings: DistanceWarning[];
+}
+
+const properties: readonly Property[] = ["hue", "chroma", "lightness"];
+const defaultRanges: Record<Property, readonly [number, number]> = {
+  hue: [0, 360],
+  chroma: [0.05, 0.25],
+  lightness: [0.45, 0.85],
+};
+/** Below this OKLCH chroma, a palette uses the gray reference scales. */
+const GRAY_CHROMA = 0.04;
+/** Search grid: candidates for each variable in each round, and the number of rounds. */
+const GRID = 36;
+const ROUNDS = 3;
+
+interface Member {
+  readonly name: string;
+  readonly source: string;
+  readonly config: PaletteConfig;
+  readonly index: number;
+  readonly count: number;
+}
+
+interface Variable {
+  readonly key: string;
+  readonly member: Member;
+  readonly from: number;
+  /** Larger than `from`. A hue range that wraps ends above 360. */
+  readonly to: number;
+  readonly circle: boolean;
+}
+
+const finite = (value: number, what: string) => {
+  if (!Number.isFinite(value)) throw new Error(`${what} must be a finite number`);
+};
+
+/** Hue values are 0 to 360, chroma 0 to 0.5, lightness 0 to 1. A hue range may wrap, so its end can be below its start. */
+const bounds: Record<Property, readonly [number, number]> = { hue: [0, 360], chroma: [0, 0.5], lightness: [0, 1] };
+function inBounds(property: Property, values: readonly number[], what: string) {
+  const [low, high] = bounds[property];
+  if (values.some((v) => v < low || v > high)) throw new Error(`${what} must be between ${low} and ${high}`);
+}
+
+/** Checks the palettes and makes one member for each palette, or `count` members. */
+function expand(palettes: Config["palettes"]): Member[] {
+  const members = Object.entries(palettes).flatMap(([name, config]) => {
+    if (config.color !== undefined && properties.some((p) => config[p] !== undefined)) {
+      throw new Error(`Palette "${name}" has a color and rules. Use one of them`);
+    }
+    if (config.color === undefined && config.hue === undefined) {
+      throw new Error(`Palette "${name}" needs a hue rule or a color`);
+    }
+    if (config.color !== undefined && new Color(config.color).alpha !== 1) {
+      throw new Error(`The color of palette "${name}" must be opaque`);
+    }
+    for (const property of properties) {
+      const rule = config[property];
+      const what = `The ${property} of palette "${name}"`;
+      if (rule === undefined) continue;
+      if (!["fix", "relate", "spread"].includes(rule.rule)) throw new Error(`${what} has an unknown rule "${String(rule.rule)}"`);
+      if (rule.rule === "fix") {
+        finite(rule.value, what);
+        inBounds(property, [rule.value], what);
+      }
+      if (rule.rule === "relate") {
+        if (property === "hue" && rule.factor !== undefined) throw new Error(`${what} cannot relate with a factor`);
+        finite(rule.offset ?? 0, `${what}: the offset`);
+        finite(rule.factor ?? 1, `${what}: the factor`);
+      }
+      if (rule.rule === "spread" && rule.range) {
+        rule.range.forEach((v) => finite(v, `${what}: the range`));
+        if (property !== "hue" && !(rule.range[0] < rule.range[1])) {
+          throw new Error(`${what}: the range must go from low to high`);
+        }
+        inBounds(property, rule.range, `${what}: the range`);
+      }
+    }
+    const count = config.count ?? 1;
+    if (!Number.isInteger(count) || count < 1) throw new Error(`The count of palette "${name}" must be a whole number of 1 or more`);
+    if (config.count !== undefined && !properties.some((p) => config[p]?.rule === "spread")) {
+      throw new Error(`Palette "${name}" has a count but no spread rule`);
+    }
+    return Array.from({ length: count }, (_, index) => ({
+      name: config.count === undefined ? name : `${name}-${index + 1}`,
+      source: name,
+      config,
+      index,
+      count,
+    }));
+  });
+  const names = new Set<string>();
+  for (const { name } of members) {
+    if (names.has(name)) throw new Error(`Two palettes are named "${name}"`);
+    names.add(name);
+  }
+  return members;
+}
+
+const key = (member: string, property: Property) => `${member} ${property}`;
+
+function variablesOf(members: readonly Member[]): Variable[] {
+  return members.flatMap((member) =>
+    properties.flatMap((property) => {
+      const rule = member.config[property];
+      if (rule?.rule !== "spread") return [];
+      const [from, given] = rule.range ?? defaultRanges[property];
+      const to = property === "hue" && given < from ? given + 360 : given;
+      return [{ key: key(member.name, property), member, from, to, circle: property === "hue" && to - from >= 360 }];
+    }),
+  );
+}
+
+/** Starting values: palettes of a count are spaced evenly in their range; others start in the middle. */
+function initialValues(variables: readonly Variable[]): number[] {
+  return variables.map((v) => {
+    const { member } = v;
+    const span = v.to - v.from;
+    if (member.count === 1) return v.circle ? v.from : v.from + span / 2;
+    return v.circle ? v.from + (member.index * span) / member.count : v.from + (member.index * span) / (member.count - 1);
+  });
+}
+
+/** Natural OKLCH chroma and lightness of the solid step at a hue: the inverse-distance mean of the reference solids by hue. */
+function naturalSolids(fit: FittedBase) {
+  const solids = (fit.modes.light ?? fit.modes.dark)!.scales.map((scale) => ({
+    kind: scale.kind,
+    ...toLch(fromLch(scale.solid, fit.space, fit.white), "oklch", 1),
+  }));
+  const byKind = { color: solids.filter((s) => s.kind === "color"), gray: solids.filter((s) => s.kind === "gray") };
+  return (hue: number, kind: ScaleKind, property: "l" | "c") => {
+    const scales = byKind[kind];
+    const weights = inverseDistance(scales.map((s) => hueDifference(s.h, hue) ** 2));
+    const total = weights.reduce((a, b) => a + b, 0);
+    return scales.reduce((sum, s, i) => sum + s[property] * weights[i]!, 0) / total;
+  };
+}
+
+/**
+ * Builds the solver: it computes the solid of each palette from the rules and the spread values.
+ * It also finds the moving palettes, whose solid depends on a spread value, directly or through relate.
+ */
+function solver(members: readonly Member[], variables: readonly Variable[], fit: FittedBase) {
+  const bySource = new Map<string, Member[]>();
+  for (const m of members) bySource.set(m.source, [...(bySource.get(m.source) ?? []), m]);
+  const variableIndex = new Map(variables.map((v, i) => [v.key, i]));
+  const colors = new Map(
+    members.flatMap((m) => (m.config.color === undefined ? [] : [[m.name, toLch(m.config.color, "oklch", 1)] as const])),
+  );
+  const natural = naturalSolids(fit);
+
+  const solve = (values: readonly number[]) => {
+    const cache = new Map<string, { value: number; moving: boolean }>();
+    const visiting = new Set<string>();
+
+    const get = (member: Member, property: Property): { value: number; moving: boolean } => {
+      const k = key(member.name, property);
+      const cached = cache.get(k);
+      if (cached) return cached;
+      if (visiting.has(k)) throw new Error(`The relate rules of "${member.source}" form a cycle`);
+      visiting.add(k);
+      const result = compute(member, property);
+      visiting.delete(k);
+      cache.set(k, result);
+      return result;
+    };
+
+    const compute = (member: Member, property: Property): { value: number; moving: boolean } => {
+      const color = colors.get(member.name);
+      if (color) return { value: property === "hue" ? color.h : property === "chroma" ? color.c : color.l, moving: false };
+      const rule = member.config[property];
+      if (rule === undefined) {
+        const hue = get(member, "hue");
+        if (property === "chroma") return { value: natural(hue.value, "color", "c"), moving: hue.moving };
+        const chroma = get(member, "chroma");
+        const kind = chroma.value < GRAY_CHROMA ? "gray" : "color";
+        return { value: natural(hue.value, kind, "l"), moving: hue.moving || chroma.moving };
+      }
+      if (rule.rule === "fix") return { value: normalize(property, rule.value), moving: false };
+      if (rule.rule === "spread") return { value: normalize(property, values[variableIndex.get(key(member.name, property))!]!), moving: true };
+      const targets = bySource.get(rule.palette);
+      if (!targets) throw new Error(`Palette "${member.source}" relates to an unknown palette "${rule.palette}"`);
+      if (targets.length > 1) throw new Error(`Palette "${member.source}" relates to "${rule.palette}", which has a count`);
+      const target = get(targets[0]!, property);
+      return { value: normalize(property, target.value * (rule.factor ?? 1) + (rule.offset ?? 0)), moving: target.moving };
+    };
+
+    const solids = new Map<string, Solid>();
+    const moving = new Set<string>();
+    for (const m of members) {
+      const [h, c, l] = properties.map((p) => get(m, p));
+      solids.set(m.name, { l: l!.value, c: c!.value, h: h!.value });
+      if (h!.moving || c!.moving || l!.moving) moving.add(m.name);
+    }
+    return { solids, moving };
+  };
+  return solve;
+}
+
+/** Hue goes into [0, 360); chroma is at least 0; lightness is in [0, 1]. */
+function normalize(property: Property, value: number): number {
+  if (property === "hue") return ((value % 360) + 360) % 360;
+  if (property === "chroma") return Math.max(0, value);
+  return Math.min(1, Math.max(0, value));
+}
+
+/** The colors to compare for one solid: as shown in sRGB, and optionally as seen with each deficiency. */
+function views(solid: Solid, withDeficiencies: boolean): Color[] {
+  const shown = new Color("oklch", [solid.l, solid.c, solid.h]).to("srgb").toGamut({ method: "css" });
+  const all = withDeficiencies ? [shown, ...deficiencies.map((d) => simulate(shown, d))] : [shown];
+  return all.map((color) => color.to("lab"));
+}
+
+const distance = (a: readonly Color[], b: readonly Color[]) => Math.min(...a.map((x, i) => x.deltaE2000(b[i]!)));
+
+/** True when the sorted distances `a` are better than `b`: the first one that differs is larger (leximin). */
+function better(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < a.length; i++) {
+    if (Math.abs(a[i]! - b[i]!) > 1e-9) return a[i]! > b[i]!;
+  }
+  return false;
+}
+
+/**
+ * Places the spread values with a repeatable coordinate search. It raises the smallest
+ * distance between a moving palette and any other palette, then the next smallest, and so on.
+ */
+function place(variables: readonly Variable[], solve: ReturnType<typeof solver>, withDeficiencies: boolean): number[] {
+  const values = initialValues(variables);
+  if (variables.length === 0) return values;
+  const { moving } = solve(values);
+
+  const viewCache = new Map<string, Color[]>();
+  const viewOf = (s: Solid) => {
+    const k = `${s.l} ${s.c} ${s.h}`;
+    let v = viewCache.get(k);
+    if (!v) viewCache.set(k, (v = views(s, withDeficiencies)));
+    return v;
+  };
+  const pairCache = new WeakMap<Color[], WeakMap<Color[], number>>();
+  const pairDistance = (a: Color[], b: Color[]) => {
+    let row = pairCache.get(a);
+    if (!row) pairCache.set(a, (row = new WeakMap()));
+    let d = row.get(b);
+    if (d === undefined) row.set(b, (d = distance(a, b)));
+    return d;
+  };
+  const score = (candidate: readonly number[]): number[] => {
+    const seen = [...solve(candidate).solids].map(([name, s]) => ({ name, v: viewOf(s) }));
+    const distances: number[] = [];
+    for (let i = 0; i < seen.length; i++) {
+      for (let j = i + 1; j < seen.length; j++) {
+        if (moving.has(seen[i]!.name) || moving.has(seen[j]!.name)) distances.push(pairDistance(seen[i]!.v, seen[j]!.v));
+      }
+    }
+    return distances.sort((a, b) => a - b);
+  };
+
+  let best = score(values);
+  for (let round = 0; round < ROUNDS; round++) {
+    // Round 0 searches the whole range; each later round searches one grid cell of the
+    // previous round on each side of the current value.
+    const width = 2 / GRID ** round;
+    let changed = false;
+    variables.forEach((v, i) => {
+      const center = values[i]!;
+      const span = (v.to - v.from) * width;
+      for (let k = 0; k <= GRID; k++) {
+        const raw = round === 0 ? v.from + ((v.to - v.from) * k) / GRID : center + span * (k / GRID - 0.5);
+        const trial = values.slice();
+        trial[i] = v.circle ? raw : Math.min(v.to, Math.max(v.from, raw));
+        const s = score(trial);
+        if (better(s, best)) {
+          best = s;
+          values[i] = trial[i]!;
+          changed = true;
+        }
+      }
+    });
+    if (!changed && round > 0) break;
+  }
+  return values;
+}
+
+// Each base is fitted once.
+const fits = new WeakMap<ReferenceBase, FittedBase>();
+
+/** Resolves the rules of each palette into a solid color, then makes its steps in each mode and gamut. */
+export function definePalette(config: Config, options: { base?: ReferenceBase } = {}): PaletteResult {
+  const base = options.base ?? radixBase;
+  let fit = fits.get(base);
+  if (!fit) fits.set(base, (fit = fitBase(base)));
+  const members = expand(config.palettes);
+  const variables = variablesOf(members);
+  const solve = solver(members, variables, fit);
+  const withDeficiencies = config.distance?.deficiencies ?? false;
+  const { solids } = solve(place(variables, solve, withDeficiencies));
+
+  const minimum = config.distance?.minimum ?? 10;
+  const warnings: DistanceWarning[] = [];
+  const names = [...solids.keys()];
+  const seen = new Map(names.map((name) => [name, views(solids.get(name)!, withDeficiencies)]));
+  names.forEach((a, i) =>
+    names.slice(i + 1).forEach((b) => {
+      const d = distance(seen.get(a)!, seen.get(b)!);
+      if (d < minimum) {
+        warnings.push({
+          type: "distance",
+          palettes: [a, b],
+          distance: d,
+          minimum,
+          message: `"${a}" and "${b}" are hard to tell apart: distance ${d.toFixed(1)}, minimum ${minimum}.`,
+        });
+      }
+    }),
+  );
+
+  const modes = (["light", "dark"] as const).filter((mode) => fit.modes[mode]);
+  const palettes = members.map((member): Palette => {
+    const solid = solids.get(member.name)!;
+    const kind: ScaleKind = solid.c < GRAY_CHROMA ? "gray" : "color";
+    const css = new Color("oklch", [solid.l, solid.c, solid.h]).toString({ precision: 17 });
+    const scales: Partial<Record<Mode, Record<Gamut, Step[]>>> = {};
+    for (const mode of modes) {
+      const background = config.contexts?.[mode] ?? base.background[mode]!;
+      const make = (gamut: Gamut) =>
+        createScale(fit, {
+          solid: css,
+          kind,
+          shape: member.config.shape ?? config.shape ?? radix12,
+          categories: config.categories ?? radixCategories,
+          context: { mode, background, gamut },
+        });
+      scales[mode] = { srgb: make("srgb"), p3: make("p3") };
+    }
+    return { name: member.name, source: member.source, kind, solid, scales };
+  });
+  return { palettes, warnings };
+}
