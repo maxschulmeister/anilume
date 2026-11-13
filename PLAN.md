@@ -40,8 +40,8 @@ definePalette({
   palettes: {
     brand:    { hue: fix(264), chroma: fix(0.19) },
     neutral:  { hue: relate("brand"), chroma: fix(0.01) },
-    negative: { hue: spread({ range: [0, 50] }), chroma: relate("brand") },
-    series:   { hue: spread({ count: 10 }), shape: { solid: 1, text: 1 } },
+    negative: { hue: spread([0, 50]), chroma: relate("brand") },
+    series:   { count: 10, hue: spread(), shape: { solid: 1, text: 1 } },
   },
 })
 ```

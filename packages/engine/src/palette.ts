@@ -140,29 +140,45 @@ const finite = (value: number, what: string) => {
   if (!Number.isFinite(value)) throw new Error(`${what} must be a finite number`);
 };
 
+/** Hue values are 0 to 360, chroma 0 to 0.5, lightness 0 to 1. A hue range may wrap, so its end can be below its start. */
+const bounds: Record<Property, readonly [number, number]> = { hue: [0, 360], chroma: [0, 0.5], lightness: [0, 1] };
+function inBounds(property: Property, values: readonly number[], what: string) {
+  const [low, high] = bounds[property];
+  if (values.some((v) => v < low || v > high)) throw new Error(`${what} must be between ${low} and ${high}`);
+}
+
 /** Checks the palettes and makes one member for each palette, or `count` members. */
 function expand(palettes: Config["palettes"]): Member[] {
-  return Object.entries(palettes).flatMap(([name, config]) => {
+  const members = Object.entries(palettes).flatMap(([name, config]) => {
     if (config.color !== undefined && properties.some((p) => config[p] !== undefined)) {
       throw new Error(`Palette "${name}" has a color and rules. Use one of them`);
     }
     if (config.color === undefined && config.hue === undefined) {
       throw new Error(`Palette "${name}" needs a hue rule or a color`);
     }
+    if (config.color !== undefined && new Color(config.color).alpha !== 1) {
+      throw new Error(`The color of palette "${name}" must be opaque`);
+    }
     for (const property of properties) {
       const rule = config[property];
       const what = `The ${property} of palette "${name}"`;
-      if (rule?.rule === "fix") finite(rule.value, what);
-      if (rule?.rule === "relate") {
+      if (rule === undefined) continue;
+      if (!["fix", "relate", "spread"].includes(rule.rule)) throw new Error(`${what} has an unknown rule "${String(rule.rule)}"`);
+      if (rule.rule === "fix") {
+        finite(rule.value, what);
+        inBounds(property, [rule.value], what);
+      }
+      if (rule.rule === "relate") {
         if (property === "hue" && rule.factor !== undefined) throw new Error(`${what} cannot relate with a factor`);
         finite(rule.offset ?? 0, `${what}: the offset`);
         finite(rule.factor ?? 1, `${what}: the factor`);
       }
-      if (rule?.rule === "spread" && rule.range) {
+      if (rule.rule === "spread" && rule.range) {
         rule.range.forEach((v) => finite(v, `${what}: the range`));
         if (property !== "hue" && !(rule.range[0] < rule.range[1])) {
           throw new Error(`${what}: the range must go from low to high`);
         }
+        inBounds(property, rule.range, `${what}: the range`);
       }
     }
     const count = config.count ?? 1;
@@ -178,6 +194,12 @@ function expand(palettes: Config["palettes"]): Member[] {
       count,
     }));
   });
+  const names = new Set<string>();
+  for (const { name } of members) {
+    if (names.has(name)) throw new Error(`Two palettes are named "${name}"`);
+    names.add(name);
+  }
+  return members;
 }
 
 const key = (member: string, property: Property) => `${member} ${property}`;
@@ -341,8 +363,9 @@ function place(variables: readonly Variable[], solve: ReturnType<typeof solver>,
 
   let best = score(values);
   for (let round = 0; round < ROUNDS; round++) {
-    // Round 0 searches the whole range; each later round searches a finer grid around the current value.
-    const width = 1 / GRID ** round;
+    // Round 0 searches the whole range; each later round searches one grid cell of the
+    // previous round on each side of the current value.
+    const width = 2 / GRID ** round;
     let changed = false;
     variables.forEach((v, i) => {
       const center = values[i]!;
@@ -364,13 +387,14 @@ function place(variables: readonly Variable[], solve: ReturnType<typeof solver>,
   return values;
 }
 
-// The default base is fitted once.
-let defaultFit: FittedBase | undefined;
+// Each base is fitted once.
+const fits = new WeakMap<ReferenceBase, FittedBase>();
 
 /** Resolves the rules of each palette into a solid color, then makes its steps in each mode and gamut. */
 export function definePalette(config: Config, options: { base?: ReferenceBase } = {}): PaletteResult {
   const base = options.base ?? radixBase;
-  const fit = options.base ? fitBase(base) : (defaultFit ??= fitBase(base));
+  let fit = fits.get(base);
+  if (!fit) fits.set(base, (fit = fitBase(base)));
   const members = expand(config.palettes);
   const variables = variablesOf(members);
   const solve = solver(members, variables, fit);

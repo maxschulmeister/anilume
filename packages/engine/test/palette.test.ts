@@ -178,3 +178,26 @@ test("an explicit full hue range is a circle, so a count does not put two palett
   const result = definePalette({ palettes: { s: { count: 4, hue: spread([0, 360]), chroma: fix(0.15), lightness: fix(0.6) } } });
   expect(result.warnings).toEqual([]);
 });
+
+test("spread also works on chroma", () => {
+  const result = definePalette({
+    palettes: {
+      a: { hue: fix(250), chroma: fix(0.2), lightness: fix(0.6) },
+      b: { hue: fix(250), chroma: spread([0.02, 0.2]), lightness: fix(0.6) },
+    },
+  });
+  // At the same hue and lightness, the chroma farthest from 0.2 is the low end.
+  expect(solid(result, "b").c).toBeCloseTo(0.02, 3);
+});
+
+test("names, colors, rule kinds and values out of range are checked", () => {
+  expect(() =>
+    definePalette({ palettes: { series: { count: 2, hue: spread() }, "series-1": { color: "red" } } }),
+  ).toThrow('Two palettes are named "series-1"');
+  expect(() => definePalette({ palettes: { a: { color: "#ff000080" } } })).toThrow('The color of palette "a" must be opaque');
+  expect(() => definePalette({ palettes: { a: { hue: { rule: "free" } as never } } })).toThrow('unknown rule "free"');
+  expect(() => definePalette({ palettes: { a: { hue: fix(10), lightness: fix(1.5) } } })).toThrow(
+    'The lightness of palette "a" must be between 0 and 1',
+  );
+  expect(() => definePalette({ palettes: { a: { hue: spread([0, 720]) } } })).toThrow("must be between 0 and 360");
+});
