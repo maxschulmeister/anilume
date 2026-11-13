@@ -7,8 +7,8 @@ const result = (generator: string, mode: "light" | "dark", score: number): Bench
   mode,
   score,
   scales: [
-    { name: "blue", kind: "color", score, steps: [] },
-    { name: "gray", kind: "gray", score: score / 2, steps: [] },
+    { name: "blue", kind: "color", score },
+    { name: "gray", kind: "gray", score: score / 2 },
   ],
 });
 

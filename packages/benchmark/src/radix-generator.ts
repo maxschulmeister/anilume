@@ -16,18 +16,31 @@
  * the benchmark can hold one scale out. Only the scale steps are made; alpha, surface
  * and contrast colors are left out. The logic of each step is unchanged.
  */
-import type { ReferenceBase } from "@color/engine";
+import type { Mode, ReferenceBase } from "@color/engine";
 import BezierEasing from "bezier-easing";
 import Color from "colorjs.io";
-import type { Generator } from "./leave-one-out.ts";
+import type { Generator } from "./generator.ts";
 
 type Scale = Color[];
 
-function toScales(base: ReferenceBase, mode: "light" | "dark", kind?: "gray") {
+const toCss = (color: Color) => color.toString({ precision: 17 });
+
+// Parsed reference steps, shared between calls. The generator only reads them.
+const parsed = new Map<string, Color>();
+function parse(step: string): Color {
+  let color = parsed.get(step);
+  if (!color) {
+    color = new Color(step).to("oklch");
+    parsed.set(step, color);
+  }
+  return color;
+}
+
+function toScales(base: ReferenceBase, mode: Mode, kind?: "gray") {
   return Object.fromEntries(
     base.scales
       .filter((scale) => kind === undefined || scale.kind === kind)
-      .map((scale) => [scale.name, scale[mode].map((step) => new Color(step).to("oklch"))]),
+      .map((scale) => [scale.name, scale[mode].map(parse)]),
   );
 }
 
@@ -40,7 +53,7 @@ export const radixGenerator: Generator = {
 
     if (kind === "gray") {
       return getScaleFromColor(source, toScales(base, mode, "gray"), backgroundColor, grayNames).map(
-        String,
+        toCss,
       );
     }
 
@@ -56,7 +69,7 @@ export const radixGenerator: Generator = {
     scale[10]!.coords[1] = Math.min(textChroma, scale[10]!.coords[1]!);
     scale[11]!.coords[1] = Math.min(textChroma, scale[11]!.coords[1]!);
 
-    return scale.map(String);
+    return scale.map(toCss);
   },
 };
 

@@ -143,7 +143,7 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Facts from phase 1
 
 - The original Radix generator source (radix-ui/website) has the MIT license. The benchmark uses a port of it, checked against the original output.
-- Leave-one-out baseline of the Radix generator, mean CIEDE2000 over 29 scales: light 2.198, dark 2.251.
+- Leave-one-out baseline of the Radix generator, mean CIEDE2000 over 29 scales after P3 gamut mapping: light 2.116, dark 2.245.
 - The gray scales are measured: the generator scores 0.14 to 0.68 on them. The weak scales are the light solid colors (sky, mint, lime, yellow, amber) and orange, 2.8 to 8.0.
 - Competitors (Harmonizer, Leonardo, Tailwind Ink) are not in the benchmark. They were optional.
 

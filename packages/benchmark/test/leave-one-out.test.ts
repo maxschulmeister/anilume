@@ -1,6 +1,7 @@
 import type { ReferenceBase } from "@color/engine";
 import { expect, test } from "vitest";
-import { leaveOneOut, type Generator } from "../src/leave-one-out.ts";
+import type { Generator } from "../src/generator.ts";
+import { leaveOneOut } from "../src/leave-one-out.ts";
 
 const black = Array<string>(12).fill("#000");
 const white = Array<string>(12).fill("#fff");
@@ -54,4 +55,11 @@ test("the score is the mean CIEDE2000 difference to the official steps", () => {
   expect(result.scales.map((scale) => scale.score)).toEqual([0, 100, 0]);
   expect(result.score).toBeCloseTo(100 / 3, 6);
   expect(result).toMatchObject({ generator: "black", mode: "light" });
+});
+
+test("generated colors are mapped into the P3 gamut before the measurement", () => {
+  // CSS gamut mapping turns a color lighter than white into white.
+  const tooLight: Generator = { name: "too light", generate: () => Array(12).fill("color(display-p3 1.1 1.1 1.1)") };
+  const result = leaveOneOut(tooLight, base, "light");
+  expect(result.scales[1]!.score).toBeCloseTo(0, 6);
 });

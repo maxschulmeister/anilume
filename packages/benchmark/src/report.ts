@@ -25,7 +25,10 @@ export function formatReport(results: readonly BenchmarkResult[]): string {
   ]);
   const scales = table([
     ["scale", ...results.map((r) => `${r.generator} ${r.mode}`)],
-    ...results[0]!.scales.map((scale, i) => [scale.name, ...results.map((r) => format(r.scales[i]!.score))]),
+    ...results[0]!.scales.map(({ name }) => [
+      name,
+      ...results.map((r) => format(r.scales.find((scale) => scale.name === name)!.score)),
+    ]),
   ]);
   return ["Mean CIEDE2000 to the official scale. Lower is better.", "", summary, "", scales].join("\n");
 }

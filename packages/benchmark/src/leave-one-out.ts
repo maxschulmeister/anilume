@@ -1,28 +1,12 @@
 import type { Mode, ReferenceBase, ScaleKind } from "@color/engine";
 import Color from "colorjs.io";
-
-export interface GeneratorInput {
-  /** Step 9 of the held-out scale. */
-  readonly solid: string;
-  readonly kind: ScaleKind;
-  readonly mode: Mode;
-  readonly background: string;
-  /** The reference base without the held-out scale. */
-  readonly base: ReferenceBase;
-}
-
-export interface Generator {
-  readonly name: string;
-  /** Returns the 12 steps as CSS color strings. */
-  generate(input: GeneratorInput): readonly string[];
-}
+import type { Generator } from "./generator.ts";
 
 export interface ScaleResult {
   readonly name: string;
   readonly kind: ScaleKind;
-  /** Mean CIEDE2000 difference over the 12 steps. */
+  /** Mean CIEDE2000 difference over the 12 steps, after P3 gamut mapping. */
   readonly score: number;
-  readonly steps: readonly number[];
 }
 
 export interface BenchmarkResult {
@@ -48,8 +32,11 @@ export function leaveOneOut(generator: Generator, base: ReferenceBase, mode: Mod
       background: backgrounds[mode],
       base: { ...base, scales: base.scales.filter((other) => other !== scale) },
     });
-    const steps = official.map((step, i) => new Color(step).deltaE2000(new Color(generated[i]!)));
-    return { name: scale.name, kind: scale.kind, score: mean(steps), steps };
+    // The official steps are in P3, and a browser shows a generated color inside P3.
+    const steps = official.map((step, i) =>
+      new Color(step).deltaE2000(new Color(generated[i]!).toGamut({ space: "p3" })),
+    );
+    return { name: scale.name, kind: scale.kind, score: mean(steps) };
   });
   return { generator: generator.name, mode, score: mean(scales.map((s) => s.score)), scales };
 }
