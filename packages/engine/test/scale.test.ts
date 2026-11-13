@@ -1,6 +1,8 @@
 import Color from "colorjs.io";
 import { expect, test } from "vitest";
-import { createScale, fitBase, type ReferenceBase } from "../src/index.ts";
+import { createScale as create, fitBase, type ReferenceBase } from "../src/index.ts";
+
+const createScale = (...args: Parameters<typeof create>) => create(...args).steps;
 
 // One color scale with 3 steps; step 2 is the solid step.
 const base: ReferenceBase = {

@@ -1,4 +1,8 @@
 import { expect, test } from "vitest";
+import type { PaletteResult as Result } from "../src/index.ts";
+
+/** The distance diagnostics of a result. */
+const near = (result: Result) => result.diagnostics.filter((d) => d.code === "distance");
 import { categorical, definePalette, fix, neutral, semantics, type PaletteResult } from "../src/index.ts";
 
 const brand = { hue: fix(264), chroma: fix(0.2), lightness: fix(0.55) };
@@ -28,7 +32,7 @@ test("classic semantics give red, amber, green and blue that are easy to tell ap
   const result = definePalette({ palettes: { brand, ...semantics.classic() } });
   const h = hues(result);
   expect(inside(h.negative!, [15, 35]) && inside(h.warning!, [65, 95]) && inside(h.positive!, [135, 165]) && inside(h.info!, [230, 265])).toBe(true);
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
 });
 
 test("a semantic hue moves away from a brand hue inside its range", () => {
@@ -40,16 +44,16 @@ test("semantics without red and green are orange, yellow, blue and purple, apart
   const result = definePalette({ distance: { deficiencies: true }, palettes: semantics.withoutRedGreen() });
   const h = hues(result);
   expect(inside(h.negative!, [35, 55]) && inside(h.warning!, [90, 110]) && inside(h.positive!, [235, 265]) && inside(h.info!, [290, 330])).toBe(true);
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
 });
 
 test("a categorical set makes the given number of chart colors with a solid and a text step", () => {
   const result = definePalette({ palettes: { series: categorical(10) } });
   expect(result.palettes).toHaveLength(10);
   expect(result.palettes[0]!.scales.light!.srgb.map((step) => step.category)).toEqual(["solid", "text"]);
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
 });
 
 test("10 chart colors stay apart with color vision deficiencies too", () => {
-  expect(definePalette({ distance: { deficiencies: true }, palettes: { series: categorical(10) } }).warnings).toEqual([]);
+  expect(near(definePalette({ distance: { deficiencies: true }, palettes: { series: categorical(10) } }))).toEqual([]);
 });

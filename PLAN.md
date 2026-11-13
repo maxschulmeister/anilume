@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 4 are done.
+Status: in progress. Phases 0 to 5 are done.
 
 ## Goal
 
@@ -139,6 +139,14 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 5
+
+- A category can have contrast limits: `{ against: "background" | category, min, model: "wcag" | "apca" }`. A limit against a category applies to each of its steps in the same palette. Each step carries its contrast to the background in both models. The Radix categories now require WCAG 4.5 for text against the background; Radix orange and yellow step 11 (4.37 and 4.43 on white) get a small correction.
+- Corrections, in priority: (1) contrast limits, by the smallest lightness change (binary search), limits against the background first; (2) the order of the steps outside the solid category; (3) nearness to the ladder follows from (1) and (2) being the smallest changes. Contrast is measured against the background as shown: mapped into the gamut, not rounded.
+- The input solid stays by default (`adjust: false`). Overrides (`overrides: { light: { "12": "#101010" } }`, by step number in the shape) stay as given when other inputs change; they are checked but not corrected.
+- Diagnostics: `contrast` (a limit fails: input kept, override, or unreachable; an error in strict mode), `adjusted` (a correction moved a step), `distance` (two palettes are near). Each has a one-step fix as a patch (`{ path, value }`); `applyPatch` applies it.
+- The check test covers more than 1000 declared pairs over 24 palettes, two backgrounds, both modes and both gamuts.
 
 ## Facts from phase 4
 
