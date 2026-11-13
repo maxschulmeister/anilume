@@ -3,7 +3,7 @@ import type { ContrastModel } from "./contrast.ts";
 /** A smallest contrast for the steps of a category. */
 export interface Limit {
   /**
-   * "background", or the name of another category: each of its steps in the same palette.
+   * "page" for the page background, or the name of another category: each of its steps in the same palette.
    * When the shape has no steps of that category, the limit has nothing to check.
    */
   readonly against: string;
@@ -35,7 +35,7 @@ export const radixCategories: Categories = {
   component: { range: [3, 5], main: 3 },
   border: { range: [6, 8], main: 7 },
   solid: { range: [9, 10], main: 9 },
-  text: { range: [11, 12], main: 11, limits: [{ against: "background", min: 4.5 }] },
+  text: { range: [11, 12], main: 11, limits: [{ against: "page", min: 4.5 }] },
 };
 
 /** The 12 Radix steps. */
@@ -51,7 +51,7 @@ export function validateCategories(categories: Categories) {
     for (const limit of category.limits ?? []) {
       const what = `A limit of category "${name}"`;
       if (limit.against === name) throw new Error(`${what} is against its own category`);
-      if (limit.against !== "background" && !categories[limit.against]) {
+      if (limit.against !== "page" && !categories[limit.against]) {
         throw new Error(`${what} is against an unknown category "${limit.against}"`);
       }
       if (limit.model !== undefined && limit.model !== "wcag" && limit.model !== "apca") {

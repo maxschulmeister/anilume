@@ -86,10 +86,11 @@ export type ScaleIssue =
       readonly category: string;
       /** The ladder color, before any correction. */
       readonly from: string;
-      /** The step whose limits hold it, its category, and those limits with the contrast they would have with this step on the ladder. */
+      /** The first step whose limits hold it. */
       readonly by: number;
-      readonly byCategory: string;
+      /** The limits that hold it, the category that has each, and the contrast each would have with the held steps on the ladder. */
       readonly limits: readonly Limit[];
+      readonly owners: readonly string[];
       readonly achieved: readonly number[];
     }
   | {
@@ -297,7 +298,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   const fixed = (i: number) => steps[i]!.source === "override" || (i === solidIndex && !options.adjustSolid);
   const limitsOf = (i: number) => categories[steps[i]!.category]!.limits ?? [];
   const targets = (limit: Limit) =>
-    limit.against === "background" ? [backdrop] : steps.filter((s) => s.category === limit.against).map((s) => s.rendered.parsed);
+    limit.against === "page" ? [backdrop] : steps.filter((s) => s.category === limit.against).map((s) => s.rendered.parsed);
   const worst = (color: Color, limit: Limit, against: readonly Color[]) =>
     Math.min(...against.map((t) => contrast(color, t, limit.model ?? "wcag")));
   const failingAt = (i: number, color: Color) =>
@@ -379,7 +380,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   const sideOf = (i: number) => {
     const step = steps[i]!;
     const bounds = limitsOf(i).flatMap((limit) => {
-      if (limit.against === "background") return [];
+      if (limit.against === "page") return [];
       const others = steps.filter((s) => s.category === limit.against);
       const before = others.filter((s) => s.position < step.position).map((s) => s.lch.l);
       const after = others.filter((s) => s.position > step.position).map((s) => s.lch.l);
@@ -457,9 +458,9 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   // because an order move can change the contrast of limits against the moved step.
   for (let round = 0; round < 4; round++) {
     let changed = false;
-    for (const background of [true, false]) {
+    for (const page of [true, false]) {
       steps.forEach((_, i) => {
-        if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "background") === background)) changed = correct(i) || changed;
+        if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "page") === page)) changed = correct(i) || changed;
       });
     }
     if (!order() && !changed) break;
@@ -508,7 +509,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       !causes.has(issue.by - 1) &&
       steps[issue.by - 1]!.source !== "override",
   );
-  let holder: { by: number; category: string; limits: Limit[]; achieved: number[] } | undefined;
+  let holder: { by: number; limits: Limit[]; owners: string[]; achieved: number[] } | undefined;
   if (loose.length > 0) {
     const before = failures();
     const saved = loose.map((issue) => {
@@ -519,15 +520,21 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       return () => Object.assign(step, kept);
     });
     const blocking = [...failures()].filter((f) => !before.has(f)).map((f) => f.split(" ").map(Number) as [number, number]);
-    const category = blocking.length ? steps[blocking[0]![0]]!.category : undefined;
-    if (category !== undefined) {
-      // The smallest contrast of each blocking limit of that category, over its steps.
-      const smallest = new Map<Limit, number>();
-      for (const [k, n] of blocking.filter(([k]) => steps[k]!.category === category)) {
+    if (blocking.length > 0) {
+      // Every blocking limit, with the smallest contrast over the steps that have it.
+      const smallest = new Map<Limit, { owner: string; achieved: number }>();
+      for (const [k, n] of blocking) {
         const limit = limitsOf(k)[n]!;
-        smallest.set(limit, Math.min(smallest.get(limit) ?? Infinity, worst(steps[k]!.rendered.parsed, limit, targets(limit))));
+        const achieved = worst(steps[k]!.rendered.parsed, limit, targets(limit));
+        const known = smallest.get(limit);
+        if (!known || achieved < known.achieved) smallest.set(limit, { owner: steps[k]!.category, achieved });
       }
-      holder = { by: blocking[0]![0] + 1, category, limits: [...smallest.keys()], achieved: [...smallest.values()] };
+      holder = {
+        by: blocking[0]![0] + 1,
+        limits: [...smallest.keys()],
+        owners: [...smallest.values()].map((v) => v.owner),
+        achieved: [...smallest.values()].map((v) => v.achieved),
+      };
     }
     saved.forEach((restore) => restore());
   }
@@ -540,8 +547,8 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
       category: issue.category,
       from: issue.from,
       by: holder.by,
-      byCategory: holder.category,
       limits: holder.limits,
+      owners: holder.owners,
       achieved: holder.achieved,
     };
   });

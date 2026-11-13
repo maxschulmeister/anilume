@@ -5,7 +5,7 @@ import { fitBase, inverseDistance, type FittedBase } from "./fit.ts";
 import { fromLch, hueDifference, toLch } from "./lch.ts";
 import { deficiencies, simulate } from "./perception.ts";
 import { createScale, type Gamut, type ScaleIssue, type Step } from "./scale.ts";
-import { radix12, radixCategories, validateCategories, type Categories, type Limit, type Shape } from "./shape.ts";
+import { radix12, radixCategories, validateCategories, type Categories, type Category, type Limit, type Shape } from "./shape.ts";
 
 export type Property = "hue" | "chroma" | "lightness";
 
@@ -460,6 +460,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
 
   const categories = config.categories ?? radixCategories;
   validateCategories(categories);
+  const checks = new Map<Diagnostic, Check>();
   const modes = (["light", "dark"] as const).filter((mode) => fit.modes[mode]);
   const palettes = members.map((member): Palette => {
     const solid = solids.get(member.name)!;
@@ -469,14 +470,14 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     for (const mode of modes) {
       const background = config.contexts?.[mode] ?? base.background[mode]!;
       const overrides = member.config.overrides?.[mode];
-      const run = (gamut: Gamut, using: Categories) =>
+      const run = (gamut: Gamut, using: Categories, adjust = member.config.adjust ?? false) =>
         createScale(fit, {
           solid: css,
           kind,
           shape: member.config.shape ?? config.shape ?? radix12,
           categories: using,
           context: { mode, background, gamut },
-          adjustSolid: member.config.adjust ?? false,
+          adjustSolid: adjust,
           ...(overrides ? { overrides } : {}),
         });
       const found: { issue: ScaleIssue; gamut: Gamut }[] = [];
@@ -486,14 +487,16 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
         return steps;
       };
       scales[mode] = { srgb: make("srgb"), p3: make("p3") };
-      // Runs the scales of this palette again with other categories, to check a fix.
-      const rerun = (using: Categories) =>
-        (["srgb", "p3"] as const).flatMap((gamut) => run(gamut, using).issues.map((issue) => ({ issue, gamut })));
-      diagnostics.push(...diagnoseMode(found, member, mode, categories, config.strict ?? false, rerun));
+      // Runs the scales of this palette again with other categories, or with the solid step free, to check a fix.
+      const rerun = (using: Categories, adjust?: boolean) =>
+        (["srgb", "p3"] as const).flatMap((gamut) => run(gamut, using, adjust).issues.map((issue) => ({ issue, gamut })));
+      const diagnosed = diagnoseMode(found, member, mode, categories, config.strict ?? false, rerun);
+      diagnostics.push(...diagnosed.diagnostics);
+      diagnosed.checks.forEach((check, d) => checks.set(d, check));
     }
     return { name: member.name, source: member.source, kind, solid, scales };
   });
-  return { palettes, diagnostics: shareValues(diagnostics) };
+  return { palettes, diagnostics: shareValues(diagnostics, checks) };
 }
 
 /** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */
@@ -517,11 +520,22 @@ function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, relate
   return { label, patches: [{ path: ["palettes", free.source], value: { ...rest, hue: spread(), chroma: fix(c), lightness: fix(l) } }] };
 }
 
+/** The label of a fix that lowers limits, from its patches. */
+function lowerLabel(patches: readonly Patch[]): string {
+  const owners = [...new Set(patches.map((p) => p.path[1]!))];
+  if (owners.length === 1) return `Lower the limit of "${owners[0]}" to ${patches.map((p) => p.value).join(" and ")}`;
+  return `Lower the limits: ${patches.map((p) => `"${p.path[1]}" to ${p.value}`).join(", ")}`;
+}
+
+/** Checks whether a fix with these patch values still removes its diagnostic. */
+type Check = (values: readonly number[]) => boolean;
+
 /**
  * When several fixes set the same number (a limit or the minimum distance), each takes the smallest of them,
- * so a fix applied later does not raise a value that an earlier fix lowered.
+ * so a fix applied later does not raise a value that an earlier fix lowered. A fix keeps its own value
+ * when the shared one does not remove its diagnostic.
  */
-function shareValues(diagnostics: Diagnostic[]): Diagnostic[] {
+function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>): Diagnostic[] {
   const smallest = new Map<string, number>();
   for (const d of diagnostics) {
     for (const p of d.fix.patches) {
@@ -531,37 +545,46 @@ function shareValues(diagnostics: Diagnostic[]): Diagnostic[] {
     }
   }
   return diagnostics.map((d) => {
-    const patches = d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p));
-    const values = patches.map((p) => p.value).join(" and ");
-    // Labels of fixes that set numbers show the shared values.
-    const label = patches.length === 0
-      ? d.fix.label
-      : d.fix.label.startsWith("Lower the limit of")
-      ? `Lower the limit of "${patches[0]!.path[1]}" to ${values}`
-      : d.fix.label.startsWith("Lower the minimum distance")
-        ? `Lower the minimum distance to ${values}`
-        : d.fix.label;
+    if (!d.fix.patches.some((p) => typeof p.value === "number")) return d;
+    const shared = d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p));
+    const changed = shared.some((p, k) => p.value !== d.fix.patches[k]!.value);
+    const check = checks.get(d);
+    const patches = changed && check && !check(shared.map((p) => p.value as number)) ? d.fix.patches : shared;
+    const label = d.code === "distance" ? `Lower the minimum distance to ${patches[0]!.value}` : lowerLabel(patches);
     return { ...d, fix: { label, patches } };
   });
 }
 
 const describe = (limit: Limit) =>
-  `${limit.model === "apca" ? "APCA Lc" : "WCAG"} ${limit.min} against ${limit.against === "background" ? "the background" : `"${limit.against}"`}`;
+  `${limit.model === "apca" ? "APCA Lc" : "WCAG"} ${limit.min} against ${limit.against === "page" ? "the page background" : `"${limit.against}"`}`;
 
-type Measured = { readonly limits: readonly Limit[]; readonly achieved: readonly number[] };
+type Measured = {
+  readonly limits: readonly Limit[];
+  readonly achieved: readonly number[];
+  /** The category that has each limit; default: the category of the finding. */
+  readonly owners?: readonly string[];
+  readonly category?: string;
+};
 
 /** The union of the limits of several findings, with the smallest contrast for each. */
 function union(findings: readonly Measured[]): Measured {
-  const smallest = new Map<Limit, number>();
-  for (const f of findings) f.limits.forEach((limit, k) => smallest.set(limit, Math.min(smallest.get(limit) ?? Infinity, f.achieved[k]!)));
-  return { limits: [...smallest.keys()], achieved: [...smallest.values()] };
+  const smallest = new Map<Limit, { achieved: number; owner: string | undefined }>();
+  for (const f of findings) {
+    f.limits.forEach((limit, k) => {
+      const known = smallest.get(limit);
+      if (!known || f.achieved[k]! < known.achieved) smallest.set(limit, { achieved: f.achieved[k]!, owner: f.owners?.[k] ?? f.category });
+    });
+  }
+  const values = [...smallest.values()];
+  const owners = values.every((v) => v.owner !== undefined) ? { owners: values.map((v) => v.owner!) } : {};
+  return { limits: [...smallest.keys()], achieved: values.map((v) => v.achieved), ...owners };
 }
 
 /**
  * Turns the findings of one palette in one mode into diagnostics: one for each finding over both gamuts.
  * Steps that moved because another step moved are folded into the diagnostic of that step.
  */
-type Rerun = (categories: Categories) => { issue: ScaleIssue; gamut: Gamut }[];
+type Rerun = (categories: Categories, adjust?: boolean) => { issue: ScaleIssue; gamut: Gamut }[];
 const keyOf = (issue: ScaleIssue) =>
   `${issue.code} ${issue.code === "contrast" ? issue.reason : issue.code === "adjusted" ? issue.cause : "order"} ${issue.step}`;
 
@@ -572,7 +595,7 @@ function diagnoseMode(
   categories: Categories,
   strict: boolean,
   rerun: Rerun,
-): Diagnostic[] {
+): { diagnostics: Diagnostic[]; checks: Map<Diagnostic, Check> } {
   const groups = new Map<string, { issues: ScaleIssue[]; gamuts: Set<Gamut> }>();
   for (const { issue, gamut } of found) {
     const key = keyOf(issue);
@@ -582,43 +605,78 @@ function diagnoseMode(
     groups.set(key, group);
   }
   const overridePath = (step: number) => ["palettes", member.source, "overrides", mode, String(step)];
+  const checks = new Map<Diagnostic, Check>();
   /**
-   * Lowers the failing limits so that this finding goes away. The values come from the measured contrast;
-   * a run with the lowered limits checks them, and lowers them again if the finding stays (at last to 0).
+   * Lowers the limits so that this finding goes away; each limit belongs to its owner category. The values come
+   * from the measured contrast; a run with the lowered limits checks them, and lowers them again if the finding
+   * stays (at last to 0). Returns the fix and a check for other values.
    */
-  const lower = (key: string, category: string, measured: Measured): Fix => {
-    const indexes = measured.limits.map((limit) => categories[category]!.limits!.indexOf(limit));
-    let mins = measured.achieved.map((a) => Math.floor(a * 100) / 100);
+  const lower = (key: string, measured: Measured, owner: string): { fix: Fix; check: Check } => {
+    const step = Number(key.split(" ").at(-1));
+    const code = key.split(" ")[0];
+    // The limits to lower, each with its owner category and its index there. Limits of other steps that still
+    // hold the step after a try join the list.
+    const entries = measured.limits.map((limit, k) => {
+      const name = measured.owners?.[k] ?? owner;
+      return { owner: name, index: categories[name]!.limits!.indexOf(limit), min: Math.floor(measured.achieved[k]! * 100) / 100 };
+    });
     const withMins = (values: readonly number[]): Categories => {
-      const current = categories[category]!;
-      const limits = (current.limits ?? []).map((limit, k) => {
-        const at = indexes.indexOf(k);
-        return at < 0 ? limit : { ...limit, min: values[at]! };
+      const next: Record<string, Category> = { ...categories };
+      entries.forEach(({ owner: name, index }, k) => {
+        const current = next[name]!;
+        next[name] = { ...current, limits: current.limits!.map((limit, n) => (n === index ? { ...limit, min: values[k]! } : limit)) };
       });
-      return { ...categories, [category]: { ...current, limits } };
+      return next;
     };
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const using = withMins(mins);
-      const again = rerun(using).filter(({ issue }) => keyOf(issue) === key);
+    // The same finding is the same code on the same step, whatever its cause.
+    // A step that only follows another (order or solid) folds into that step's diagnostic, unless an override leads it.
+    const left = (using: Categories) =>
+      rerun(using).filter(
+        ({ issue }) =>
+          issue.code === code &&
+          issue.step === step &&
+          !(issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && member.config.overrides?.[mode]?.[String(issue.by)] === undefined),
+      );
+    const ATTEMPTS = 6;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const values = entries.map((e) => e.min);
+      const using = withMins(values);
+      const again = left(using);
       if (again.length === 0) break;
-      const left = union(again.map(({ issue }) => issue as unknown as Measured));
-      const next = mins.map((min, k) => {
-        const limit = using[category]!.limits![indexes[k]!]!;
-        const at = left.limits.indexOf(limit);
-        return at < 0 ? min : Math.min(min - 0.01, Math.floor(left.achieved[at]! * 100) / 100);
+      if (attempt === ATTEMPTS - 1) {
+        entries.forEach((e) => (e.min = 0));
+        break;
+      }
+      // Findings without limits (a step that moved to keep the order) only make the values go lower.
+      const remaining = union(again.flatMap(({ issue }) => ("limits" in issue ? [issue as unknown as Measured] : [])));
+      if (remaining.limits.length === 0) entries.forEach((e) => (e.min = Math.max(0, e.min - 0.01)));
+      remaining.limits.forEach((limit, k) => {
+        const achieved = Math.floor(remaining.achieved[k]! * 100) / 100;
+        const at = entries.findIndex((e) => using[e.owner]!.limits![e.index] === limit);
+        if (at >= 0) entries[at]!.min = Math.max(0, Math.min(entries[at]!.min - 0.01, achieved));
+        else {
+          const name = remaining.owners?.[k] ?? again[0]!.issue.category;
+          entries.push({ owner: name, index: using[name]!.limits!.indexOf(limit), min: achieved });
+        }
       });
-      mins = attempt === 2 ? mins.map(() => 0) : next.map((v) => Math.max(0, v));
     }
-    return {
-      label: `Lower the limit of "${category}" to ${mins.join(" and ")}`,
-      patches: indexes.map((index, k) => ({ path: ["categories", category, "limits", String(index), "min"], value: mins[k] })),
-    };
+    const patches = entries.map((e) => ({ path: ["categories", e.owner, "limits", String(e.index), "min"], value: e.min }));
+    return { fix: { label: lowerLabel(patches), patches }, check: (values) => left(withMins(values)).length === 0 };
   };
-  // Moves caused by another step: by the step number of the cause.
+  const push = (diagnostic: Diagnostic, check?: Check) => {
+    diagnostics.push(diagnostic);
+    if (check) checks.set(diagnostic, check);
+  };
+  // Moves caused by another step: by the step number of the cause. A step with its own finding is not listed.
+  const ownFinding = new Set(
+    [...groups.values()].flatMap(({ issues }) =>
+      issues[0]!.code === "adjusted" && (issues[0]!.cause === "contrast" || issues[0]!.cause === "held") ? [issues[0]!.step] : [],
+    ),
+  );
   const followers = new Map<number, Set<number>>();
   for (const { issues } of groups.values()) {
     const issue = issues[0]!;
-    if (issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid")) {
+    if (issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && !ownFinding.has(issue.step)) {
       followers.set(issue.by, (followers.get(issue.by) ?? new Set()).add(issue.step));
     }
   }
@@ -628,67 +686,51 @@ function diagnoseMode(
     const where = { palettes: [member.name], mode, gamuts: [...gamuts], step: first.step };
     const at = `"${member.name}" step ${first.step} (${first.category}, ${mode})`;
     const moved = [...(followers.get(first.step) ?? [])];
-    const along = moved.length ? ` Steps ${moved.join(", ")} moved with it.` : "";
+    const along = moved.length ? ` ${moved.length === 1 ? "Step" : "Steps"} ${moved.join(", ")} moved with it.` : "";
     const withMoved = moved.length ? { moved } : {};
-    if (first.code === "adjusted" && first.cause === "held") {
-      const measured = union(issues as unknown as Measured[]);
-      const message = `${at} moved from ${first.from}: step ${first.by} (${first.byCategory}) needs it there for ${measured.limits.map(describe).join(" and ")}.${along}`;
-      diagnostics.push({
-        severity: "warning",
-        code: "adjusted",
-        message,
-        ...where,
-        ...withMoved,
-        limits: measured.limits,
-        fix: lower(key, first.byCategory, measured),
-      });
-      continue;
-    }
-    if (first.code === "adjusted" && first.cause !== "contrast") {
+    if (first.code === "adjusted" && (first.cause === "order" || first.cause === "solid")) {
       // Folded into the diagnostic of its cause, unless the cause is an override.
-      if (member.config.overrides?.[mode]?.[String(first.by)] === undefined) continue;
+      if (ownFinding.has(first.step) || member.config.overrides?.[mode]?.[String(first.by)] === undefined) continue;
       const fix = { label: `Remove the override of step ${first.by}`, patches: [{ path: overridePath(first.by), value: undefined }] };
       const message = `${at} moved from ${first.from} to keep the order after the override of step ${first.by}.`;
-      diagnostics.push({ severity: "warning", code: "adjusted", message, ...where, fix });
+      push({ severity: "warning", code: "adjusted", message, ...where, fix });
       continue;
     }
-    const measured = union(issues as Measured[]);
+    const measured = union(issues as unknown as Measured[]);
+    const limits = measured.limits.map(describe).join(" and ");
     if (first.code === "adjusted") {
-      const message = `${at} moved from ${first.from} to reach ${measured.limits.map(describe).join(" and ")}.${along}`;
-      diagnostics.push({
-        severity: "warning",
-        code: "adjusted",
-        message,
-        ...where,
-        ...withMoved,
-        limits: measured.limits,
-        fix: lower(key, first.category, measured),
-      });
+      const { fix, check } = lower(key, measured, first.category);
+      const message =
+        first.cause === "held"
+          ? `${at} moved from ${first.from}: other steps need it there for ${limits}.${along}`
+          : `${at} moved from ${first.from} to reach ${limits}.${along}`;
+      push({ severity: "warning", code: "adjusted", message, ...where, ...withMoved, limits: measured.limits, fix }, check);
       continue;
     }
     if (first.code === "order") {
+      const { fix, check } = lower(key, measured, first.category);
       const message = `${at} stays nearer to the background than step ${first.after}, because its limits do not pass there.`;
-      diagnostics.push({ severity: "warning", code: "order", message, ...where, limits: measured.limits, fix: lower(key, first.category, measured) });
+      push({ severity: "warning", code: "order", message, ...where, limits: measured.limits, fix }, check);
       continue;
     }
-    const fix: Fix =
-      first.reason === "input"
-        ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }
-        : first.reason === "override"
-          ? { label: "Remove the override", patches: [{ path: overridePath(first.step), value: undefined }] }
-          : lower(key, first.category, measured);
+    // Letting the engine adjust the solid step helps only when a lightness reaches the limits.
+    const adjustable =
+      first.reason === "input" &&
+      !rerun(categories, true).some(({ issue }) => issue.code === "contrast" && issue.step === first.step);
+    const lowered = !adjustable && first.reason !== "override" ? lower(key, measured, first.category) : undefined;
+    const fix: Fix = adjustable
+      ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }
+      : first.reason === "override"
+        ? { label: "Remove the override", patches: [{ path: overridePath(first.step), value: undefined }] }
+        : lowered!.fix;
     const why = { input: "the input color stays", override: "the step is a manual override", unreachable: "no lightness reaches it" }[first.reason];
     const values = measured.limits.map((limit, k) => `${measured.achieved[k]!.toFixed(2)} for ${describe(limit)}`).join(", ");
-    diagnostics.push({
-      severity: strict ? "error" : "warning",
-      code: "contrast",
-      message: `${at} has ${values}: ${why}.`,
-      ...where,
-      limits: measured.limits,
-      fix,
-    });
+    push(
+      { severity: strict ? "error" : "warning", code: "contrast", message: `${at} has ${values}: ${why}.`, ...where, limits: measured.limits, fix },
+      lowered?.check,
+    );
   }
-  return diagnostics;
+  return { diagnostics, checks };
 }
 
 /**

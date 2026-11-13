@@ -6,7 +6,7 @@ import { diagnosticsOf as of, uncovered } from "./helpers.ts";
 
 // Radix amber: a light solid color, below WCAG 3 on white.
 const amberConfig: Config = {
-  categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] } },
+  categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] } },
   palettes: { amber: { color: "#ffc53d" } },
 };
 
@@ -77,7 +77,7 @@ test("the distance fix frees the palette that others do not follow", () => {
 
 test("the fixes of all diagnostics can be applied one after another", () => {
   const config: Config = {
-    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] } },
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] } },
     palettes: { orange: { color: "#f76a15" }, amber: { color: "#ffc53d", adjust: true } },
   };
   const result = definePalette(config);
@@ -101,13 +101,13 @@ const radixSolids = Object.fromEntries(radixBase.scales.map((scale) => [scale.na
 const setups: Record<string, Categories> = {
   "limits on each category": {
     ...radixCategories,
-    border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 1.5 }] },
-    solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] },
+    border: { range: [6, 8], main: 7, limits: [{ against: "page", min: 1.5 }] },
+    solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] },
     text: {
       range: [11, 12],
       main: 11,
       limits: [
-        { against: "background", min: 4.5 },
+        { against: "page", min: 4.5 },
         { against: "component", min: 60, model: "apca" },
       ],
     },
@@ -115,8 +115,8 @@ const setups: Record<string, Categories> = {
   "limits between categories": {
     ...radixCategories,
     component: { range: [3, 5], main: 3, limits: [{ against: "text", min: 4.5 }] },
-    border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 3 }] },
-    text: { range: [11, 12], main: 11, limits: [{ against: "background", min: 7 }] },
+    border: { range: [6, 8], main: 7, limits: [{ against: "page", min: 3 }] },
+    text: { range: [11, 12], main: 11, limits: [{ against: "page", min: 7 }] },
   },
 };
 
@@ -139,7 +139,7 @@ test.each(Object.entries(setups))("with %s, each declared contrast pair passes o
           const limits = categories[step.category]!.limits ?? [];
           for (const limit of limits) {
             const targets =
-              limit.against === "background" ? [contexts[mode]] : steps.filter((s) => s.category === limit.against).map((s) => s.color);
+              limit.against === "page" ? [contexts[mode]] : steps.filter((s) => s.category === limit.against).map((s) => s.color);
             for (const target of targets) {
               pairs++;
               const value = contrast(new Color(step.color), new Color(target), limit.model ?? "wcag");
@@ -176,12 +176,12 @@ test("fixes that lower the same limit can be applied one after another", () => {
 
 test("a moved solid step folds its hover step into one diagnostic, and the fix ends without a cycle", () => {
   const config: Config = {
-    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "background", min: 3 }] } },
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] } },
     palettes: { amber: { color: "#ffc53d", adjust: true } },
   };
   const light = of(definePalette(config), "adjusted", "amber").filter((d) => d.mode === "light");
   expect(light.map((d) => d.step)).toEqual([9]);
-  expect(light[0]!.message).toContain("Steps 10 moved with it.");
+  expect(light[0]!.message).toContain("Step 10 moved with it.");
   let current = config;
   for (let round = 0; round < 3; round++) {
     const { diagnostics } = definePalette(current);
@@ -193,8 +193,8 @@ test("a moved solid step folds its hover step into one diagnostic, and the fix e
 
 test("a finding in both gamuts lists every failing limit of either gamut", () => {
   const text = [
-    { against: "background", min: 4.5 },
-    { against: "background", min: 41.58, model: "apca" },
+    { against: "page", min: 4.5 },
+    { against: "page", min: 41.58, model: "apca" },
   ] as const;
   const result = definePalette({
     categories: { ...radixCategories, text: { range: [11, 12], main: 11, limits: text } },
@@ -208,7 +208,7 @@ test("a step can sit between two limits: the search finds the passing range insi
   const result = definePalette({
     categories: {
       ...radixCategories,
-      border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 2 }, { against: "text", min: 2 }] },
+      border: { range: [6, 8], main: 7, limits: [{ against: "page", min: 2 }, { against: "text", min: 2 }] },
     },
     palettes: { gray: { hue: fix(0), chroma: fix(0) } },
   });
@@ -219,7 +219,7 @@ test("contrast comes before order: a step keeps its limit and the order conflict
   const result = definePalette({
     categories: {
       ...radixCategories,
-      border: { range: [6, 8], main: 7, limits: [{ against: "background", min: 19.5 }] },
+      border: { range: [6, 8], main: 7, limits: [{ against: "page", min: 19.5 }] },
       text: { range: [11, 12], main: 11, limits: [{ against: "border", min: 4.5 }] },
     },
     palettes: { gray: { hue: fix(0), chroma: fix(0) } },
@@ -267,7 +267,7 @@ test("each fix removes its own diagnostic, also when the steps that a limit is a
   const config: Config = {
     categories: {
       ...radixCategories,
-      component: { range: [3, 5], main: 3, limits: [{ against: "background", min: 3 }] },
+      component: { range: [3, 5], main: 3, limits: [{ against: "page", min: 3 }] },
       text: { range: [11, 12], main: 11, limits: [{ against: "border", min: 4.5 }] },
     },
     palettes: { gray: { hue: fix(0), chroma: fix(0) } },
@@ -337,6 +337,47 @@ test.each([
     categories: { ...radixCategories, background: { range: [1, 2], main: 1, limits: [{ against, min, model }] } },
     palettes: { p: { color } },
   };
+  const result = definePalette(config);
+  expect(uncovered(result)).toEqual([]);
+  for (const d of result.diagnostics) {
+    const after = definePalette(applyFix(config, d.fix)).diagnostics;
+    expect([d.message, after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step)]).toEqual([d.message, []]);
+  }
+});
+
+test("when no lightness of the solid step reaches its limit, the fix lowers the limit instead of adjusting", () => {
+  const config: Config = {
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "border", min: 60, model: "apca" }] } },
+    palettes: { jade: { color: "#29a383" } },
+  };
+  const [failed] = of(definePalette(config), "contrast", "jade").filter((d) => d.mode === "light" && d.step === 9);
+  expect(failed!.fix.label).toMatch(/^Lower the limit of "solid"/);
+  const after = definePalette(applyFix(config, failed!.fix)).diagnostics;
+  expect(after.filter((d) => d.code === "contrast" && d.mode === "light" && d.step === 9)).toEqual([]);
+});
+
+test("the background category can have a limit against the page, and other categories against the background category", () => {
+  const result = definePalette({
+    categories: {
+      ...radixCategories,
+      background: { range: [1, 2], main: 1, limits: [{ against: "page", min: 1.02 }] },
+      text: { range: [11, 12], main: 11, limits: [{ against: "background", min: 4.5 }] },
+    },
+    palettes: { gray: { hue: fix(0), chroma: fix(0) } },
+  });
+  expect(of(result, "contrast")).toEqual([]);
+});
+
+test.each([
+  { color: "#1e77d7", limits: { background: [{ against: "border", min: 3.52 }], border: [{ against: "text", min: 35, model: "apca" }] } },
+  { color: "#283d9b", limits: { background: [{ against: "border", min: 3.52 }], border: [{ against: "text", min: 35, model: "apca" }] } },
+  { color: "#8be185", limits: { background: [{ against: "border", min: 63, model: "apca" }], component: [{ against: "border", min: 29, model: "apca" }] } },
+  { color: "#8ffba3", limits: { border: [{ against: "page", min: 61, model: "apca" }], solid: [{ against: "border", min: 60, model: "apca" }] } },
+  { color: "#c5f27b", limits: { background: [{ against: "border", min: 4.31 }], border: [{ against: "component", min: 55, model: "apca" }] } },
+] as const)("with two limits that depend on each other ($color), each fix removes its own diagnostic", { timeout: 30_000 }, ({ color, limits }) => {
+  const categories: Record<string, Categories[string]> = { ...radixCategories };
+  for (const [name, list] of Object.entries(limits)) categories[name] = { ...categories[name]!, limits: list };
+  const config: Config = { categories, palettes: { p: { color } } };
   const result = definePalette(config);
   expect(uncovered(result)).toEqual([]);
   for (const d of result.diagnostics) {

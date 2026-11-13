@@ -41,7 +41,7 @@ test("each step has its contrast to the background in both models, and comes fro
 
 test("a step below its limit moves by the smallest change that passes", () => {
   const ladder = make(plain).steps[3]!;
-  const { steps, issues } = make({ ...plain, text: { ...plain.text, limits: [{ against: "background", min: 12 }] } });
+  const { steps, issues } = make({ ...plain, text: { ...plain.text, limits: [{ against: "page", min: 12 }] } });
   expect(onWhite(ladder.color)).toBeLessThan(12);
   expect(steps[3]!.source).toBe("adjusted");
   expect(steps[3]!.contrast.wcag).toBeGreaterThanOrEqual(12);
@@ -53,7 +53,7 @@ test("a step below its limit moves by the smallest change that passes", () => {
 });
 
 test("an APCA limit works the same way", () => {
-  const { steps } = make({ ...plain, text: { ...plain.text, limits: [{ against: "background", min: 95, model: "apca" }] } });
+  const { steps } = make({ ...plain, text: { ...plain.text, limits: [{ against: "page", min: 95, model: "apca" }] } });
   expect(steps[3]!.contrast.apca).toBeGreaterThanOrEqual(95);
   expect(steps[3]!.contrast.apca).toBeLessThan(97);
 });
@@ -66,7 +66,7 @@ test("a limit can be against the steps of another category", () => {
 });
 
 test("the input solid stays by default and is reported; with adjustSolid it moves", () => {
-  const limited = { ...plain, solid: { ...plain.solid, limits: [{ against: "background", min: 7 }] } } as const;
+  const limited = { ...plain, solid: { ...plain.solid, limits: [{ against: "page", min: 7 }] } } as const;
   const kept = make(limited);
   expect(kept.steps[2]!.source).toBe("ladder");
   expect(kept.issues).toEqual([expect.objectContaining({ code: "contrast", step: 3, reason: "input" })]);
@@ -76,14 +76,14 @@ test("the input solid stays by default and is reported; with adjustSolid it move
 });
 
 test("a manual override stays as given and is reported when it fails a limit", () => {
-  const limited = { ...plain, text: { ...plain.text, limits: [{ against: "background", min: 4.5 }] } } as const;
+  const limited = { ...plain, text: { ...plain.text, limits: [{ against: "page", min: 4.5 }] } } as const;
   const { steps, issues } = make(limited, { overrides: { "4": "#999999" } });
   expect(steps[3]).toMatchObject({ color: "#999999", source: "override" });
   expect(issues).toEqual([expect.objectContaining({ code: "contrast", step: 4, reason: "override" })]);
 });
 
 test("a limit that no lightness can reach is reported", () => {
-  const { issues } = make({ ...plain, text: { ...plain.text, limits: [{ against: "background", min: 22 }] } });
+  const { issues } = make({ ...plain, text: { ...plain.text, limits: [{ against: "page", min: 22 }] } });
   expect(issues).toEqual([
     expect.objectContaining({ code: "contrast", step: 4, reason: "unreachable" }),
     expect.objectContaining({ code: "contrast", step: 5, reason: "unreachable" }),
@@ -91,7 +91,7 @@ test("a limit that no lightness can reach is reported", () => {
 });
 
 test("a step that a correction passes moves too, so the steps keep their order", () => {
-  const split = { ...plain, text: { range: [4, 4], main: 4, limits: [{ against: "background", min: 19.5 }] }, ink: { range: [5, 5], main: 5 } } as const;
+  const split = { ...plain, text: { range: [4, 4], main: 4, limits: [{ against: "page", min: 19.5 }] }, ink: { range: [5, 5], main: 5 } } as const;
   const { steps, issues } = make(split);
   expect(steps[4]!.oklch[0]).toBeLessThanOrEqual(steps[3]!.oklch[0]);
   expect(issues).toContainEqual(expect.objectContaining({ code: "adjusted", step: 5, cause: "order" }));
@@ -113,7 +113,7 @@ test("the steps after an override follow its lightness", () => {
 test("when the solid step moves, the other solid steps keep their gap to it", () => {
   const categories = {
     surface: { range: [1, 2], main: 1 },
-    solid: { range: [3, 4], main: 3, limits: [{ against: "background", min: 7 }] },
+    solid: { range: [3, 4], main: 3, limits: [{ against: "page", min: 7 }] },
     text: { range: [5, 5], main: 5 },
   } as const satisfies Categories;
   const ladder = make(categories).steps;
@@ -126,7 +126,7 @@ test("when the solid step moves, the other solid steps keep their gap to it", ()
 test("wrong limits and overrides are errors", () => {
   expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "text", min: 2 }] } })).toThrow("against its own category");
   expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "border", min: 2 }] } })).toThrow('unknown category "border"');
-  expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "background", min: 2, model: "x" as never }] } })).toThrow(
+  expect(() => make({ ...plain, text: { ...plain.text, limits: [{ against: "page", min: 2, model: "x" as never }] } })).toThrow(
     'unknown model "x"',
   );
   expect(() => make(plain, { overrides: { "9": "#000000" } })).toThrow('Override "9" is not a step number from 1 to 5');
