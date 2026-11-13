@@ -1,0 +1,18 @@
+{
+  "name": "@color/base-radix",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@radix-ui/colors": "3.0.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.0"
+  }
+}

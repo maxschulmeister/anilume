@@ -6,11 +6,15 @@
   "scripts": {
     "dev": "pnpm --filter @color/web dev",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck"
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "bench": "pnpm --filter @color/benchmark bench"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
