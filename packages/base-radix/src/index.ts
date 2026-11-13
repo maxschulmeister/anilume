@@ -23,6 +23,8 @@ function scale(name: Name, kind: "color" | "gray") {
 /** The official Radix Colors 3.0 scales, as P3 values. */
 export const radixBase = {
   name: "radix",
+  // Step 9 is the solid step. Step 10, its hover step, follows its lightness.
+  solid: { step: 8, follow: [9] },
   scales: [
     ...colors.map((name) => scale(name, "color")),
     ...grays.map((name) => scale(name, "gray")),

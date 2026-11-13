@@ -41,7 +41,11 @@ function toScales(base: ReferenceBase, mode: Mode, kind?: "gray") {
   return Object.fromEntries(
     base.scales
       .filter((scale) => kind === undefined || scale.kind === kind)
-      .map((scale) => [scale.name, scale[mode].map(parse)]),
+      .map((scale) => {
+        const steps = scale[mode];
+        if (!steps) throw new Error(`Scale ${scale.name} has no ${mode} mode`);
+        return [scale.name, steps.map(parse)];
+      }),
   );
 }
 

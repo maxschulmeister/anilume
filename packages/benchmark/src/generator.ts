@@ -1,7 +1,7 @@
 import type { Mode, ReferenceBase, ScaleKind } from "@color/engine";
 
 export interface GeneratorInput {
-  /** Step 9 of the held-out scale. */
+  /** The solid step of the held-out scale. */
   readonly solid: string;
   readonly kind: ScaleKind;
   readonly mode: Mode;
@@ -12,6 +12,6 @@ export interface GeneratorInput {
 
 export interface Generator {
   readonly name: string;
-  /** Returns the 12 steps as CSS color strings. */
+  /** Returns all steps of the scale as CSS color strings. */
   generate(input: GeneratorInput): readonly string[];
 }
