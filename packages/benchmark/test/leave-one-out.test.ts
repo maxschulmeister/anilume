@@ -8,6 +8,7 @@ const white = Array<string>(12).fill("#fff");
 const base: ReferenceBase = {
   name: "test",
   solid: { step: 8, follow: [] },
+  background: { light: "#ffffff", dark: "#111111" },
   scales: [
     { name: "black", kind: "color", light: black, dark: white },
     { name: "white", kind: "color", light: white, dark: black },
@@ -32,20 +33,20 @@ test("the generator does not see the held-out scale", () => {
   ]);
 });
 
-test("the generator gets step 9, the kind, the mode and the background", () => {
+test("the generator gets the solid step, the kind and the mode", () => {
   const inputs: unknown[] = [];
   const spy: Generator = {
     name: "spy",
-    generate: ({ solid, kind, mode, background }) => {
-      inputs.push({ solid, kind, mode, background });
+    generate: ({ solid, kind, mode }) => {
+      inputs.push({ solid, kind, mode });
       return black;
     },
   };
   leaveOneOut(spy, base, "dark");
   expect(inputs).toEqual([
-    { solid: "#fff", kind: "color", mode: "dark", background: "#111111" },
-    { solid: "#000", kind: "color", mode: "dark", background: "#111111" },
-    { solid: "#000", kind: "gray", mode: "dark", background: "#111111" },
+    { solid: "#fff", kind: "color", mode: "dark" },
+    { solid: "#000", kind: "color", mode: "dark" },
+    { solid: "#000", kind: "gray", mode: "dark" },
   ]);
 });
 

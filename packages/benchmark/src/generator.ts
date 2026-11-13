@@ -5,8 +5,7 @@ export interface GeneratorInput {
   readonly solid: string;
   readonly kind: ScaleKind;
   readonly mode: Mode;
-  readonly background: string;
-  /** The reference base without the held-out scale. */
+  /** The reference base without the held-out scale. Its background for the mode is the page background. */
   readonly base: ReferenceBase;
 }
 

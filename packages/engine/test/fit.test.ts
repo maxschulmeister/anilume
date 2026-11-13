@@ -18,6 +18,7 @@ function expectSteps(actual: readonly string[], expected: number[][]) {
 const base: ReferenceBase = {
   name: "test",
   solid: { step: 1, follow: [] },
+  background: { light: "#ffffff", dark: "#111111" },
   scales: [
     { name: "a", kind: "color", light: ["oklch(0.9 0.02 20)", "oklch(0.6 0.2 20)", "oklch(0.3 0.1 20)"] },
     { name: "b", kind: "color", light: ["oklch(0.95 0.04 80)", "oklch(0.6 0.1 80)", "oklch(0.2 0.05 80)"] },

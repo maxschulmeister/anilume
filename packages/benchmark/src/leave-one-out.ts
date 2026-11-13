@@ -17,7 +17,8 @@ export interface BenchmarkResult {
   readonly scales: readonly ScaleResult[];
 }
 
-export const backgrounds: Record<Mode, string> = { light: "#ffffff", dark: "#111111" };
+/** The threshold for "done": the largest mean CIEDE2000 of a scale rebuilt from its own solid step (PLAN.md). */
+export const THRESHOLD = 1;
 
 const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
@@ -38,7 +39,6 @@ export function leaveOneOut(generator: Generator, base: ReferenceBase, mode: Mod
       solid: official[base.solid.step]!,
       kind: scale.kind,
       mode,
-      background: backgrounds[mode],
       base: { ...base, scales: base.scales.filter((other) => other !== scale) },
     });
     return { name: scale.name, kind: scale.kind, score: scaleScore(official, generated) };

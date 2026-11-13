@@ -20,5 +20,7 @@ export interface ReferenceBase {
     /** Indexes of steps whose lightness follows the solid step, for example its hover step. */
     readonly follow: readonly number[];
   };
+  /** The background that the scales were made for, in each mode. */
+  readonly background: { readonly light: string; readonly dark?: string };
   readonly scales: readonly ReferenceScale[];
 }
