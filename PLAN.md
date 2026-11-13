@@ -12,7 +12,7 @@ One starting point to decide color for any project. A config goes in, a full set
 |---|---|---|
 | 1 | Scope | Engine, benchmark, web app and exports in the first version |
 | 2 | Repository | This repository, new branch, clean slate. Rename when the product is ready |
-| 3 | Stack | pnpm workspace. `packages/engine`: pure TypeScript, Color.js only. `apps/web`: Vite, React, TanStack Router, client only. Vitest. Tailwind v4 and shadcn |
+| 3 | Stack | Bun workspace. `packages/engine`: pure TypeScript, Color.js only. `apps/web`: Vite, React, TanStack Router, client only. Vitest. Tailwind v4 and shadcn |
 | 4 | Category | A named range on the fitted lightness ladder, with a main point and optional contrast limits. Presets: the five Radix categories. Users can define their own |
 | 5 | Conflicts | The input color stays fixed by default, with a toggle for each palette to let the engine adjust it. All other steps adapt. Each deviation is reported as a warning with a one-step fix. A strict mode turns failed limits into errors |
 | 6 | Palette color | Three properties (hue, chroma, lightness of the solid step). Three rules: Fix, Relate, Spread. Neutral, semantic and chart colors are presets of these rules, not engine features |
@@ -62,8 +62,8 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ### Phase 0: setup
 
-- Make a new branch from a clean slate. Set up the pnpm workspace, the two packages and Vitest.
-- Check: `pnpm test` and `pnpm typecheck` run with zero tests and no errors.
+- Make a new branch from a clean slate. Set up the Bun workspace, the two packages and Vitest.
+- Check: `bun run test` and `bun run typecheck` run with zero tests and no errors.
 
 ### Phase 1: benchmark and baseline
 
