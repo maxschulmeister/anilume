@@ -116,3 +116,15 @@ const cases = [
 test.each(cases)("$kind $solid in $mode mode matches the original", ({ expected, ...input }) => {
   expect(round(radixGenerator.generate({ ...input, base: radixBase }))).toEqual(expected);
 });
+
+test("amber held out in dark mode matches the original with the same scale removed", () => {
+  const base = { ...radixBase, scales: radixBase.scales.filter((scale) => scale.name !== "amber") };
+  const generated = radixGenerator.generate({
+    solid: "color(display-p3 1 0.77 0.26)", kind: "color", mode: "dark", background: "#111111", base,
+  });
+  expect(round(generated)).toEqual([
+    [0.178, 0.012, 81.37], [0.208, 0.017, 81.37], [0.258, 0.044, 81.37], [0.293, 0.068, 81.37],
+    [0.334, 0.076, 81.37], [0.385, 0.075, 81.37], [0.452, 0.079, 81.37], [0.537, 0.094, 81.37],
+    [0.856, 0.178, 81.37], [0.825, 0.178, 81.37], [0.866, 0.148, 81.37], [0.936, 0.064, 81.37],
+  ]);
+});

@@ -14,7 +14,8 @@
  *
  * Changes from the original: the reference scales come from the generator input, so
  * the benchmark can hold one scale out. Only the scale steps are made; alpha, surface
- * and contrast colors are left out. The logic of each step is unchanged.
+ * and contrast colors are left out. The logic of each step is unchanged. The original pins
+ * colorjs.io 0.5.2; this port uses 0.7.1, which gives the same output in the tests.
  */
 import type { Mode, ReferenceBase } from "@color/engine";
 import BezierEasing from "bezier-easing";
