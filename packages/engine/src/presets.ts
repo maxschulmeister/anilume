@@ -17,7 +17,7 @@ type Semantic = "negative" | "warning" | "positive" | "info";
 
 const semanticSet = (ranges: Record<Semantic, readonly [number, number]>, chroma?: Rule) =>
   Object.fromEntries(
-    Object.entries(ranges).map(([name, range]) => [name, { hue: spread({ range }), ...(chroma ? { chroma } : {}) }]),
+    Object.entries(ranges).map(([name, range]) => [name, { hue: spread(range), ...(chroma ? { chroma } : {}) }]),
   ) as Record<Semantic, PaletteConfig>;
 
 /** Status colors. Each hue is spread inside its range, away from the other palettes. */
@@ -27,7 +27,7 @@ export const semantics = {
     semanticSet({ negative: [15, 35], warning: [65, 95], positive: [135, 165], info: [230, 265] }, options.chroma),
   /**
    * Orange, yellow, blue and purple: no pair that only red-green vision tells apart.
-   * Use it with `spread: { deficiencies: true }`.
+   * Use it with `distance: { deficiencies: true }`.
    */
   withoutRedGreen: (options: { chroma?: Rule } = {}) =>
     semanticSet({ negative: [35, 55], warning: [90, 110], positive: [235, 265], info: [290, 330] }, options.chroma),
@@ -39,8 +39,9 @@ export const semantics = {
  */
 export function categorical(count: number): PaletteConfig {
   return {
-    hue: spread({ count }),
-    ...(count > 8 ? { lightness: spread({ count, range: [0.5, 0.85] }) } : {}),
+    count,
+    hue: spread(),
+    ...(count > 8 ? { lightness: spread([0.5, 0.85]) } : {}),
     shape: { solid: 1, text: 1 },
   };
 }
