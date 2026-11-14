@@ -70,12 +70,13 @@ function Handle({ category, part, value, track }: HandleProps) {
       aria-valuemax={LADDER_STEPS}
       aria-valuenow={value}
       aria-valuetext={`Step ${value}`}
-      // The ends sit outside the range, so that the main point on the same step does not cover them.
+      // The ends sit outside the range and above the main point, so that the main point on the same step does not cover them.
+      // The dot of the main point stays inside the range, where nothing covers it.
       className={cn(
         "group/handle absolute inset-y-0 flex w-6 cursor-ew-resize touch-none items-center rounded-sm",
-        part === "start" && "-translate-x-full justify-end",
-        part === "main" && "z-10 w-5 -translate-x-1/2 justify-center",
-        part === "end" && "justify-start",
+        part === "start" && "z-10 -translate-x-full justify-end",
+        part === "main" && "w-5 -translate-x-1/2 justify-center",
+        part === "end" && "z-10 justify-start",
       )}
       style={{ left: percent(value - offset[part]) }}
       onPointerDown={onPointerDown}

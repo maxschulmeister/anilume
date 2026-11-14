@@ -37,7 +37,8 @@ export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset, s
         {isPending && (
           <>
             <LoaderCircleIcon aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
-            Calculating…
+            {/* On a small screen only the icon shows; a screen reader still reads the text. */}
+            <span className="max-sm:sr-only">Calculating…</span>
           </>
         )}
       </p>
