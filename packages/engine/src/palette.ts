@@ -470,7 +470,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     for (const mode of modes) {
       const background = config.contexts?.[mode] ?? base.background[mode]!;
       const overrides = member.config.overrides?.[mode];
-      const run = (gamut: Gamut, using: Categories, adjust = member.config.adjust ?? false, without?: number) =>
+      const run = (gamut: Gamut, using: Categories, adjust = member.config.adjust ?? false, without: readonly number[] = []) =>
         createScale(fit, {
           solid: css,
           kind,
@@ -478,7 +478,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
           categories: using,
           context: { mode, background, gamut },
           adjustSolid: adjust,
-          ...(overrides ? { overrides: without === undefined ? overrides : withoutKey(overrides, String(without)) } : {}),
+          ...(overrides ? { overrides: withoutKeys(overrides, without.map(String)) } : {}),
         });
       const found: { issue: ScaleIssue; gamut: Gamut }[] = [];
       const make = (gamut: Gamut) => {
@@ -488,7 +488,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
       };
       scales[mode] = { srgb: make("srgb"), p3: make("p3") };
       // Runs the scales of this palette again with other categories, or with the solid step free, to check a fix.
-      const rerun = (using: Categories, adjust?: boolean, without?: number) =>
+      const rerun = (using: Categories, adjust?: boolean, without?: readonly number[]) =>
         (["srgb", "p3"] as const).flatMap((gamut) => run(gamut, using, adjust, without).issues.map((issue) => ({ issue, gamut })));
       const diagnosed = diagnoseMode(found, member, mode, categories, config.strict ?? false, rerun);
       diagnostics.push(...diagnosed.diagnostics);
@@ -496,7 +496,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     }
     return { name: member.name, source: member.source, kind, solid, scales };
   });
-  return { palettes, diagnostics: shareValues(diagnostics, checks) };
+  return { palettes, diagnostics: shareValues(diagnostics, checks, categories) };
 }
 
 /** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */
@@ -520,12 +520,17 @@ function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, relate
   return { label, patches: [{ path: ["palettes", free.source], value: { ...rest, hue: spread(), chroma: fix(c), lightness: fix(l) } }] };
 }
 
-/** The label of a fix that lowers limits, from its patches. */
-function lowerLabel(patches: readonly Patch[]): string {
-  const owners = [...new Set(patches.map((p) => p.path[1]!))];
-  if (owners.length === 1) return `Lower the limit of "${owners[0]}" to ${patches.map((p) => p.value).join(" and ")}`;
-  return `Lower the limits: ${patches.map((p) => `"${p.path[1]}" to ${p.value}`).join(", ")}`;
+/** The label of a fix that lowers limits, from its patches: each limit by its category and target. */
+function lowerLabel(patches: readonly Patch[], categories: Categories): string {
+  const part = (p: Patch) => {
+    const limit = categories[p.path[1]!]?.limits?.[Number(p.path[3])];
+    return `"${p.path[1]}" against ${limit?.against === "page" ? "the page" : `"${limit?.against}"`} to ${p.value}`;
+  };
+  return patches.length === 1 ? `Lower the limit of ${part(patches[0]!)}` : `Lower the limits of ${patches.map(part).join(", ")}`;
 }
+
+const removalLabel = (steps: readonly number[]) =>
+  `Remove the ${steps.length === 1 ? "override" : "overrides"} of step ${steps.join(" and ")}`;
 
 /** Checks whether a fix with these patch values still removes its diagnostic. */
 type Check = (values: readonly number[]) => boolean;
@@ -535,7 +540,7 @@ type Check = (values: readonly number[]) => boolean;
  * so a fix applied later does not raise a value that an earlier fix lowered. A fix keeps its own value
  * when the shared one does not remove its diagnostic.
  */
-function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>): Diagnostic[] {
+function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>, categories: Categories): Diagnostic[] {
   const smallest = new Map<string, number>();
   for (const d of diagnostics) {
     for (const p of d.fix.patches) {
@@ -554,7 +559,7 @@ function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>):
     const numeric = patches.filter((p) => typeof p.value === "number");
     const removal = d.fix.label.startsWith("Remove the override") ? [d.fix.label.split(";")[0]!] : [];
     const label =
-      d.code === "distance" ? `Lower the minimum distance to ${patches[0]!.value}` : [...removal, lowerLabel(numeric)].join("; ");
+      d.code === "distance" ? `Lower the minimum distance to ${patches[0]!.value}` : [...removal, lowerLabel(numeric, categories)].join("; ");
     return { ...d, fix: { label, patches } };
   });
 }
@@ -589,10 +594,10 @@ function union(findings: readonly Measured[]): Measured {
  * Steps that moved because another step moved are folded into the diagnostic of that step.
  */
 /** Runs the scales of one palette in one mode again: with other categories, the solid step free, or one override removed. */
-type Rerun = (categories: Categories, adjust?: boolean, without?: number) => { issue: ScaleIssue; gamut: Gamut }[];
+type Rerun = (categories: Categories, adjust?: boolean, without?: readonly number[]) => { issue: ScaleIssue; gamut: Gamut }[];
 
-const withoutKey = <T>(record: Readonly<Record<string, T>>, key: string) =>
-  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+const withoutKeys = <T>(record: Readonly<Record<string, T>>, keys: readonly string[]) =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => !keys.includes(k)));
 const keyOf = (issue: ScaleIssue) =>
   `${issue.code} ${issue.code === "contrast" ? issue.reason : issue.code === "adjusted" ? issue.cause : "order"} ${issue.step}`;
 
@@ -620,7 +625,7 @@ function diagnoseMode(
    * stays (at last to 0). Returns the fix and a check for other values.
    */
   const removeOverride = (step: number): Patch => ({ path: overridePath(step), value: undefined });
-  const lower = (key: string, measured: Measured, owner: string, without?: number): { fix: Fix; check: Check } => {
+  const lower = (key: string, measured: Measured, owner: string, without: readonly number[] = []): { fix: Fix; check: Check } => {
     const step = Number(key.split(" ").at(-1));
     const code = key.split(" ")[0];
     // The limits to lower, each with its owner category and its index there. Limits of other steps that still
@@ -638,7 +643,7 @@ function diagnoseMode(
       return next;
     };
     const ledBy = (issue: ScaleIssue) =>
-      issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && issue.by !== without
+      issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && !without.includes(issue.by)
         ? member.config.overrides?.[mode]?.[String(issue.by)] !== undefined
           ? issue.by
           : undefined
@@ -675,16 +680,16 @@ function diagnoseMode(
         }
       });
     }
-    // An override that leads the step: remove it too, and lower what still holds the step without it.
+    // Overrides that lead the step: remove them too, and lower what still holds the step without them.
     const leader = again.map(({ issue }) => ledBy(issue)).find((by) => by !== undefined);
-    if (leader !== undefined && without === undefined) return lower(key, { limits: [], achieved: [] }, owner, leader);
+    if (leader !== undefined) return lower(key, { limits: [], achieved: [] }, owner, [...without, leader]);
     const patches: Patch[] = [
-      ...(without === undefined ? [] : [removeOverride(without)]),
+      ...without.map(removeOverride),
       ...entries.map((e) => ({ path: ["categories", e.owner, "limits", String(e.index), "min"], value: e.min })),
     ];
     const label = [
-      ...(without === undefined ? [] : [`Remove the override of step ${without}`]),
-      ...(entries.length ? [lowerLabel(patches.filter((p) => typeof p.value === "number"))] : []),
+      ...(without.length ? [removalLabel(without)] : []),
+      ...(entries.length ? [lowerLabel(patches.filter((p) => typeof p.value === "number"), categories)] : []),
     ].join("; ");
     return { fix: { label, patches }, check: (values) => left(withMins(values)).length === 0 };
   };
@@ -718,7 +723,7 @@ function diagnoseMode(
     if (first.code === "adjusted" && (first.cause === "order" || first.cause === "solid")) {
       // Folded into the diagnostic of its cause, or covered by its own finding, unless an override leads it.
       if ([...gamuts].every((g) => folded.has(`${first.step} ${g}`) || ownFinding.has(`${first.step} ${g}`))) continue;
-      const { fix, check } = lower(key, { limits: [], achieved: [] }, first.category, first.by);
+      const { fix, check } = lower(key, { limits: [], achieved: [] }, first.category, [first.by]);
       const message = `${at} moved from ${first.from} to keep the order after the override of step ${first.by}.`;
       push({ severity: "warning", code: "adjusted", message, ...where, fix }, check);
       continue;
@@ -749,7 +754,7 @@ function diagnoseMode(
     // Removing an override helps only when the step without it meets its limits.
     const removable =
       first.reason === "override" &&
-      !rerun(categories, undefined, first.step).some(({ issue }) => issue.code === "contrast" && issue.step === first.step);
+      !rerun(categories, undefined, [first.step]).some(({ issue }) => issue.code === "contrast" && issue.step === first.step);
     const lowered = !adjustable && !removable ? lower(key, measured, first.category) : undefined;
     const fix: Fix = adjustable
       ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }

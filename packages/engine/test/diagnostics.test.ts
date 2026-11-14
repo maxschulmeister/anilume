@@ -41,7 +41,7 @@ test("a corrected step is a warning, and its fix lowers the limit to the ladder 
   // The smallest change: one 8-bit step less would fail.
   expect(step11.contrast.wcag).toBeLessThan(4.56);
   const [adjusted] = of(result, "adjusted", "orange").filter((d) => d.mode === "light" && d.step === 11);
-  expect(adjusted!.fix.label).toMatch(/^Lower the limit of "text" to 4\.3/);
+  expect(adjusted!.fix.label).toMatch(/^Lower the limit of "text" against the page to 4\.3/);
 
   const relaxed = definePalette(applyFix(config, adjusted!.fix));
   expect(relaxed.palettes[0]!.scales.light!.srgb[10]!.source).toBe("ladder");
@@ -259,7 +259,7 @@ test("the label of a shared fix shows the shared value", () => {
   const result = definePalette({ palettes: { orange: { color: "#f76a15" }, yellow: { color: "#ffe629" } } });
   for (const d of of(result, "adjusted")) {
     const value = d.fix.patches[0]!.value as number;
-    expect(d.fix.label).toBe(`Lower the limit of "text" to ${value}`);
+    expect(d.fix.label).toBe(`Lower the limit of "text" against the page to ${value}`);
   }
 });
 
@@ -397,10 +397,14 @@ test("an override whose removal would not help gets a fix that lowers the limit"
   expect(after.filter((d) => d.code === "contrast" && d.mode === "light" && d.step === 9)).toEqual([]);
 });
 
-test("with an override that the next steps follow, each fix removes its own diagnostic", () => {
+test.each([
+  { "4": "#202020" },
+  { "4": "#202020", "7": "#303030" },
+  { "3": "#404040", "4": "#202020" },
+])("with overrides %o that the next steps follow, each fix removes its own diagnostic", (light) => {
   const config: Config = {
     categories: { ...radixCategories, background: { range: [1, 2], main: 1, limits: [{ against: "component", min: 1.8 }] } },
-    palettes: { p: { color: "#3d63dd", overrides: { light: { "4": "#202020" } } } },
+    palettes: { p: { color: "#3d63dd", overrides: { light } } },
   };
   const result = definePalette(config);
   expect(uncovered(result)).toEqual([]);
