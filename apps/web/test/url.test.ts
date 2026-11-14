@@ -1,7 +1,7 @@
 import { definePalette, parseConfig } from "@color/engine";
 import { expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { decodeConfig, encodeConfig } from "../src/lib/url.ts";
+import { decodeConfig, decodeRoles, encodeConfig, encodeRoles } from "../src/lib/url.ts";
 
 test("a config comes back from its link text", () => {
   const text = encodeConfig(defaultConfig);
@@ -49,4 +49,36 @@ test("the default config is valid for the engine", () => {
 test("a link with a category that the engine cannot use gives a message", () => {
   const decoded = decodeConfig(encodeConfig({ categories: { text: { range: [12, 11], main: 11 } }, palettes: { brand: { color: "#3d63dd" } } }));
   expect(decoded).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
+});
+
+test("the roles come back from their link text", () => {
+  const roles = { primary: "brand-2", neutral: "gray", destructive: "red", charts: ["a", "b", "c", "series-4", "e"] };
+  const text = encodeRoles(roles)!;
+  expect(text).toBe("primary.brand-2_neutral.gray_destructive.red_charts.a.b.c.series-4.e");
+  // The text needs no escape in a link.
+  expect(new URLSearchParams({ r: text }).toString()).toBe(`r=${text}`);
+  expect(decodeRoles(text)).toEqual(roles);
+  expect(decodeRoles(encodeRoles({ neutral: "gray" }))).toEqual({ neutral: "gray" });
+});
+
+test("no roles give no link text", () => {
+  expect(encodeRoles({})).toBeUndefined();
+  expect(decodeRoles(undefined)).toEqual({});
+});
+
+test.each([
+  ["", {}],
+  ["primary", {}],
+  ["primary.", {}],
+  ["primary.1st", {}],
+  ["primary.a.b", {}],
+  ["owner.brand", {}],
+  ["__proto__.brand", {}],
+  ["charts.a.b.c.d.e.f", {}],
+  ["charts.a..c", {}],
+  [`primary.${"a".repeat(2000)}`, {}],
+  ["primary.brand_neutral.<script>_charts.a.b", { primary: "brand", charts: ["a", "b"] }],
+  ["primary.brand_primary.other", { primary: "other" }],
+])("bad roles text %j keeps only the valid parts", (text, roles) => {
+  expect(decodeRoles(text)).toEqual(roles);
 });

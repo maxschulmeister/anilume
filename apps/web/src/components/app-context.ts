@@ -1,11 +1,17 @@
-import type { Config } from "@color/engine";
+import type { Config, ShadcnRoles } from "@color/engine";
 import { createContext, useContext } from "react";
+import type { Work } from "@/hooks/use-config";
 import type { EngineState } from "@/lib/engine-protocol";
 
 export interface AppState extends EngineState {
   readonly config: Config;
   /** Changes the config. Edits with the same key that follow each other fast are one undo step. */
   readonly update: (change: (config: Config) => Config, key?: string) => void;
+  /** The palettes that the user chose for the shadcn/ui roles. A role that is not here has its default. */
+  readonly roles: ShadcnRoles;
+  readonly setRoles: (roles: ShadcnRoles) => void;
+  /** Changes the config and the roles in one undo step, for example at a palette rename. */
+  readonly edit: (change: (work: Work) => Work, key?: string) => void;
 }
 
 export const AppContext = createContext<AppState | null>(null);

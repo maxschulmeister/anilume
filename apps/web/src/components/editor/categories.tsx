@@ -14,11 +14,12 @@ import {
   moveCategory,
   removeCategory,
   removeLimit,
+  renameCategory,
   setSteps,
   shapeOf,
   updateLimit,
 } from "@/lib/edits";
-import { NumberField, OptionField, Section } from "./fields";
+import { NameField, NumberField, OptionField, Section } from "./fields";
 import { Ladder } from "./ladder";
 
 const modelOptions: readonly { value: ContrastModel; label: string }[] = [
@@ -69,7 +70,7 @@ function Limits({ name, category }: { name: string; category: Category }) {
   );
 }
 
-function CategoryDetails({ name, category }: { name: string; category: Category }) {
+function CategoryDetails({ name, category, onRenamed }: { name: string; category: Category; onRenamed: (name: string) => void }) {
   const { config, update } = useApp();
   // While a field has the focus, each typed value pushes from the category as it was when the field got the focus.
   const before = useRef<Category | null>(null);
@@ -78,7 +79,15 @@ function CategoryDetails({ name, category }: { name: string; category: Category 
   const position = { min: 1, max: LADDER_STEPS, step: 0.5 };
   return (
     <div className="flex flex-col gap-4 rounded-xl bg-muted/60 p-3">
-      <h3 className="text-sm font-medium">{name}</h3>
+      <h3 className="sr-only">Category {name}</h3>
+      <NameField
+        name={name}
+        problemOf={(draft) => categoryNameProblem(config, draft)}
+        onRename={(to) => {
+          update((c) => renameCategory(c, name, to));
+          onRenamed(to);
+        }}
+      />
       <div className="grid grid-cols-4 gap-2" onFocus={() => (before.current = category)} onBlur={() => (before.current = null)}>
         <NumberField label="Start" value={category.range[0]} onChange={move("start")} {...position} />
         <NumberField label="Main point" value={category.main} onChange={move("main")} {...position} />
@@ -90,7 +99,7 @@ function CategoryDetails({ name, category }: { name: string; category: Category 
       </p>
       <Limits name={name} category={category} />
       {Object.keys(categoriesOf(config)).length > 1 && (
-        <Button variant="destructive" size="sm" className="self-start" onClick={() => update((c) => removeCategory(c, name))}>
+        <Button variant="destructive" size="sm" className="self-start text-negative-11" onClick={() => update((c) => removeCategory(c, name))}>
           <Trash2Icon aria-hidden="true" />
           Remove category
         </Button>
@@ -160,7 +169,7 @@ export function Categories() {
       description={`A category is a range on the ladder with a main point. Drag the ends of a range or its main point, or use the arrow keys. The palettes have ${total} steps.`}
     >
       <Ladder selected={current} onSelect={setSelected} />
-      {current !== null && <CategoryDetails name={current} category={categories[current]!} />}
+      {current !== null && <CategoryDetails name={current} category={categories[current]!} onRenamed={setSelected} />}
       <AddCategory onAdded={setSelected} />
     </Section>
   );

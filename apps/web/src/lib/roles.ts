@@ -1,9 +1,10 @@
-import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type Step } from "@color/engine";
+import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type ShadcnRoles, type Step } from "@color/engine";
 import Color from "colorjs.io";
 
-// The preview needs to know which palette does which job, and which step of it to use.
-// The mapping follows `toShadcn` of the engine, but it never fails: a missing category
-// falls back to the step nearest to its Radix position, a missing palette to the next best one.
+// The preview and the shadcn/ui export need to know which palette does which job.
+// The mapping follows `toShadcn` of the engine, and the user can choose a palette for each role.
+// The preview never fails: a missing category falls back to the step nearest to its Radix position,
+// a missing palette to the next best one.
 
 export const semanticRoles = ["negative", "warning", "positive", "info"] as const;
 export type SemanticRole = (typeof semanticRoles)[number];
@@ -15,6 +16,82 @@ const semanticNames: Record<SemanticRole, readonly string[]> = {
   info: ["info", "information"],
 };
 
+/** The palette of each shadcn/ui role. A role is empty when `toShadcn` has no palette for it. */
+export interface RoleSelection {
+  readonly primary: Palette | undefined;
+  readonly neutral: Palette | undefined;
+  readonly destructive: Palette | undefined;
+  /** The palettes of --chart-1 to --chart-5, in order. Less than 5 when there are not enough palettes. */
+  readonly charts: readonly Palette[];
+  /** The default chart palettes after the fifth, for the preview. Empty when the charts are chosen. */
+  readonly moreCharts: readonly Palette[];
+}
+
+/** The shadcn/ui roles with one palette each. */
+export const singleRoles = ["primary", "neutral", "destructive"] as const;
+export type Role = (typeof singleRoles)[number];
+/** shadcn/ui has --chart-1 to --chart-5. */
+export const CHART_COUNT = 5;
+
+const MAX_CHARTS = 10;
+const modes = ["light", "dark"] as const;
+
+/** The palettes that can fill a role. A palette whose shape has no steps has nothing to show. */
+export const rolePalettes = (result: PaletteResult) => result.palettes.filter((p) => modes.some((mode) => (p.scales[mode]?.srgb.length ?? 0) > 0));
+
+/**
+ * Which palette fills each shadcn/ui role: the chosen palette, else the default of `toShadcn`.
+ * A choice that names a palette that is not there uses the default. The preview and the export use this selection.
+ */
+export function selectRoles(result: PaletteResult, choice: ShadcnRoles = {}): RoleSelection {
+  const palettes = rolePalettes(result);
+  const named = (name: string | undefined) => palettes.find((p) => p.name === name);
+  const colors = palettes.filter((p) => p.kind === "color");
+  const destructive = named(choice.destructive) ?? colors.find((p) => semanticNames.negative.includes(p.source));
+  const primary = named(choice.primary) ?? colors.find((p) => p.name === p.source && p !== destructive);
+  const neutral = named(choice.neutral) ?? palettes.find((p) => p.kind === "gray");
+  const chosen = (choice.charts ?? []).flatMap((name) => named(name) ?? []);
+  if (chosen.length > 0 && chosen.length === choice.charts?.length) return { primary, neutral, destructive, charts: chosen, moreCharts: [] };
+  // The default chart colors: the palettes of a count first, then the other color palettes.
+  const free = colors.filter((p) => p !== primary && p !== destructive);
+  const counted = free.filter((p) => p.name !== p.source);
+  const ordered = [...counted, ...free.filter((p) => p.name === p.source)];
+  return { primary, neutral, destructive, charts: ordered.slice(0, CHART_COUNT), moreCharts: ordered.slice(CHART_COUNT, Math.min(MAX_CHARTS, counted.length)) };
+}
+
+/** The roles for `toShadcn`. For an empty role, `toShadcn` gives its message. */
+export function exportRoles(selection: RoleSelection): ShadcnRoles {
+  return {
+    ...(selection.primary && { primary: selection.primary.name }),
+    ...(selection.neutral && { neutral: selection.neutral.name }),
+    ...(selection.destructive && { destructive: selection.destructive.name }),
+    charts: selection.charts.map((p) => p.name),
+  };
+}
+
+/** Sets the palette of a role. A choice that is the default is not kept, so the link stays short. */
+export function chooseRole(result: PaletteResult, choice: ShadcnRoles, role: Role, name: string): ShadcnRoles {
+  const { [role]: _removed, ...rest } = choice;
+  return selectRoles(result, rest)[role]?.name === name ? rest : { ...rest, [role]: name };
+}
+
+/** Sets the palette of one chart color, from 0. The index can be the first empty place. */
+export function chooseChart(result: PaletteResult, choice: ShadcnRoles, index: number, name: string): ShadcnRoles {
+  const { charts: _removed, ...rest } = choice;
+  const names = (selection: RoleSelection) => selection.charts.map((p) => p.name);
+  const charts = names(selectRoles(result, choice));
+  if (index > charts.length) return choice;
+  charts[index] = name;
+  return charts.join() === names(selectRoles(result, rest)).join() ? rest : { ...rest, charts };
+}
+
+/** Follows the new name of a palette. `isCounted`: the palette has a count, so its palettes have its name and a number. */
+export function renameRoles(choice: ShadcnRoles, from: string, to: string, isCounted: boolean): ShadcnRoles {
+  const numbered = new RegExp(isCounted ? `^${from}(-[0-9]+)?$` : `^${from}()$`);
+  const rename = (name: string) => name.replace(numbered, `${to}$1`);
+  return Object.fromEntries(Object.entries(choice).map(([role, value]) => [role, typeof value === "string" ? rename(value) : value.map(rename)]));
+}
+
 export interface PreviewRoles {
   readonly neutral: Palette;
   readonly primary: Palette;
@@ -24,31 +101,25 @@ export interface PreviewRoles {
   readonly pages: Partial<Record<Mode, string>>;
 }
 
-const MAX_CHARTS = 10;
-const modes = ["light", "dark"] as const;
-
-/** Which palette fills each role in the preview, by the rules of `toShadcn`. Null when there is no palette. */
-export function previewRoles(result: PaletteResult): PreviewRoles | null {
-  // A palette whose shape has no steps has nothing to show.
-  const palettes = result.palettes.filter((p) => modes.some((mode) => (p.scales[mode]?.srgb.length ?? 0) > 0));
+/**
+ * Which palette fills each role in the preview: the selection of `selectRoles`, and a palette for each empty role.
+ * The negative status color is the destructive role. Null when there is no palette.
+ */
+export function previewRoles(result: PaletteResult, choice: ShadcnRoles = {}): PreviewRoles | null {
+  const palettes = rolePalettes(result);
   const first = palettes[0];
   if (!first) return null;
+  const selection = selectRoles(result, choice);
   const colors = palettes.filter((p) => p.kind === "color");
   const semantic = Object.fromEntries(
     semanticRoles.flatMap((role) => {
-      const palette = colors.find((p) => semanticNames[role].includes(p.source));
+      const palette = role === "negative" ? selection.destructive : colors.find((p) => semanticNames[role].includes(p.source));
       return palette ? [[role, palette]] : [];
     }),
   ) as Partial<Record<SemanticRole, Palette>>;
-  const destructive = semantic.negative;
-  const primary = colors.find((p) => p.name === p.source && p !== destructive) ?? colors[0] ?? first;
-  const neutral = palettes.find((p) => p.kind === "gray") ?? primary;
-  // Chart colors: the palettes of a count first, then the other color palettes. The first 5 are the shadcn charts.
-  const free = colors.filter((p) => p !== primary && p !== destructive);
-  const counted = free.filter((p) => p.name !== p.source);
-  const ordered = [...counted, ...free.filter((p) => p.name === p.source)];
-  const charts = ordered.length > 0 ? ordered.slice(0, Math.min(MAX_CHARTS, Math.max(5, counted.length))) : [primary];
-  return { neutral, primary, semantic, charts, pages: result.contexts };
+  const primary = selection.primary ?? colors[0] ?? first;
+  const charts = selection.charts.length > 0 ? [...selection.charts, ...selection.moreCharts] : [primary];
+  return { neutral: selection.neutral ?? primary, primary, semantic, charts, pages: result.contexts };
 }
 
 type Which = "first" | "second" | "last";

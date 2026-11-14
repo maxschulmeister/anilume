@@ -3,7 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The app sets the content: the page background of the mode. -->
+    <meta name="theme-color" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Color</title>
+    <script>
+      // The mode of the app, set before the first paint. The rule is the same as in src/lib/appearance.ts.
+      (function () {
+        var mode = null;
+        try {
+          mode = localStorage.getItem("color:appearance");
+        } catch (error) {
+          // No storage: the page follows the system.
+        }
+        var isDark = mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", isDark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

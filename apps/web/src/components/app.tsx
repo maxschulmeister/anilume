@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import type { Config, ShadcnRoles } from "@color/engine";
+import { useCallback, useEffect, useMemo } from "react";
 import { AppContext, type AppState } from "@/components/app-context";
 import { Editor } from "@/components/editor/editor";
 import { Exports } from "@/components/exports";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Warnings } from "@/components/warnings";
-import { useConfig } from "@/hooks/use-config";
+import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
 import { useMedia } from "@/hooks/use-media";
 import { defaultConfig } from "@/lib/defaults";
@@ -18,10 +19,10 @@ export const tabs = ["editor", "preview", "scales", "warnings", "export"] as con
 export type Tab = (typeof tabs)[number];
 
 interface AppProps {
-  /** The config text in the link. */
-  readonly link: string | undefined;
+  /** The config and the roles in the link. */
+  readonly link: Link;
   readonly tab: Tab;
-  readonly onLinkChange: (link: string | undefined) => void;
+  readonly onLinkChange: (link: Link) => void;
   readonly onTabChange: (tab: Tab) => void;
 }
 
@@ -41,9 +42,13 @@ function Notice({ title, children, action }: { title: string; children: React.Re
 }
 
 export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
-  const { config, update, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
+  const { config, roles, edit, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
-  const state = useMemo<AppState>(() => ({ ...engine, config, update }), [engine, config, update]);
+  const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
+  const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
+  const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles }), [engine, config, update, edit, roles, setRoles]);
+  // One undo step gives back the config and the roles.
+  const reset = () => edit(() => ({ config: defaultConfig, roles: {} }));
 
   // On a wide screen the editor is always there. On a narrow screen it is one of the tabs.
   const isWide = useMedia("(min-width: 64rem)");
@@ -79,7 +84,7 @@ export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
         >
           Skip to the result
         </a>
-        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={() => update(() => defaultConfig)} shareLink={shareLink} />
+        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={reset} shareLink={shareLink} />
         <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
           {isWide && (
             <div className="sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-r">{editor}</div>
@@ -119,7 +124,7 @@ export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
                 <TabsTrigger value="warnings" className="flex-none">
                   Warnings
                   {count > 0 && (
-                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums">
+                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums dark:text-neutral-1">
                       <span className="sr-only">: </span>
                       {count}
                     </span>

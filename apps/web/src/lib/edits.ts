@@ -27,7 +27,8 @@ export const properties: readonly Property[] = ["hue", "chroma", "lightness"];
 export const categoriesOf = (config: Config): Categories => config.categories ?? radixCategories;
 export const shapeOf = (config: Config): Shape => config.shape ?? radix12;
 
-const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+/** A palette or category name: it becomes part of CSS variable names. */
+export const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
 
 /** A copy without the keys whose value is undefined. */
 function compact<T extends object>(value: { [K in keyof T]?: T[K] | undefined }): T {
@@ -257,6 +258,24 @@ export function addCategory(config: Config, name: string): Config {
     categories: { ...categoriesOf(config), [name]: { range: [6, 8], main: 7 } },
     shape: { ...shapeOf(config), [name]: 1 },
   };
+}
+
+/** Renames a category in place: in the categories, in each shape, and in the limits against it. */
+export function renameCategory(config: Config, from: string, to: string): Config {
+  const current = categoriesOf(config);
+  if (!current[from] || categoryNameProblem(config, to)) return config;
+  const rename = (name: string) => (name === from ? to : name);
+  const renameKeys = (shape: Shape): Shape => Object.fromEntries(Object.entries(shape).map(([category, count]) => [rename(category), count]));
+  const categories = Object.fromEntries(
+    Object.entries(current).map(([category, value]) => [
+      rename(category),
+      withKey(value, "limits", value.limits?.map((limit) => ({ ...limit, against: rename(limit.against) }))),
+    ]),
+  );
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([palette, value]) => [palette, value.shape ? { ...value, shape: renameKeys(value.shape) } : value]),
+  );
+  return { ...config, categories, shape: renameKeys(shapeOf(config)), palettes };
 }
 
 /** Removes a category, its steps in each shape, and the limits of other categories against it. */
