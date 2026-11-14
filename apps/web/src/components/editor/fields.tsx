@@ -197,11 +197,12 @@ interface OptionFieldProps<T extends string> {
   readonly value: T;
   readonly options: readonly { readonly value: T; readonly label: string; readonly isDisabled?: boolean }[];
   readonly onChange: (value: T) => void;
+  readonly isDisabled?: boolean;
   readonly className?: string | undefined;
 }
 
 /** A choice from a short list, with a label. */
-export function OptionField<T extends string>({ label, value, options, onChange, className }: OptionFieldProps<T>) {
+export function OptionField<T extends string>({ label, value, options, onChange, isDisabled = false, className }: OptionFieldProps<T>) {
   const id = useId();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
@@ -212,11 +213,12 @@ export function OptionField<T extends string>({ label, value, options, onChange,
         <select
           id={id}
           value={value}
+          disabled={isDisabled}
           onChange={(event) => onChange(event.target.value as T)}
           className={cn(
             "h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 pr-7 pl-2.5",
             "text-base md:text-sm",
-            "transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+            "transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
           )}
         >
           {options.map((option) => (

@@ -1,3 +1,4 @@
+import type { ShadcnRoles } from "@color/engine";
 import { useEffect, useMemo } from "react";
 import { AppContext, type AppState } from "@/components/app-context";
 import { Editor } from "@/components/editor/editor";
@@ -20,8 +21,11 @@ export type Tab = (typeof tabs)[number];
 interface AppProps {
   /** The config text in the link. */
   readonly link: string | undefined;
+  /** The shadcn/ui roles in the link. */
+  readonly roles: ShadcnRoles;
   readonly tab: Tab;
   readonly onLinkChange: (link: string | undefined) => void;
+  readonly onRolesChange: (roles: ShadcnRoles) => void;
   readonly onTabChange: (tab: Tab) => void;
 }
 
@@ -40,10 +44,17 @@ function Notice({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
+export function App({ link, roles, tab, onLinkChange, onRolesChange, onTabChange }: AppProps) {
   const { config, update, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
-  const state = useMemo<AppState>(() => ({ ...engine, config, update }), [engine, config, update]);
+  const state = useMemo<AppState>(
+    () => ({ ...engine, config, update, roles, setRoles: onRolesChange }),
+    [engine, config, update, roles, onRolesChange],
+  );
+  const reset = () => {
+    update(() => defaultConfig);
+    onRolesChange({});
+  };
 
   // On a wide screen the editor is always there. On a narrow screen it is one of the tabs.
   const isWide = useMedia("(min-width: 64rem)");
@@ -79,7 +90,7 @@ export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
         >
           Skip to the result
         </a>
-        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={() => update(() => defaultConfig)} shareLink={shareLink} />
+        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={reset} shareLink={shareLink} />
         <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
           {isWide && (
             <div className="sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-r">{editor}</div>

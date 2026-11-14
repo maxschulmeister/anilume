@@ -7,8 +7,8 @@ import { ThemeScope } from "./theme-scope";
 
 /** The example interface in light and dark mode, side by side. */
 export function Preview() {
-  const { result } = useApp();
-  const roles = useMemo(() => (result ? previewRoles(result) : null), [result]);
+  const { result, roles: chosen } = useApp();
+  const roles = useMemo(() => (result ? previewRoles(result, chosen) : null), [result, chosen]);
   if (!result) return null;
   if (!roles) return <p className="py-16 text-center text-sm text-muted-foreground">No palette has steps. Give a category one or more steps.</p>;
 
@@ -16,8 +16,8 @@ export function Preview() {
     <div className="@container flex flex-col gap-3">
       <h2 className="sr-only">Preview</h2>
       <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-        An example interface in your colors. Primary: “{roles.primary.name}”. Neutral: “{roles.neutral.name}”. The status colors come from the
-        palettes negative, warning, positive and info.
+        An example interface in your colors. Primary: “{roles.primary.name}”. Neutral: “{roles.neutral.name}”. The other status colors come
+        from the palettes warning, positive and info. To change the roles, open the shadcn/ui export.
       </p>
       <div className="grid gap-4 @4xl:grid-cols-2">
         {modes.map((mode) => (

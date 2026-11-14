@@ -1,4 +1,4 @@
-import { ConfigError, parseConfig, validateCategories, type Config } from "@color/engine";
+import { ConfigError, parseConfig, validateCategories, type Config, type ShadcnRoles } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 /** The version of the link format. It also keeps the value from looking like JSON to the router. */
@@ -49,4 +49,34 @@ export function checkConfig(json: unknown): Config {
     throw new ConfigError((error as Error).message);
   }
   return config;
+}
+
+// The shadcn/ui roles in the link, for example `primary.brand_charts.a.b.c.d.e`.
+// A palette name has letters, digits and hyphens only, so `.` and `_` can divide the parts.
+
+const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+const MAX_ROLES_LENGTH = 1000;
+const MAX_CHARTS = 5;
+const singleRoles = ["primary", "neutral", "destructive"] as const;
+
+/** The chosen roles as a text for the link. Undefined when no role is chosen. */
+export function encodeRoles(roles: ShadcnRoles): string | undefined {
+  const parts = [
+    ...singleRoles.flatMap((role) => (roles[role] === undefined ? [] : [`${role}.${roles[role]}`])),
+    ...(roles.charts?.length ? [`charts.${roles.charts.join(".")}`] : []),
+  ];
+  return parts.length > 0 ? parts.join("_") : undefined;
+}
+
+/** Reads the roles from a link. A part that is not valid is ignored. The palettes are checked later, against the result. */
+export function decodeRoles(text: string | undefined): ShadcnRoles {
+  if (text === undefined || text.length > MAX_ROLES_LENGTH) return {};
+  const roles: { -readonly [K in keyof ShadcnRoles]: ShadcnRoles[K] } = {};
+  for (const part of text.split("_")) {
+    const [role, ...names] = part.split(".");
+    if (names.length === 0 || !names.every((name) => NAME.test(name))) continue;
+    if (role === "charts" && names.length <= MAX_CHARTS) roles.charts = names;
+    else if (names.length === 1 && singleRoles.some((single) => single === role)) roles[role as (typeof singleRoles)[number]] = names[0]!;
+  }
+  return roles;
 }
