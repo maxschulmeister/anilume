@@ -1,0 +1,41 @@
+import { ConfigError, parseConfig, type Config } from "@color/engine";
+import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+
+/** The version of the link format. It also keeps the value from looking like JSON to the router. */
+const PREFIX = "v1.";
+/** Longer values are refused before they are inflated. */
+const MAX_LENGTH = 20_000;
+
+export type Decoded = { readonly ok: true; readonly config: Config } | { readonly ok: false; readonly message: string };
+
+const toBase64Url = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+
+const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
+
+/** The config as a short text for a link: compressed JSON in base64url. */
+export function encodeConfig(config: Config): string {
+  return PREFIX + toBase64Url(deflateSync(strToU8(JSON.stringify(config)), { level: 9 }));
+}
+
+/** Reads a config from a link. A bad value gives a message, not an error. */
+export function decodeConfig(text: string): Decoded {
+  if (!text.startsWith(PREFIX)) return { ok: false, message: "The link format is not known." };
+  if (text.length > MAX_LENGTH) return { ok: false, message: "The link is too long." };
+  let json: unknown;
+  try {
+    json = JSON.parse(strFromU8(inflateSync(fromBase64Url(text.slice(PREFIX.length)))));
+  } catch {
+    return { ok: false, message: "The link is damaged." };
+  }
+  try {
+    return { ok: true, config: parseConfig(json) };
+  } catch (error) {
+    if (error instanceof ConfigError) return { ok: false, message: error.message };
+    throw error;
+  }
+}

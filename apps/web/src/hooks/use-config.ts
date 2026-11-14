@@ -1,0 +1,51 @@
+import type { Config } from "@color/engine";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { defaultConfig } from "@/lib/defaults";
+import { historyReducer, initialHistory } from "@/lib/history";
+import { loadLastConfig, saveLastConfig } from "@/lib/storage";
+import { decodeConfig, encodeConfig } from "@/lib/url";
+
+const defaultJson = JSON.stringify(defaultConfig);
+
+/** Reads the first config from the link. A bad link gives the last valid config and a message. */
+function readLink(text: string | undefined): { config: Config; problem?: string } {
+  if (text === undefined) return { config: defaultConfig };
+  const decoded = decodeConfig(text);
+  if (decoded.ok) return { config: decoded.config };
+  return { config: loadLastConfig() ?? defaultConfig, problem: decoded.message };
+}
+
+/**
+ * The config, with undo and redo. The link follows the config:
+ * `setLink` gets the text for the link, or undefined for the default config.
+ */
+export function useConfig(link: string | undefined, setLink: (text: string | undefined) => void) {
+  const [first] = useState(() => readLink(link));
+  const [linkProblem, setLinkProblem] = useState(first.problem);
+  const [history, dispatch] = useReducer(historyReducer, first.config, initialHistory);
+  const config = history.present;
+
+  const text = useMemo(() => (JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config)), [config]);
+  useEffect(() => {
+    if (text !== link) setLink(text);
+  }, [text, link, setLink]);
+  useEffect(() => saveLastConfig(config), [config]);
+
+  /** Changes the config. Edits with the same key that follow each other fast are one undo step. */
+  const update = useCallback(
+    (change: (config: Config) => Config, key?: string) =>
+      dispatch({ type: "edit", config: change(config), time: Date.now(), ...(key === undefined ? {} : { key }) }),
+    [config],
+  );
+
+  return {
+    config,
+    update,
+    undo: useCallback(() => dispatch({ type: "undo" }), []),
+    redo: useCallback(() => dispatch({ type: "redo" }), []),
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    linkProblem,
+    dismissLinkProblem: useCallback(() => setLinkProblem(undefined), []),
+  };
+}
