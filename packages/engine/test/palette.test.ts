@@ -83,7 +83,29 @@ test("without a rule, chroma and lightness take the natural solid of the base at
   expect(Object.keys(result.palettes[0]!.scales)).toEqual(["light"]);
 });
 
+test("a muted reference color is not the natural color of its hue: between orange and amber the color is vivid", () => {
+  // Radix brown (hue 61, chroma 0.08) is the only reference near these hues. Orange and amber have 0.19 and 0.18.
+  for (const hue of [55, 60, 65, 70]) {
+    expect(solid(definePalette({ palettes: { x: { hue: fix(hue) } } }), "x").c, `hue ${hue}`).toBeGreaterThan(0.15);
+  }
+});
+
 const red = { hue: fix(25), chroma: fix(0.2), lightness: fix(0.6) };
+
+test("the palettes of a count are compared with each other, not with a single palette or with another count", () => {
+  // Chart colors are used together in a chart. A chart color that is equal to the brand color is not a problem.
+  const reds = { ...red, count: 2, hue: spread([24, 26]) };
+  const result = definePalette({ palettes: { red, a: reds, b: reds } });
+  expect(near(result).map((d) => d.palettes)).toEqual([["a-1", "a-2"], ["b-1", "b-2"]]);
+});
+
+test("the palettes of a count spread among themselves: a single palette does not move them, and they do not move it", () => {
+  const set = { count: 4, hue: spread(), chroma: fix(0.15), lightness: fix(0.7) };
+  const other = { hue: spread([0, 60]), chroma: fix(0.2), lightness: fix(0.6) };
+  const hues = (result: ReturnType<typeof definePalette>) => result.palettes.filter((p) => p.source === "set").map((p) => p.solid.h);
+  expect(hues(definePalette({ palettes: { red, other, set } }))).toEqual(hues(definePalette({ palettes: { set } })));
+  expect(solid(definePalette({ palettes: { red, other, set } }), "other").h).toBeCloseTo(60, 0);
+});
 
 test("spread places a value inside its range, as far as possible from the other palettes", () => {
   const result = definePalette({ palettes: { red, other: { hue: spread([0, 60]), chroma: fix(0.2), lightness: fix(0.6) } } });

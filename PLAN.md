@@ -146,6 +146,15 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 - The name of the product.
 
+## Facts from phase 11
+
+Found when a first-time designer used the web app (phase 10), and by the two agents of phase 8: the colors and the warnings were not what a designer expects.
+
+- **No brown status colors.** Without a chroma or lightness rule, a palette gets the natural color of its hue, from the reference solids near that hue. Radix brown (hue 61, chroma 0.08) was the only reference between orange (45) and amber (81), so hues from 55 to 70 gave a brown: the warning of a yellow brand, and the negative of the set without red and green. Now a reference with less than 60 % of the chroma that the other references give at its hue is a muted color and does not count. Only brown is muted in the Radix base. A brown input color still gives the brown scale.
+- **Distance only between palettes that are used together.** Before, each pair of palettes was compared, also a chart color with a status color or with the gray. With the color vision check and 13 or more palettes, some pair was always below the minimum (the default colors: 7 warnings; the set without red and green: 6; with 8 chart colors and an accent: 17), and no fix helped. Now the palettes of one count are compared with each other, and the single palettes with each other. The spread search uses the same pairs, so chart colors spread on the full hue circle. The same cases now give 0, 1 and 4 warnings; the ones that stay are true (a blue brand and a purple info look the same with a color vision deficiency).
+- **A distance fix first makes the colors better.** It changes a color that the engine placed before a color that the user gave: "Let the engine vary the lightness" of that palette or count. Then it frees a fixed hue, and at last it lowers the minimum. Before, the fix of `info` and a given `accent` freed the hue of the accent.
+- This changes decision 6: a Spread value goes as far as possible from the palettes that are used together with its palette, not from all other palettes.
+
 ## Facts from phase 10
 
 The web app is one screen, as `apps/web/DESIGN.md` tells. The first design showed the config as a form.

@@ -1,7 +1,7 @@
 import { radixBase } from "@color/base-radix";
 import Color from "colorjs.io";
 import { expect, test } from "vitest";
-import { applyFix, applyPatch, contrast, definePalette, fix, radixCategories, relate, type Categories, type Config } from "../src/index.ts";
+import { applyFix, applyPatch, contrast, definePalette, fix, radixCategories, relate, spread, type Categories, type Config } from "../src/index.ts";
 import { diagnosticsOf as of, uncovered } from "./helpers.ts";
 
 // Radix amber: a light solid color, below WCAG 3 on white.
@@ -64,6 +64,26 @@ test("the fix of a distance warning lets the engine choose the hue", () => {
   const [near] = of(definePalette(config), "distance");
   expect(near!.fix.patches).toEqual([{ path: ["palettes", "crimson", "hue"], value: { rule: "spread" } }]);
   expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the distance fix changes a color that the engine placed before a color that the user gave", () => {
+  // The user gave the accent. The engine placed info, so info can change: first its lightness.
+  const config: Config = { distance: { deficiencies: true }, palettes: { accent: { color: "#7c3aed" }, info: { hue: spread([290, 330]) } } };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix).toEqual({
+    label: 'Let the engine vary the lightness of "info"',
+    patches: [{ path: ["palettes", "info", "lightness"], value: { rule: "spread" } }],
+  });
+  expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the distance fix of two palettes of a count varies the lightness of the count", () => {
+  // With color vision deficiencies, hue alone does not keep 8 colors apart.
+  const config: Config = { distance: { deficiencies: true }, palettes: { series: { count: 8, hue: spread() } } };
+  const near = of(definePalette(config), "distance");
+  expect(near.length).toBeGreaterThan(0);
+  expect(new Set(near.map((d) => d.fix.label))).toEqual(new Set(['Let the engine vary the lightness of "series"']));
+  expect(of(definePalette(applyFix(config, near[0]!.fix)), "distance")).toEqual([]);
 });
 
 test("the distance fix frees the palette that others do not follow", () => {
