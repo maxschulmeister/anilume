@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 8 are done, except the owner's real project (definition of done, item 4).
+Status: phases 0 to 9 are done, except the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -139,6 +139,25 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 9
+
+Four improvements to the web app, which phase 7 left open.
+
+- **Favicon.** `apps/web/public/favicon.svg` shows four steps of the brand palette of the app. The colors are fixed values from the app theme. The `theme-color` of the page is the page background of the app mode; the app sets it.
+- **shadcn/ui roles.** The shadcn/ui export has a selection for primary, neutral, destructive and the 5 chart colors. `selectRoles` in `src/lib/roles.ts` is the one source: the chosen palette, else the default of `toShadcn`. The export gives the selection to `toShadcn`, and the preview uses the same selection, so the two agree (a test compares them, also for chosen roles). The negative status color of the preview is the destructive role.
+  - The choice is in the `r` parameter of the link, for example `primary.info_charts.a.b.c.d.e`. A palette name has only letters, digits and hyphens, so the text needs no escape. A part that is not valid is ignored. A choice that is the default is not kept.
+  - A role that names a palette that is not there (after a remove, or from an old link) uses the default. The name stays in the link, so an undo of the remove gives the role back. A palette rename changes the name in the roles, also for the palettes of a count (`series-1`).
+  - An invalid selection (the same chart palette twice, a palette without the necessary category) shows the message of `toShadcn`. A role without a default shows “No palette”; the chart places fill from the first.
+  - The roles are not part of the undo history. Reset removes them. After a palette rename, the preview shows the default role until the engine has the new result (about 1 s).
+- **Category rename.** `renameCategory` changes the key in `categories`, in the shared shape, in the shape of each palette, and in each limit `against` it. The name rules are those of a new category. The colors do not change. It is one undo step.
+- **Dark mode of the app.** The header has a menu with System, Light and Dark. The choice is in local storage (`color:appearance`); a script in `index.html` sets the class `dark` before the first paint, and a test runs that script against the rule in `src/lib/appearance.ts`.
+  - The dark page stays the default of the engine (`#111111`). The app config did not change.
+  - The dark variant of the app is `.dark` without `.light` (in `app.css`, not in the generated theme), so a light preview in a dark app keeps its light component styles. `color-scheme` follows the same classes, so the controls of the browser match.
+  - In dark mode, `--ring` is step 11 of the brand palette. The solid step, which `toShadcn` gives, has 3.5:1 on the page but 2.7:1 to 2.9:1 on the tinted surfaces. With step 11, each focus indicator has 6.9:1 or more.
+  - Fixed colors now have a dark value: the outlines of swatches and previews (black in light, white in dark), the number on the warning count, and the step numbers of the ladder.
+  - Found in the same check, and corrected in both modes: the inactive tabs (3.46:1 in light), the text of the two “Remove” buttons (3.85:1 in light), the focus indicator of those buttons, and the tab panel, which had no focus indicator.
+- Manual test in headless Chromium at 1440 px and 390 px, in light and dark app mode: each view, the role selection (defaults, a choice, the link, a reload, a rename, a remove, the same chart twice, one palette only, six bad `r` values), the category rename with a bad name and an undo, the app mode (system, a change of the system, a choice, a reload, a bad stored value, the keyboard). No console errors, no failed requests, no horizontal page scroll (also at 320 px). A script measured the contrast of each text and of each focus indicator.
 
 ## Facts from phase 8
 

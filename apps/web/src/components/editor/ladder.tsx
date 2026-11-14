@@ -154,9 +154,9 @@ export function Ladder({ selected, onSelect }: { selected: string | null; onSele
   return (
     <div className="grid grid-cols-[6.75rem_1fr] items-center gap-x-2 gap-y-1">
       <span className="text-xs text-muted-foreground">Ladder step</span>
-      <ol aria-hidden="true" className="mx-4 grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10">
+      <ol aria-hidden="true" className="mx-4 grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10">
         {rampClasses.map((ramp, i) => (
-          <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 9 ? "text-neutral-12" : "text-neutral-1")}>
+          <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 8 ? "text-neutral-12" : i === 8 ? "text-neutral-12 dark:text-neutral-1" : "text-neutral-1")}>
             {i + 1}
           </li>
         ))}

@@ -1,7 +1,5 @@
 /* Made by scripts/build-theme.ts from src/theme/app-config.ts. Do not edit. */
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root, .light {
   --background: #ffffff;
   --foreground: #202023;

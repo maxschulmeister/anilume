@@ -32,7 +32,7 @@ export function buildAppTheme(): string {
   // A step that moved to reach a limit is as intended. A limit that fails is not.
   const failed = result.diagnostics.filter((d) => d.code === "contrast");
   if (failed.length > 0) throw new Error(`The app theme fails its limits: ${failed.map((d) => d.message).join(" ")}`);
-  // Both exports declare the dark variant. One declaration is enough.
-  const steps = toTailwind(result).replace(/^@custom-variant[^\n]*\n\n/, "");
-  return `${HEADER}\n\n${toShadcn(result)}\n${steps}`;
+  // Both exports declare the dark variant. The app declares its own in app.css, for a light preview in a dark page.
+  const withoutVariant = (css: string) => css.replace(/^@custom-variant[^\n]*\n\n/, "");
+  return `${HEADER}\n\n${withoutVariant(toShadcn(result))}\n${withoutVariant(toTailwind(result))}`;
 }

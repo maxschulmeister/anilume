@@ -1,4 +1,5 @@
 import type { Config } from "@color/engine";
+import { APPEARANCE_KEY, parseAppearance, type Appearance } from "./appearance";
 import { checkConfig } from "./url";
 
 const KEY = "color:last-config";
@@ -18,5 +19,23 @@ export function loadLastConfig(): Config | undefined {
     return text === null ? undefined : checkConfig(JSON.parse(text));
   } catch {
     return undefined;
+  }
+}
+
+/** Keeps the mode of the app. The system mode is the default, so it is not kept. */
+export function saveAppearance(appearance: Appearance): void {
+  try {
+    if (appearance === "system") localStorage.removeItem(APPEARANCE_KEY);
+    else localStorage.setItem(APPEARANCE_KEY, appearance);
+  } catch {
+    // No storage: the mode stays until the page loads again.
+  }
+}
+
+export function loadAppearance(): Appearance {
+  try {
+    return parseAppearance(localStorage.getItem(APPEARANCE_KEY));
+  } catch {
+    return "system";
   }
 }

@@ -1,10 +1,8 @@
 import type { Mode, Palette, PaletteConfig } from "@color/engine";
 import { Trash2Icon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { modes } from "@/lib/defaults";
 import {
@@ -21,45 +19,11 @@ import {
   toRules,
   shareShape,
 } from "@/lib/edits";
-import { ColorField, NumberField, OptionField, SwitchField } from "./fields";
+import { renameRoles } from "@/lib/roles";
+import { ColorField, NameField, NumberField, OptionField, SwitchField } from "./fields";
 import { RuleField } from "./rule-field";
 
 const list = (names: readonly string[]) => names.map((name) => `“${name}”`).join(", ");
-
-function NameField({ name, onRenamed }: { name: string; onRenamed: (name: string) => void }) {
-  const { config, update } = useApp();
-  const id = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const problem = draft === null || draft === name ? undefined : nameProblem(config, draft, name);
-  const commit = () => {
-    if (draft !== null && draft !== name && !problem) {
-      update((c) => renamePalette(c, name, draft));
-      onRenamed(draft);
-    }
-    setDraft(null);
-  };
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        Name
-      </Label>
-      <Input
-        id={id}
-        spellCheck={false}
-        autoComplete="off"
-        value={draft ?? name}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={`${id}-hint`}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-      />
-      <p id={`${id}-hint`} className={problem ? "text-xs text-negative-11" : "text-xs text-muted-foreground"}>
-        {problem ?? `The name is in the CSS variables, for example --${draft ?? name}-9.`}
-      </p>
-    </div>
-  );
-}
 
 function Overrides({ name, palette, results }: { name: string; palette: PaletteConfig; results: readonly Palette[] }) {
   const { update } = useApp();
@@ -132,7 +96,7 @@ interface PaletteEditorProps {
 
 /** The controls of one palette. */
 export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEditorProps) {
-  const { config, update } = useApp();
+  const { config, update, roles, setRoles } = useApp();
   const first = results[0];
   const solidHex = first?.scales.light?.srgb.find((step) => step.category === "solid")?.color;
   const isColor = palette.color !== undefined;
@@ -142,7 +106,18 @@ export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEdit
 
   return (
     <div className="flex flex-col gap-5 pt-1 pb-2">
-      <NameField name={name} onRenamed={onRenamed} />
+      <NameField
+        name={name}
+        problemOf={(draft) => nameProblem(config, draft, name)}
+        hint={(draft) => `The name is in the CSS variables, for example --${draft}-9.`}
+        onRename={(to) => {
+          update((c) => renamePalette(c, name, to));
+          // A role of this palette follows the new name.
+          const renamed = renameRoles(roles, name, to);
+          if (JSON.stringify(renamed) !== JSON.stringify(roles)) setRoles(renamed);
+          onRenamed(to);
+        }}
+      />
 
       <div className="flex flex-col gap-3">
         <ToggleGroup
@@ -216,7 +191,7 @@ export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEdit
               You cannot remove this palette while {list(dependents)} {dependents.length === 1 ? "follows" : "follow"} it. Change those rules first.
             </p>
           ) : (
-            <Button variant="destructive" size="sm" onClick={() => update((c) => removePalette(c, name))}>
+            <Button variant="destructive" size="sm" className="text-negative-11" onClick={() => update((c) => removePalette(c, name))}>
               <Trash2Icon aria-hidden="true" />
               Remove palette
             </Button>

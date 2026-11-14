@@ -5,6 +5,12 @@
 /* The colors: made by the engine from src/theme/app-config.ts. */
 @import "./theme.generated.css";
 
+/*
+ * Dark mode is on the page (the class "dark" on the html element) and in the dark preview.
+ * A light preview in a dark page stays light.
+ */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
+
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
@@ -19,6 +25,17 @@
 :root {
   --radius: 0.625rem;
   --header-height: 3.25rem;
+}
+
+/* The controls of the browser (a select, a scroll bar) follow the mode of their part of the page. */
+:root,
+.light {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+  /* The focus ring: the solid step has less than 3:1 on the tinted surfaces of dark mode. The first text step has more. */
+  --ring: var(--brand-11);
 }
 
 @layer base {

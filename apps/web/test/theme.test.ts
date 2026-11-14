@@ -12,5 +12,7 @@ test("the theme has the shadcn variables and the palette steps, for light and da
   for (const part of ["--primary:", "--color-background: var(--background)", "--neutral-12:", "--color-warning-11: var(--warning-11)", ".dark {"]) {
     expect(theme).toContain(part);
   }
-  expect(theme.match(/@custom-variant dark/g)).toHaveLength(1);
+  // The dark variant of the app is in app.css.
+  expect(theme).not.toContain("@custom-variant");
+  expect(readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8").match(/@custom-variant dark/g)).toHaveLength(1);
 });
