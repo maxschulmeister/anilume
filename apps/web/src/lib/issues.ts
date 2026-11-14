@@ -1,5 +1,5 @@
 import type { Diagnostic, Fix, Mode } from "@color/engine";
-import { groupLabel } from "./labels.ts";
+import { groupLabel, list } from "./labels.ts";
 
 // The diagnostics of the engine as issues for a designer: problems, notes, and labels in the words of the app.
 
@@ -47,8 +47,6 @@ export function stepIssues(diagnostics: readonly Diagnostic[], palette: string, 
   );
 }
 
-/** "3", "3 and 4", "3, 4 and 5". */
-const list = (items: readonly (string | number)[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const groupName = (category: string) => lower(groupLabel(category));
 
