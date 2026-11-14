@@ -97,7 +97,9 @@ test("a config that is fixed, exported as JSON and loaded again gives the same r
 });
 
 test("the shadcn charts default to the palettes of a count", () => {
-  const withSemantics = definePalette({ palettes: { ...config.palettes, ...semantics.classic() } });
+  // Semantics come first in the config, so only the count rule puts the chart palettes first.
+  const { chart, ...others } = config.palettes;
+  const withSemantics = definePalette({ palettes: { ...semantics.classic(), ...others, chart: chart! } });
   const css = toShadcn(withSemantics);
   const light = css.slice(0, css.indexOf(".dark {"));
   const chart1 = withSemantics.palettes.find((p) => p.name === "chart-1")!;
