@@ -150,7 +150,7 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ## Open items
 
-- The name of the product.
+- The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
 
 ## Facts from phase 11
 
