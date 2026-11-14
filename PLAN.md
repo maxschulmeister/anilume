@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 9 are done. Phase 10 (a simple web app) is built; the review of the owner is open. The owner's real project is open (definition of done, item 4).
+Status: phases 0 to 11 are done and have the approval of the council. Open: the review of the owner for phases 10 and 11 (the simple web app; the change of the Spread rule), and the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -28,7 +28,7 @@ One starting point to decide color for any project. A config goes in, a full set
 - **Palette:** a name, a shape, and a rule for each of the three properties.
   - **Fix:** a given value.
   - **Relate:** follows another palette, with an offset or a factor.
-  - **Spread:** free inside a range. The engine places it as far as possible from the other palettes, measured as perceived difference, with an option for color vision deficiency.
+  - **Spread:** free inside a range. The engine places it as far as possible from the palettes that are used together with its palette (the palettes of one count; the single palettes), measured as perceived difference, with an option for color vision deficiency. (Changed in phase 11; before: from all other palettes.)
 - **Context:** a background for each mode (light, dark), and a gamut (sRGB, P3).
 - **Order of calculation:** Fix, then Relate, then all Spread palettes together. The result is repeatable.
 - **Result:** the colors, the alpha variants, and the diagnostics.
@@ -124,6 +124,12 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - Build the design in `apps/web/DESIGN.md`: the colors are the interface, one screen, no description paragraphs, the words of a designer, advanced parts closed by default.
 - Check: the acceptance list in `apps/web/DESIGN.md`.
 
+### Phase 11: colors that a designer expects
+
+- Found in the usability tests of phase 10 and by the agents of phase 8: brown status colors, and distance warnings that no fix removes.
+- A muted reference color is not the natural color of its hue. Only palettes that are used together are compared. A distance fix first varies lightness.
+- Check: tests for each rule; the benchmark does not change.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -145,6 +151,22 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 11
+
+Found when a first-time designer used the web app (phase 10), and by the two agents of phase 8: the colors and the warnings were not what a designer expects.
+
+- **No brown status colors.** Without a chroma or lightness rule, a palette gets the natural color of its hue, from the reference solids near that hue. Radix brown (hue 61, chroma 0.08) was the only reference between orange (45) and amber (81), so hues from 55 to 70 gave a brown: the warning of a yellow brand, and the negative of the set without red and green. Now a reference with less than 60 % of the chroma of its neighbors (within 45 degrees of hue, on both sides) is a muted color and does not count. The most muted goes first and the others are measured again, so muted colors side by side (brown with gold and bronze) do not hide each other. A color without a neighbor on each side is not muted: its low chroma can be the limit of the gamut (teal, sky in a small base). Only brown is muted in the Radix base (0.42; the next is sky at 0.84), and none in the Tailwind base. A brown input color still gives the brown scale.
+- **Distance only between palettes that are used together.** Before, each pair of palettes was compared, also a chart color with a status color or with the gray. With the color vision check and 13 or more palettes, some pair was always below the minimum (with `deficiencies`: the default colors, 7 warnings; with the set without red and green, 6; a teal brand, a pure gray, the set without red and green, 8 chart colors and an accent `#7c3aed`, 17), and no fix helped. Now the palettes of one count are compared with each other (a count of 1 is a count), and the single palettes with each other. The spread search uses the same pairs, so chart colors spread on the full hue circle. The same cases now give 0, 1 and 4 warnings; the ones that stay are true (a blue brand and a purple info look the same with a color vision deficiency).
+- **A distance fix first changes a color that the engine placed,** not a color that the user gave: "Let the engine vary the lightness" of that palette or count. A count gets the full range (0.45 to 0.85). A single palette gets 0.15 on each side of its lightness: with the full range, the warning of a yellow brand went to the dark end and was a brown again (`#814300`); now it is a dark gold (`#cea600`). The engine places the hue again too. Then the fix frees a fixed hue, and at last it lowers the minimum. Before, the fix of `info` and a given `accent` freed the hue of the accent. A fix can need more steps, as before; each sequence in review ended without warnings in 1 to 4 steps, and the number depends on the order of the fixes.
+- The lightness fix of a count doubles its spread values: `categorical(8)` with `deficiencies` goes from about 0.4 s to 1.0 s. The search itself is not slower: mixed configs calculate 40 to 50 % fewer pair distances.
+- This changes the Spread rule of the core model: a value goes as far as possible from the palettes that are used together with its palette, not from all other palettes. A single spread palette with no other single palette stays at its first value: the middle of its range, or hue 0 for the full circle.
+- The council approved (Opus 8/10, GPT Sol 9/10). Both ran brands around the hue circle with each status set, with and without the color vision check, and 5, 8 and 12 chart colors (144 and 216 configs): no brown status color, each result repeatable, each fix sequence ends without warnings. All 9 new tests fail with the old engine. The benchmark did not change (1.472 / 1.476).
+- Known limits, not changed:
+  - In 24 of 144 configs with the color vision check, the last fix lowers the minimum: the colors do not get apart, the check gets weaker. The minimum is one value for the config, so a lower minimum can also hide other true warnings.
+  - A brand and the gray can be near with a color vision deficiency (teal and gray with protan vision: 1.7). The only fix of a pair with a gray is a lower minimum, when no palette of the pair was placed by the engine.
+  - With the color vision check, the search raises the smallest distance over all vision types. It can give up distance for normal vision for a small gain there (the Harbor example: negative moves 6 degrees toward the orange brand, 16.6 to 13.1 for normal vision, for 10.4 to 10.8 in the smallest). No warning shows.
+  - The lightness fix can make a negative of the set without red and green a light peach (`#ffb376`). It is not a brown.
 
 ## Facts from phase 10
 
@@ -172,6 +194,8 @@ The web app is one screen, as `apps/web/DESIGN.md` tells. The first design showe
   - Speed: a swatch is memoized and gets its values as props; its panel mounts when it opens. The engine state changes only when the pending flag changes, and `useMedia` keeps its subscribe function. A 40-move drag in the brand color picker (production build, headless Chromium, the two builds in turn, three runs each): main thread time for each move from 141–153 ms to 66–69 ms, script time from 95–103 ms to 27–29 ms. `matchMedia` calls during 10 moves: from 6141 to 0.
   - The legend has the step numbers. The names are 10.5 px; when a name is wider than its steps (below about 430 px of column width), the names go on two lines. The left column keeps the space of its scroll bar.
 - **Open.** Some texts of the example interface are below 4.5:1 with the default colors (status text on tinted surfaces 4.1 to 4.4, the "Remove member" button 3.4 in light). They are the colors of the user, as before; the engine limits are against the page only.
+- Second usability test (a new first-time designer, a dark orange brand): each of the 12 goals reached, 1 wrong attempt. Fixed after it: a hex field applied each valid value while the user typed, so `#0b0d10` showed for some seconds as the bright green `#0b0`; now a value applies with 6 digits, and 3 digits apply with Enter or when the user leaves the field. The color picker opens with the focus in the hex field and its text selected, so that a click and then a typed value works. The message of similar colors has no numbers. The tooltip of a swatch says what its mark means. The color control of an exact color shows that color, also when its main step is set by hand.
+- The council approved (Opus 8/10, GPT Sol 9/10). Known limit: some text of the example interface is below AA with the default colors (status text on tinted surfaces, 3.4 to 4.4), because the default contrast target of text is against the page only.
 
 ## Facts from phase 9
 

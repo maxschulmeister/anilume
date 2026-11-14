@@ -67,7 +67,7 @@ export const configSchema = {
           },
         },
         {
-          description: "Free inside a range; placed as far as possible from the other palettes.",
+          description: "Free inside a range; placed as far as possible from the palettes that are used together with its palette (the palettes of one count; the single palettes).",
           type: "object",
           required: ["rule"],
           additionalProperties: false,

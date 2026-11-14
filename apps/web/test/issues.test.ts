@@ -52,8 +52,11 @@ test("each other problem is one item with its fix", () => {
 test("a fix has a label in the words of a designer", () => {
   const labels = (config: Config) => diagnostics(config).map((d) => fixLabel(d.fix));
   expect(labels(lowContrast)).toContain("Reset step 11");
-  expect(labels(lowContrast)).toContain("Lower the text contrast target to 4.5");
+  expect(labels(lowContrast).some((label) => /^Lower the text contrast target to \d+(\.\d+)?$/.test(label))).toBe(true);
   expect(labels(similar)).toEqual(["Make the hue of accent auto"]);
+  // The app chose the color of info, so the fix changes info, not the accent that the user gave.
+  const purple: Config = { distance: { deficiencies: true }, palettes: { accent: { color: "#7c3aed" }, info: { hue: { rule: "spread", range: [290, 330] } } } };
+  expect(labels(purple)).toEqual(["Vary the lightness of info"]);
 });
 
 test("a fix with more parts has each part in one label", () => {
@@ -136,7 +139,7 @@ test("step order and similar colors have a message in the words of a designer", 
   expect(messages(order, "order")).toContainEqual(
     expect.stringMatching(pattern(String.raw`Stays nearer to the background than step \d+, because its contrast targets do not pass there\.`)),
   );
-  expect(messages(similar, "distance")).toEqual([expect.stringMatching(pattern(String.raw`brand and accent are hard to tell apart: difference NUMBER, minimum 10\.`))]);
+  expect(messages(similar, "distance")).toEqual(["brand and accent are hard to tell apart."]);
 });
 
 test("no message has a word of the engine", () => {

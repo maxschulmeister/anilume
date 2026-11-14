@@ -110,3 +110,7 @@ Earlier runs:
 8. The README does not list the shadcn variables or explain the missing
    destructive foreground. I inspected the export and checked the text pairs
    separately; destructive fill and destructive text need different usage.
+
+## Update after phase 11
+
+The outputs in this folder were made again with the engine of phase 11. The engine now compares only palettes that are used together (the chart colors with each other, the single palettes with each other), so the chart colors changed. The notes above describe the engine as it was when the agent made this example.

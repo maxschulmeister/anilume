@@ -160,6 +160,8 @@ export const Swatch = memo(function Swatch({ source, palette, index, cell, mode,
         </TooltipTrigger>
         <TooltipContent>
           {number} · <span className="font-mono">{color}</span>
+          {/* The tooltip says what the marks on the swatch mean. */}
+          {state && ` · ${state}`}
         </TooltipContent>
       </Tooltip>
       <PopoverContent aria-labelledby={headingId} className="w-64 gap-3 p-3">

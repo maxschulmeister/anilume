@@ -65,7 +65,7 @@ test("a list of names has commas and a last 'and'", () => {
 
 test("the color control tells how the app selects a color that is not exact", () => {
   expect(sourceHint(semantics.classic().negative)).toBe("The app selects a hue that is far from your other colors.");
-  expect(sourceHint(categorical(5))).toBe("The app selects a hue that is far from your other colors.");
+  expect(sourceHint(categorical(5))).toBe("The app selects hues that are far from each other.");
   expect(sourceHint(neutral.pure())).toBe("The app selects the steps of this color.");
   expect(sourceHint(neutral.tinted("brand"))).toBe("The app makes it from brand.");
   expect(sourceHint({ color: "#3d63dd" })).toBeUndefined();

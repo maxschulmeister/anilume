@@ -240,7 +240,8 @@ export function ColorRow({ row, rowKey, steps, isOpen, onOpenChange, onRenamed, 
             label={`${name} color`}
             text={text}
             hint={sourceHint(palette)}
-            swatch={scale?.[gamut][solidIndex]?.color}
+            // An exact color shows as it is, also when its main step is set by hand: the swatch and the text are one value.
+            swatch={exactHex ?? scale?.[gamut][solidIndex]?.color}
             value={exactHex ?? solidHex ?? "#808080"}
             onChange={(hex) => update((c) => toColor(c, name, hex), `color:${name}`)}
             onOpenChange={onPickerOpenChange}
