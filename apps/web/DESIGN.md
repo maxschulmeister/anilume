@@ -97,7 +97,7 @@ These words must not be on the main screen: ladder, spread, relate, rule, catego
 
 ### The legend
 
-One line at the top of the left column, in line with the swatches below it. It shows the name of each group of steps above the steps of that group: Backgrounds, Components, Borders, Solid, Text. It comes from the shared shape, so a custom group shows its own name. This line is the only place that teaches what the steps are for.
+At the top of the left column, in line with the swatches below it: the name of each group of steps above the steps of that group (Backgrounds, Components, Borders, Solid, Text), and below the names the step numbers (1 to 12). It comes from the shared shape, so a custom group shows its own name. This is the only place that teaches what the steps are for. A name never wraps and never breaks with a hyphen: at each width from 320 px it fits, also when the column gets a scroll bar.
 
 ### Groups of colors
 
@@ -111,6 +111,9 @@ The left column has four groups. Each group has a heading, and on the same line 
 | Charts | each color with a count | a stepper for the count, 0 to 12. 0 removes the chart colors |
 
 - A control shows a selection only when the config is equal to that choice. If not, no option is selected.
+- A control changes the colors that its group shows, with the names that they have. It does not add a second gray because the first gray has a different name.
+- Each option of the Gray and Status controls has a tooltip of some words that says what it does.
+- A row stays in its group while its color picker is open.
 - An empty group shows its heading and one button: "Add gray", "Add status colors", "Add chart colors".
 - The grouping is a pure function of the config and the result, with tests.
 
@@ -118,7 +121,8 @@ The left column has four groups. Each group has a heading, and on the same line 
 
 - Line 1: the name. On the right: the color control, then a button that opens the details.
 - Line 2: the strip. One swatch for each step, in one bar. Each swatch is a button.
-- The color control is a small swatch with a value. For an exact color, the value is the hex value. For other colors it says "Auto" or "Follows brand". A click opens a color picker with a hex field. A selection there makes the color exact.
+- The color control is a small swatch with a value. For an exact color, the value is the hex value. For other colors it says "Auto" or "Follows brand", with a tooltip that says how the app selects the color. A click opens a color picker with a hex field. A selection there makes the color exact.
+- A strip is one stop for the Tab key. The arrow keys move between its swatches.
 - A color with a count shows one strip with the main color of each member (for example 5 swatches for 5 chart colors), not one row for each member.
 
 ### A swatch
@@ -130,16 +134,15 @@ The left column has four groups. Each group has a heading, and on the same line 
   - The contrast against the background: the WCAG ratio and the APCA value.
   - If the step has a problem or a note: one sentence and its fix button.
   - "Edit this step": a color field. It sets the step by hand for the mode on the screen. A step that is set by hand has a mark on its swatch and a "Reset step" button.
-- A step with a problem has a mark on its swatch.
+- A step with a problem has a mark on its swatch. "Colors too similar" has no step: its mark is on the main swatch of each of the two colors.
 
 ### The details of a color
 
 The details open below the strip, in the row. Top to bottom:
 
 1. Name.
-2. Adjust for contrast (a switch).
-3. Advanced (closed): hue, chroma and lightness, each with Exact, Follow or Auto and its values; the steps that are set by hand; the option to use the shared steps again.
-4. Remove color. If another color follows this one, the button is disabled and one line says which color.
+2. Advanced (closed): hue, chroma and lightness, each with Exact, Follow or Auto and its values; "Adjust for contrast" (a switch, with one line of help); the steps that are set by hand; the option to use the shared steps again.
+3. Remove color. If another color follows this one, the button is disabled and one line says which color.
 
 ### The mode switch
 
@@ -147,14 +150,15 @@ One switch for light and dark. It sets three things together: the strips, the pr
 
 ### The status and the problems
 
-- The header shows "No issues" with a check mark, or "2 issues" in the warning color. The count is the number of problems: low contrast, step order, colors too similar.
+- The header shows "No issues" with a check mark, or "2 issues" in the warning color. The count is the number of items in the list.
 - A click opens a list. Each item has a short title in the words of the vocabulary, the place (color, step, mode), the message, and its fix button.
-- Notes ("Adjusted for contrast") are not problems. They are in the same list in a closed part, with a count. Each has its fix button, which undoes the adjustment.
+- "Colors too similar" is one item for all pairs. It lists the pairs and has one fix button for each different fix.
+- Notes ("Adjusted for contrast") are not problems. They are in the same list in a closed part, with a count. A note says what the app changed and why. It has no button: a note is information, and its engine fix (a lower contrast target) is not what a user wants after the selection of a target.
 - A fix waits while the engine calculates, as now.
 
 ### The settings
 
-A small panel from the settings button in the header:
+A small panel from the settings button in the header. The button has the text "Settings" when the header has space (1024 px and wider):
 
 1. **Background:** a color for light and a color for dark.
 2. **Text contrast:** AA (4.5) or AAA (7). It sets the contrast target of the text group against the background. If the config has a different target, no option is selected. If there is no group with the name "text", this control is not shown.
