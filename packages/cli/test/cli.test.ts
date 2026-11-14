@@ -52,3 +52,24 @@ test("prints the config schema", () => {
   expect(status).toBe(0);
   expect(JSON.parse(stdout)).toMatchObject({ title: "Color config", required: ["palettes"] });
 });
+
+test("passes the shadcn roles", () => {
+  const config = write({
+    palettes: {
+      brand: { color: "#3d63dd" },
+      gray: { hue: { rule: "fix", value: 0 }, chroma: { rule: "fix", value: 0 } },
+      red: { color: "#e5484d" },
+      series: { count: 5, hue: { rule: "spread" }, shape: { solid: 1, text: 1 } },
+    },
+  });
+  const charts = ["series-1", "series-2", "series-3", "series-4", "series-5"].join(",");
+  const { status, stdout, stderr } = run(config, "--format", "shadcn", "--destructive", "red", "--charts", charts);
+  expect([status, stderr]).toEqual([0, ""]);
+  expect(stdout).toContain("--destructive: #e5484d;");
+});
+
+test("rejects an unknown format", () => {
+  const { status, stderr } = run(write({ palettes: { brand: { color: "#3d63dd" } } }), "--format", "constructor");
+  expect(status).toBe(1);
+  expect(stderr).toContain("Usage: color");
+});

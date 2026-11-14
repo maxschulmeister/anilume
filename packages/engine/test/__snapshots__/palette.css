@@ -71,6 +71,26 @@
   --negative-a11: #c10000cf;
   --negative-12: #621d22;
   --negative-a12: #4e0006e2;
+  --chart-1-1: #e1ea20;
+  --chart-1-a1: #dde700df;
+  --chart-1-2: #837600;
+  --chart-1-a2: #837600ff;
+  --chart-2-1: #d59645;
+  --chart-2-a1: #c56f00ba;
+  --chart-2-2: #9e671d;
+  --chart-2-a2: #925300e2;
+  --chart-3-1: #54a751;
+  --chart-3-a1: #047e00ae;
+  --chart-3-2: #367d33;
+  --chart-3-a2: #045d00cc;
+  --chart-4-1: #7ce2fe;
+  --chart-4-a1: #00c7fd83;
+  --chart-4-2: #00749e;
+  --chart-4-a2: #00749eff;
+  --chart-5-1: #d342a6;
+  --chart-5-a1: #c40087bd;
+  --chart-5-2: #be2c91;
+  --chart-5-a2: #b0007ad3;
 }
 
 .dark, .dark-theme {
@@ -146,6 +166,26 @@
   --negative-a11: #ff9086ff;
   --negative-12: #ffd2d6;
   --negative-a12: #ffd2d6ff;
+  --chart-1-1: #e1ea20;
+  --chart-1-a1: #f5fe21e9;
+  --chart-1-2: #dce350;
+  --chart-1-a2: #f7ff58e1;
+  --chart-2-1: #d59645;
+  --chart-2-a1: #ffb350d2;
+  --chart-2-2: #e8b46f;
+  --chart-2-a2: #fec579e7;
+  --chart-3-1: #54a751;
+  --chart-3-a1: #7bff76a1;
+  --chart-3-2: #7bcf7a;
+  --chart-3-a2: #96ff94cc;
+  --chart-4-1: #7ce2fe;
+  --chart-4-a1: #7ce3fffe;
+  --chart-4-2: #75c7ef;
+  --chart-4-a2: #7cd4ffee;
+  --chart-5-1: #d342a6;
+  --chart-5-a1: #ff4dc8d0;
+  --chart-5-2: #ff85d0;
+  --chart-5-a2: #ff85d0ff;
 }
 
 @supports (color: color(display-p3 1 1 1)) {
@@ -223,6 +263,26 @@
       --negative-a11: color(display-p3 0.6661 0.0346 0 / 0.7813);
       --negative-12: color(display-p3 0.3522 0.1321 0.14);
       --negative-a12: color(display-p3 0.2536 0 0.0091 / 0.8679);
+      --chart-1-1: color(display-p3 0.8905 0.9176 0.3237);
+      --chart-1-a1: color(display-p3 0.8381 0.8782 0 / 0.6763);
+      --chart-1-2: color(display-p3 0.5059 0.4655 0.0814);
+      --chart-1-a2: color(display-p3 0.4621 0.4181 0 / 0.9186);
+      --chart-2-1: color(display-p3 0.7986 0.5991 0.329);
+      --chart-2-a1: color(display-p3 0.6999 0.4025 0 / 0.671);
+      --chart-2-2: color(display-p3 0.587 0.4115 0.1779);
+      --chart-2-a2: color(display-p3 0.4976 0.2842 0 / 0.8221);
+      --chart-3-1: color(display-p3 0.4124 0.6477 0.3561);
+      --chart-3-a1: color(display-p3 0.0874 0.4529 0 / 0.6439);
+      --chart-3-2: color(display-p3 0.2865 0.4844 0.2365);
+      --chart-3-a2: color(display-p3 0.0655 0.3247 0 / 0.7635);
+      --chart-4-1: color(display-p3 0.5839 0.8771 0.9811);
+      --chart-4-a1: color(display-p3 0 0.7046 0.9546 / 0.4161);
+      --chart-4-2: color(display-p3 0.1911 0.4486 0.604);
+      --chart-4-a2: color(display-p3 0 0.3183 0.5104 / 0.8089);
+      --chart-5-1: color(display-p3 0.7637 0.3014 0.637);
+      --chart-5-a1: color(display-p3 0.6618 0 0.4804 / 0.6986);
+      --chart-5-2: color(display-p3 0.6874 0.2239 0.5541);
+      --chart-5-a2: color(display-p3 0.5972 0 0.4255 / 0.7761);
     }
     .dark, .dark-theme {
       --brand-1: color(display-p3 0.0662 0.0748 0.1181);
@@ -297,6 +357,26 @@
       --negative-a11: color(display-p3 1 0.5796 0.5313 / 0.997);
       --negative-12: color(display-p3 0.9701 0.829 0.8395);
       --negative-a12: color(display-p3 1 0.8542 0.865 / 0.968);
+      --chart-1-1: color(display-p3 0.8905 0.9176 0.3237);
+      --chart-1-a1: color(display-p3 0.9702 0.9999 0.3486 / 0.9118);
+      --chart-1-2: color(display-p3 0.8676 0.8878 0.4105);
+      --chart-1-a2: color(display-p3 0.977 1 0.4575 / 0.8798);
+      --chart-2-1: color(display-p3 0.7986 0.5991 0.329);
+      --chart-2-a1: color(display-p3 0.9999 0.7455 0.4011 / 0.7843);
+      --chart-2-2: color(display-p3 0.8767 0.7155 0.4756);
+      --chart-2-a2: color(display-p3 1 0.8143 0.5378 / 0.8679);
+      --chart-3-1: color(display-p3 0.4124 0.6477 0.3561);
+      --chart-3-a1: color(display-p3 0.622 0.9999 0.5315 / 0.6226);
+      --chart-3-2: color(display-p3 0.5587 0.8031 0.5138);
+      --chart-3-a2: color(display-p3 0.6902 0.9999 0.6333 / 0.7891);
+      --chart-4-1: color(display-p3 0.5839 0.8771 0.9811);
+      --chart-4-a1: color(display-p3 0.5946 0.8938 1 / 0.9798);
+      --chart-4-2: color(display-p3 0.5349 0.7726 0.923);
+      --chart-4-a2: color(display-p3 0.577 0.8361 1 / 0.9175);
+      --chart-5-1: color(display-p3 0.7637 0.3014 0.637);
+      --chart-5-a1: color(display-p3 0.9999 0.3809 0.8303 / 0.7469);
+      --chart-5-2: color(display-p3 0.9891 0.538 0.8074);
+      --chart-5-a2: color(display-p3 0.9999 0.5435 0.8161 / 0.9884);
     }
   }
 }

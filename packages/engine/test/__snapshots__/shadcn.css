@@ -1,7 +1,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root, .light, .light-theme {
-  --radius: 0.625rem;
   --background: #fcfcfd;
   --foreground: #1e2023;
   --card: #fcfcfd;
@@ -20,11 +19,11 @@
   --border: #d7dade;
   --input: #cccfd5;
   --ring: #88a5ef;
-  --chart-1: #3567de;
-  --chart-2: #db4241;
-  --chart-3: #3567de;
-  --chart-4: #db4241;
-  --chart-5: #3567de;
+  --chart-1: #e1ea20;
+  --chart-2: #d59645;
+  --chart-3: #54a751;
+  --chart-4: #7ce2fe;
+  --chart-5: #d342a6;
   --sidebar: #f8f9fb;
   --sidebar-foreground: #1e2023;
   --sidebar-primary: #3567de;
@@ -54,11 +53,11 @@
   --border: #383a3e;
   --input: #45474c;
   --ring: #3e5fb1;
-  --chart-1: #3567de;
-  --chart-2: #db4241;
-  --chart-3: #3567de;
-  --chart-4: #db4241;
-  --chart-5: #3567de;
+  --chart-1: #e1ea20;
+  --chart-2: #d59645;
+  --chart-3: #54a751;
+  --chart-4: #7ce2fe;
+  --chart-5: #d342a6;
   --sidebar: #18191b;
   --sidebar-foreground: #edeeef;
   --sidebar-primary: #3567de;
@@ -90,11 +89,11 @@
       --border: color(display-p3 0.8467 0.854 0.8706);
       --input: color(display-p3 0.8016 0.8107 0.8314);
       --ring: color(display-p3 0.5569 0.6439 0.9155);
-      --chart-1: color(display-p3 0.2578 0.4008 0.8427);
-      --chart-2: color(display-p3 0.7914 0.3045 0.2823);
-      --chart-3: color(display-p3 0.2578 0.4008 0.8427);
-      --chart-4: color(display-p3 0.7914 0.3045 0.2823);
-      --chart-5: color(display-p3 0.2578 0.4008 0.8427);
+      --chart-1: color(display-p3 0.8905 0.9176 0.3237);
+      --chart-2: color(display-p3 0.7986 0.5991 0.329);
+      --chart-3: color(display-p3 0.4124 0.6477 0.3561);
+      --chart-4: color(display-p3 0.5839 0.8771 0.9811);
+      --chart-5: color(display-p3 0.7637 0.3014 0.637);
       --sidebar: color(display-p3 0.9746 0.977 0.9825);
       --sidebar-foreground: color(display-p3 0.1182 0.1239 0.1368);
       --sidebar-primary: color(display-p3 0.2578 0.4008 0.8427);
@@ -123,11 +122,11 @@
       --border: color(display-p3 0.2205 0.2266 0.2405);
       --input: color(display-p3 0.2724 0.28 0.2975);
       --ring: color(display-p3 0.2702 0.368 0.6729);
-      --chart-1: color(display-p3 0.2578 0.4008 0.8427);
-      --chart-2: color(display-p3 0.7914 0.3045 0.2823);
-      --chart-3: color(display-p3 0.2578 0.4008 0.8427);
-      --chart-4: color(display-p3 0.7914 0.3045 0.2823);
-      --chart-5: color(display-p3 0.2578 0.4008 0.8427);
+      --chart-1: color(display-p3 0.8905 0.9176 0.3237);
+      --chart-2: color(display-p3 0.7986 0.5991 0.329);
+      --chart-3: color(display-p3 0.4124 0.6477 0.3561);
+      --chart-4: color(display-p3 0.5839 0.8771 0.9811);
+      --chart-5: color(display-p3 0.7637 0.3014 0.637);
       --sidebar: color(display-p3 0.0962 0.0984 0.1035);
       --sidebar-foreground: color(display-p3 0.9309 0.9332 0.9382);
       --sidebar-primary: color(display-p3 0.2578 0.4008 0.8427);
@@ -172,8 +171,4 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
 }

@@ -4,18 +4,27 @@ import { parseArgs } from "node:util";
 import { configSchema, definePalette, parseConfig, toCss, toJson, toShadcn, toTailwind } from "@color/engine";
 
 const usage = `Usage: color <config.json> [--format css|tailwind|shadcn|json] [--out <file>]
+       color <config.json> --format shadcn [--primary <palette>] [--neutral <palette>] [--destructive <palette>] [--charts <a,b,c,d,e>]
        color --schema
 
 Makes a full set of colors from a config. Diagnostics go to stderr.
 The exit code is 1 when the config is not valid or a diagnostic is an error (strict mode).`;
 
-const formats = { css: toCss, tailwind: toTailwind, shadcn: toShadcn } as const;
 
 function main(args: string[]): number {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { format: { type: "string", default: "css" }, out: { type: "string" }, schema: { type: "boolean" }, help: { type: "boolean" } },
+    options: {
+      format: { type: "string", default: "css" },
+      out: { type: "string" },
+      schema: { type: "boolean" },
+      help: { type: "boolean" },
+      primary: { type: "string" },
+      neutral: { type: "string" },
+      destructive: { type: "string" },
+      charts: { type: "string" },
+    },
   });
   if (values.help) {
     console.log(usage);
@@ -27,14 +36,21 @@ function main(args: string[]): number {
   }
   const [file] = positionals;
   const format = values.format;
-  if (!file || positionals.length > 1 || !(format === "json" || format in formats)) {
+  if (!file || positionals.length > 1 || !["css", "tailwind", "shadcn", "json"].includes(format)) {
     console.error(usage);
     return 1;
   }
   const config = parseConfig(JSON.parse(readFileSync(file, "utf8")));
   const result = definePalette(config);
   for (const d of result.diagnostics) console.error(`${d.severity}: ${d.message} Fix: ${d.fix.label}.`);
-  const output = format === "json" ? toJson(config) : formats[format as keyof typeof formats](result);
+  const roles = {
+    ...(values.primary ? { primary: values.primary } : {}),
+    ...(values.neutral ? { neutral: values.neutral } : {}),
+    ...(values.destructive ? { destructive: values.destructive } : {}),
+    ...(values.charts ? { charts: values.charts.split(",") } : {}),
+  };
+  const output =
+    format === "json" ? toJson(config) : format === "tailwind" ? toTailwind(result) : format === "shadcn" ? toShadcn(result, roles) : toCss(result);
   if (values.out) writeFileSync(values.out, output);
   else process.stdout.write(output);
   return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;

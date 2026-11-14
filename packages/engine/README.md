@@ -25,11 +25,13 @@ toCss(result);      // also toTailwind, toShadcn; toJson(config) for the config
 - **Limits:** `categories.text.limits = [{ against: "page" | category, min, model: "wcag" | "apca" }]`. Failed limits are corrected by the smallest lightness change; the input color stays unless `adjust: true`.
 - **Fixes:** `applyFix(config, diagnostic.fix)` returns a new config.
 - **JSON:** `parseConfig(json)` checks a config against `configSchema` (JSON Schema 2020-12).
+- **shadcn/ui:** `toShadcn(result, { primary, neutral, destructive, charts })`. Defaults: the first color palette, the first gray palette, a palette named destructive, negative, danger or error, and 5 other color palettes (for example `categorical(5)`). Your radius stays in your own stylesheet.
 
 ## Command line
 
 ```sh
 bun run color color.json --format css|tailwind|shadcn|json [--out theme.css]
+bun run color color.json --format shadcn --destructive red --charts a,b,c,d,e   # shadcn roles: --primary, --neutral, --destructive, --charts
 bun run color --schema > color.schema.json
 ```
 

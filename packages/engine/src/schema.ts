@@ -1,4 +1,9 @@
-/** JSON Schema (draft 2020-12) of the config. `parseConfig` checks the same structure. */
+/** Palette names become CSS variable names, such as --brand-9. */
+export const paletteName = "^[A-Za-z][A-Za-z0-9-]*$";
+/** Override keys are step numbers in the shape, from 1. */
+export const stepNumber = "^[1-9][0-9]*$";
+
+/** JSON Schema (draft 2020-12) of the config. `parseConfig` walks it to check a config. */
 export const configSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "Color config",
@@ -12,7 +17,7 @@ export const configSchema = {
       description: "The palettes by name. A name starts with a letter and has only letters, digits and hyphens.",
       type: "object",
       minProperties: 1,
-      propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9-]*$" },
+      propertyNames: { pattern: paletteName },
       additionalProperties: { $ref: "#/$defs/palette" },
     },
     contexts: {
@@ -43,7 +48,7 @@ export const configSchema = {
     rule: {
       oneOf: [
         {
-          description: "A given value.",
+          description: "A given value: hue in degrees (0 to 360), chroma 0 to 0.5, lightness 0 to 1 (OKLCH).",
           type: "object",
           required: ["rule", "value"],
           additionalProperties: false,
@@ -75,9 +80,9 @@ export const configSchema = {
       additionalProperties: false,
       properties: {
         color: { description: "Shorthand that fixes hue, chroma and lightness to this CSS color.", type: "string" },
-        hue: { $ref: "#/$defs/rule" },
-        chroma: { $ref: "#/$defs/rule" },
-        lightness: { $ref: "#/$defs/rule" },
+        hue: { description: "OKLCH hue of the solid step, in degrees.", $ref: "#/$defs/rule" },
+        chroma: { description: "OKLCH chroma of the solid step, 0 to 0.5. Default: the natural chroma of the base at the hue.", $ref: "#/$defs/rule" },
+        lightness: { description: "OKLCH lightness of the solid step, 0 to 1. Default: the natural lightness of the base at the hue.", $ref: "#/$defs/rule" },
         count: { description: 'Makes this many palettes, named "name-1" to "name-n".', type: "integer", minimum: 1 },
         shape: { $ref: "#/$defs/shape" },
         adjust: { description: "Let the contrast corrections move the solid step.", type: "boolean" },
@@ -91,15 +96,16 @@ export const configSchema = {
     },
     steps: {
       type: "object",
-      propertyNames: { pattern: "^[1-9][0-9]*$" },
+      propertyNames: { pattern: stepNumber },
       additionalProperties: { type: "string" },
     },
     shape: {
-      description: "The number of steps for each category.",
+      description: "The number of steps for each category, by category name. 1 gives the main point; more spread across the range.",
       type: "object",
       additionalProperties: { type: "integer", minimum: 0 },
     },
     category: {
+      description: "A named range of step positions on the ladder (1-based, can be fractional), with a main point and optional contrast limits.",
       type: "object",
       required: ["range", "main"],
       additionalProperties: false,
@@ -115,8 +121,8 @@ export const configSchema = {
       additionalProperties: false,
       properties: {
         against: { description: '"page" for the page background, or the name of another category.', type: "string" },
-        min: { type: "number", minimum: 0 },
-        model: { enum: ["wcag", "apca"] },
+        min: { description: "The smallest contrast: a WCAG 2 ratio (1 to 21), or an APCA Lc value (0 to about 108).", type: "number", minimum: 0 },
+        model: { description: "Default: wcag.", enum: ["wcag", "apca"] },
       },
     },
   },

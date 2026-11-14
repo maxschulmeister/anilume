@@ -32,7 +32,10 @@ const valid: Record<string, unknown> = {
 const invalid: Record<string, [unknown, string]> = {
   "not an object": [[], "config: must be an object"],
   "no palettes": [{}, 'config: needs "palettes"'],
-  "no palette": [{ palettes: {} }, "/palettes: needs at least one palette"],
+  "no palette": [{ palettes: {} }, "/palettes: needs at least 1 entry"],
+  "a key of the object prototype": [{ palettes: { a: { color: "red", constructor: 1 } } }, '/palettes/a: has an unknown key "constructor"'],
+  "a rule named like a prototype key": [{ palettes: { a: { hue: { rule: "toString" } } } }, '/palettes/a/hue/rule: must be "fix", "relate" or "spread"'],
+  "__proto__": [JSON.parse('{ "palettes": { "a": { "color": "red" } }, "__proto__": 1 }'), 'config: has an unknown key "__proto__"'],
   "unknown key": [{ palettes: { a: { color: "red" } }, colors: {} }, 'config: has an unknown key "colors"'],
   "bad palette name": [{ palettes: { "my brand": { color: "red" } } }, '/palettes: the name "my brand" must start with a letter and have only letters, digits and hyphens'],
   "unknown rule": [{ palettes: { a: { hue: { rule: "free" } } } }, '/palettes/a/hue/rule: must be "fix", "relate" or "spread"'],

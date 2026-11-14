@@ -1,11 +1,29 @@
 import { expect, test } from "vitest";
-import { definePalette, fix, neutral, parseConfig, relate, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "../src/index.ts";
+import Color from "colorjs.io";
+import {
+  applyFix,
+  categorical,
+  contrast,
+  definePalette,
+  fix,
+  neutral,
+  parseConfig,
+  radixCategories,
+  relate,
+  semantics,
+  toCss,
+  toJson,
+  toShadcn,
+  toTailwind,
+  type Config,
+} from "../src/index.ts";
 
 const config: Config = {
   palettes: {
     brand: { hue: fix(264), chroma: fix(0.19), lightness: fix(0.55) },
     neutral: neutral.tinted("brand"),
     negative: { hue: fix(25), chroma: relate("brand"), lightness: fix(0.6) },
+    chart: categorical(5),
   },
 };
 const result = definePalette(config);
@@ -46,13 +64,33 @@ test("shadcn/ui: the theme variables from the roles", async () => {
 
 test("shadcn/ui needs the roles it cannot find", () => {
   const plain = definePalette({ palettes: { brand: { color: "#3d63dd" } } });
-  expect(() => toShadcn(plain)).toThrow("The shadcn theme needs a destructive palette; name one in the roles");
-  expect(() => toShadcn(plain, { destructive: "brand", primary: "brand", neutral: "gray" })).toThrow('there is no palette "gray"');
+  expect(() => toShadcn(plain)).toThrow("The shadcn theme needs a destructive palette: add a palette named destructive, negative, danger, error, or name one in the roles");
+  expect(() => toShadcn(plain, { destructive: "brand", primary: "brand", neutral: "gray" })).toThrow('names "gray", but there is no such palette');
+  const fewCharts = definePalette({ palettes: { brand: { color: "#3d63dd" }, neutral: neutral.pure(), negative: { color: "#e5484d" } } });
+  expect(() => toShadcn(fewCharts)).toThrow("The shadcn theme needs 5 chart palettes and has 0");
 });
 
-test("a config that is exported as JSON and loaded again gives the same result", () => {
-  const full: Config = { ...config, palettes: { ...config.palettes, ...semantics.classic(), series: { count: 3, hue: { rule: "spread" } } } };
-  const loaded = parseConfig(JSON.parse(toJson(full)));
-  expect(loaded).toEqual(full);
-  expect(definePalette(loaded)).toEqual(definePalette(full));
+test("text on a light primary is the dark neutral text in both modes", () => {
+  const amber = definePalette({ palettes: { ...config.palettes, brand: { color: "#ffc53d" } } });
+  const css = toShadcn(amber);
+  const ink = amber.palettes.find((p) => p.name === "neutral")!.scales.light!.srgb[11]!.color;
+  const blocks = [css.slice(css.indexOf(":root"), css.indexOf(".dark, .dark-theme {")), css.slice(css.indexOf(".dark, .dark-theme {"), css.indexOf("@supports"))];
+  for (const block of blocks) {
+    expect(block).toContain(`--primary-foreground: ${ink};`);
+    const solid = /--primary: (#[0-9a-f]{6});/.exec(block)![1]!;
+    expect(contrast(new Color(ink), new Color(solid), "wcag")).toBeGreaterThan(contrast(new Color("#ffffff"), new Color(solid), "wcag"));
+  }
+});
+
+test("a config that is fixed, exported as JSON and loaded again gives the same result", () => {
+  const start: Config = {
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] } },
+    palettes: { ...config.palettes, ...semantics.classic(), amber: { color: "#ffc53d" }, orange: { color: "#f76a15" } },
+  };
+  const { diagnostics } = definePalette(start);
+  expect(diagnostics.length).toBeGreaterThan(0);
+  const fixed = diagnostics.reduce((c, d) => applyFix(c, d.fix), start);
+  const loaded = parseConfig(JSON.parse(toJson(fixed)));
+  expect(loaded).toEqual(fixed);
+  expect(definePalette(loaded)).toEqual(definePalette(fixed));
 });
