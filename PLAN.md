@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 6 are done.
+Status: in progress. Phases 0 to 7 are done.
 
 ## Goal
 
@@ -139,6 +139,19 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 7
+
+- The web app is in `apps/web`: Vite, React 19, TanStack Router (one route, client only), Tailwind CSS v4, shadcn/ui (Radix base). `apps/web/README.md` describes the parts.
+- The config is in the link: the `c` parameter holds compressed JSON (deflate, base64url) with the prefix `v1.`. The default config has no parameter; the default config with a changed brand color is about 250 characters. A bad link gives a message with the path of the problem, and the app shows the last valid config (kept in local storage) or the default config. The router reads a value such as `123` as a number and keeps the raw value of a key that the validation leaves out; the route sets each key and changes other types to text.
+- Undo and redo keep 100 steps. Edits with the same key that follow each other in less than 1 second (a drag, a typed number) are one step. The link changes with `replace`, so the browser history does not get an entry for each edit.
+- The engine runs in a Web Worker. The scheduler sends one config at a time; while the worker is busy, only the newest config waits. A result always shows; an error shows only for the newest config, and the last good result stays. First result after page load: about 1.4 s in the production build.
+- The ladder control shows each category as a lane on the 12 steps: the range, the main point and the sampled steps. The ends and the main point are sliders (drag, arrow keys in steps of 0.5, Page Up and Page Down in steps of 1, Home, End), and number fields set the same values. The parts stay in order: a part that passes another part pushes it.
+- The preview sets the shadcn/ui variables on a container for each mode, so the real components show the new colors. The mapping is the same as `toShadcn` (a test compares them), with fallbacks: a missing category uses the step nearest to its Radix position; without a gray palette, the primary palette is the neutral; without chart palettes, the other color palettes are the chart colors.
+- The app makes its own theme: `src/theme/app-config.ts` goes through `definePalette`, `toShadcn` and `toTailwind`, and the output is `src/styles/theme.generated.css`. A test fails when the file is not up to date. The app config has a text limit against `component`, because the app puts colored text on tinted surfaces; without it, the warning text had 4.39 on the page and 4.16 on its step 3.
+- Manual test in headless Chromium (desktop, 390 px and 320 px): edit a color, pending state, link in a new page, four bad links, undo and redo, warnings and fixes, ladder with keys and with a drag, steps, limits, presets, add, rename and remove a palette, an engine error and its undo, the four exports, copy and download. No horizontal page scroll from 320 px.
+- Findings on the engine, not changed: `toShadcn` uses neutral step 1 as `--background`, but limits are measured against the page background of the context (#ffffff), so text can be a little below its limit on the exported background. `--ring` is step 8 of the primary palette, about 2.4 against the background, below 3. `--input` (neutral step 7) is about 1.5.
+- Not done: an interface for the shadcn roles in the export (the defaults of `toShadcn` are used, and its error message shows when a role has no palette). A rename of a category. Dark mode for the app itself.
 
 ## Facts from phase 6
 
