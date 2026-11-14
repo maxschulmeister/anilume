@@ -1,7 +1,7 @@
 import { categorical, definePalette, neutral, semantics, toShadcn, type PaletteResult } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { chooseChart, chooseRole, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
+import { chooseChart, chooseRole, exportRoles, mainStepIndex, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
 
 const result = definePalette(defaultConfig);
 
@@ -71,6 +71,14 @@ test("a shape without a category uses the nearest step", () => {
   expect(pickStep(steps, "background", "first").category).toBe("solid");
   expect(pickStep(steps, "text", "last").category).toBe("text");
   expect(() => themeTokens(previewRoles(charts)!, "light", "srgb")).not.toThrow();
+});
+
+test("the main step is the first solid step; a scale without steps has none", () => {
+  const steps = definePalette({ palettes: { brand: { color: "#3d63dd" } } }).palettes[0]!.scales.light!.srgb;
+  expect(mainStepIndex(steps)).toBe(8);
+  const charts = definePalette({ palettes: { series: categorical(2) } }).palettes[0]!.scales.light!.srgb;
+  expect(mainStepIndex(charts)).toBe(0);
+  expect(mainStepIndex([])).toBe(-1);
 });
 
 test("palettes without steps fill no role", () => {
@@ -176,4 +184,9 @@ describe("chosen roles", () => {
     // A palette without a count does not take along another palette whose name has a number.
     expect(renameRoles({ primary: "teal-2" }, "teal", "sea", false)).toEqual({ primary: "teal-2" });
   });
+});
+
+test("the preview chart has each chart color, up to the largest count", () => {
+  const twelve = definePalette({ ...defaultConfig, palettes: { ...defaultConfig.palettes, series: categorical(12) } });
+  expect(previewRoles(twelve)!.charts).toHaveLength(12);
 });
