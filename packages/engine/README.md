@@ -22,14 +22,36 @@ toCss(result);      // also toTailwind, toShadcn; toJson(config) for the config
 
 - **Rules** for `hue`, `chroma` and `lightness`: `fix(value)`, `relate(palette, { offset, factor })` (hue: offset only), `spread([from, to])`. A palette with `count: n` makes `name-1` to `name-n`.
 - **Shape and categories:** the default shape is `radix12` (steps 1 to 12) with `radixCategories`: background 1–2, component 3–5, border 6–8, solid 9–10, text 11–12. Text needs WCAG 4.5 against the page.
-- **Limits:** `categories.text.limits = [{ against: "page" | category, min, model: "wcag" | "apca" }]`. Failed limits are corrected by the smallest lightness change; the input color stays unless `adjust: true`.
-- **Fixes:** `applyFix(config, diagnostic.fix)` returns a new config.
+- **Limits:** `categories.text.limits = [{ against: "page" | category, min, model: "wcag" | "apca" }]`. Failed limits are corrected by the smallest lightness change; the input color stays unless `adjust: true`. A limit checks the steps of one palette against the page or against its own steps of another category. It does not check one palette against another (for example status text on neutral surfaces); add a limit against `background` or `component` and use a margin, or check such pairs yourself.
+- **Custom categories replace the defaults.** In TypeScript, spread them: `{ ...radixCategories, text: { ... } }`. In JSON, write all five:
+
+  ```json
+  "categories": {
+    "background": { "range": [1, 2], "main": 1 },
+    "component": { "range": [3, 5], "main": 3 },
+    "border": { "range": [6, 8], "main": 7 },
+    "solid": { "range": [9, 10], "main": 9 },
+    "text": { "range": [11, 12], "main": 11, "limits": [{ "against": "page", "min": 4.5 }] }
+  }
+  ```
+- **Diagnostics:** `contrast` (a limit fails; an error in strict mode), `adjusted` (the engine moved a step to meet a limit; the colors already pass), `order`, `distance`. Each has a fix that removes it; `applyFix(config, diagnostic.fix)` returns a new config. The fix of an `adjusted` diagnostic lowers the limit so that the ladder color passes: it removes the correction, and it can go below WCAG AA. Keep the correction when you need the limit.
 - **JSON:** `parseConfig(json)` checks a config against `configSchema` (JSON Schema 2020-12).
-- **shadcn/ui:** `toShadcn(result, { primary, neutral, destructive, charts })`. Defaults: the first color palette, the first gray palette, a palette named destructive, negative, danger or error, and 5 other color palettes (for example `categorical(5)`). Your radius stays in your own stylesheet.
+- **shadcn/ui:** `toShadcn(result, { primary, neutral, destructive, charts })`. Defaults: the first color palette, the first gray palette, a palette named destructive, negative, danger or error, and exactly 5 chart palettes (the palettes of a count first, for example `categorical(5)`). It writes the shadcn v4 color variables: background, foreground, card, popover, primary, secondary, muted, accent, destructive, border, input, ring, chart-1 to chart-5 and the sidebar set. shadcn v4 has no `--destructive-foreground`: put white or the darkest neutral text on destructive fills. Your radius stays in your own stylesheet. More palettes stay available through `toTailwind` and `toCss`.
 
 ## JSON config
 
-The same config as JSON, for the command line. Rules are plain objects; a preset is a shorthand for them.
+The same config as JSON, for the command line. Rules are plain objects; a preset is a shorthand for them:
+
+| Preset | JSON |
+|---|---|
+| `neutral.pure()` | `{ "hue": { "rule": "fix", "value": 0 }, "chroma": { "rule": "fix", "value": 0 } }` |
+| `neutral.tinted("brand")` | `{ "hue": { "rule": "relate", "palette": "brand" }, "chroma": { "rule": "fix", "value": 0.012 } }` |
+| `neutral.harmonic("brand")` | `{ "hue": { "rule": "relate", "palette": "brand" }, "chroma": { "rule": "relate", "palette": "brand", "factor": 0.1 } }` |
+| `semantics.classic()` | `negative`, `warning`, `positive`, `info` with `{ "hue": { "rule": "spread", "range": [15, 35] } }`, ranges `[65, 95]`, `[135, 165]`, `[230, 265]` |
+| `semantics.withoutRedGreen()` | the same names with ranges `[35, 55]`, `[90, 110]`, `[235, 265]`, `[290, 330]`; add `"distance": { "deficiencies": true }` |
+| `categorical(n)` | `{ "count": n, "hue": { "rule": "spread" }, "shape": { "solid": 1, "text": 1 } }`; above 8 also `"lightness": { "rule": "spread", "range": [0.5, 0.85] }` |
+
+Other top-level keys: `contexts` (page background per mode), `shape`, `categories`, `strict`, and `distance` (`deficiencies` for protan, deutan and tritan vision; `minimum` distance, default 10). `bun run color --schema` prints the full schema.
 
 ```json
 {
@@ -41,6 +63,10 @@ The same config as JSON, for the command line. Rules are plain objects; a preset
   }
 }
 ```
+
+## Charts
+
+Chart colors are spread to be far apart from each other, not to contrast with the page. Thin lines and small marks need more: add outlines (for example neutral step 12), marker shapes or labels, or add a limit on the solid category against the page.
 
 ## Where the output goes
 
@@ -56,4 +82,4 @@ bun run color color.json --format shadcn --destructive red --charts a,b,c,d,e   
 bun run color --schema > color.schema.json
 ```
 
-Paths are relative to the folder where you type the command. Diagnostics go to stderr. The exit code is 1 for an invalid config or an error (strict mode).
+`--format json` writes the config (for example after fixes), not the colors; the colors are in the CSS formats. Paths are relative to the folder where you type the command. Diagnostics go to stderr. The exit code is 1 for an invalid config or an error (strict mode).
