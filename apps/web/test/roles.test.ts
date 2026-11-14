@@ -22,7 +22,7 @@ test("the roles of the default config", () => {
 test("the preview shows the same colors as the shadcn export", () => {
   const css = toShadcn(result);
   const roles = previewRoles(result)!;
-  for (const [mode, selector] of [["light", ":root, .light, .light-theme"], ["dark", ".dark, .dark-theme"]] as const) {
+  for (const [mode, selector] of [["light", ":root, .light"], ["dark", ".dark"]] as const) {
     const tokens: Record<string, string> = themeTokens(roles, mode, "srgb");
     for (const [name, value] of Object.entries(exported(css, selector))) {
       if (name.startsWith("--chart") || name.startsWith("--sidebar-primary") || name === "--sidebar-ring") continue;

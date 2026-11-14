@@ -19,6 +19,8 @@ export interface PreviewRoles {
   readonly primary: Palette;
   readonly semantic: Partial<Record<SemanticRole, Palette>>;
   readonly charts: readonly Palette[];
+  /** The page background of each mode. */
+  readonly pages: Partial<Record<Mode, string>>;
 }
 
 const MAX_CHARTS = 10;
@@ -43,7 +45,7 @@ export function previewRoles(result: PaletteResult): PreviewRoles | null {
   // Chart colors: the palettes of a count, else the other color palettes.
   const others = single.filter((p) => p !== primary);
   const charts = (sets.length > 0 ? sets : others.length > 0 ? others : [primary]).slice(0, MAX_CHARTS);
-  return { neutral, primary, semantic, charts };
+  return { neutral, primary, semantic, charts, pages: result.contexts };
 }
 
 type Which = "first" | "second" | "last";
@@ -102,14 +104,16 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
 
   const text = n("text", "last");
   const solid = color(roles.primary, "solid", "first");
-  const ring = color(roles.primary, "border", "last");
+  // As in toShadcn: the page background, and the solid step as the ring.
+  const page = roles.pages[mode] ?? n("background", "first");
+  const ring = solid;
   const destructive = roles.semantic.negative ?? roles.primary;
   const tokens: Tokens = {
-    "--background": n("background", "first"),
+    "--background": page,
     "--foreground": text,
-    "--card": n("background", "first"),
+    "--card": page,
     "--card-foreground": text,
-    "--popover": n("background", "first"),
+    "--popover": page,
     "--popover-foreground": text,
     "--primary": solid,
     "--primary-foreground": onSolid(roles.primary),

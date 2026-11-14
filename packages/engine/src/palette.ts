@@ -136,6 +136,8 @@ export interface Diagnostic {
 export interface PaletteResult {
   readonly palettes: Palette[];
   readonly diagnostics: Diagnostic[];
+  /** The page background of each mode that the base has: the config contexts, else the backgrounds of the base. */
+  readonly contexts: Partial<Record<Mode, string>>;
 }
 
 const properties: readonly Property[] = ["hue", "chroma", "lightness"];
@@ -501,7 +503,8 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     }
     return { name: member.name, source: member.source, kind, solid, scales };
   });
-  return { palettes, diagnostics: shareValues(diagnostics, checks, categories) };
+  const contexts = Object.fromEntries(modes.map((mode) => [mode, config.contexts?.[mode] ?? base.background[mode]!]));
+  return { palettes, diagnostics: shareValues(diagnostics, checks, categories), contexts };
 }
 
 /** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */

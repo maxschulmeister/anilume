@@ -53,7 +53,9 @@ test("shadcn/ui: the theme variables from the roles", async () => {
   const css = toShadcn(result);
   const light = css.slice(0, css.indexOf(".dark {"));
   const step = (palette: string, n: number) => result.palettes.find((p) => p.name === palette)!.scales.light!.srgb[n - 1]!.color;
-  expect(light).toContain(`--background: ${step("neutral", 1)};`);
+  // The page is the background that the limits are measured against.
+  expect(light).toContain("--background: #ffffff;");
+  expect(light).toContain(`--ring: ${step("brand", 9)};`);
   expect(light).toContain(`--foreground: ${step("neutral", 12)};`);
   expect(light).toContain(`--primary: ${step("brand", 9)};`);
   expect(light).toContain(`--destructive: ${step("negative", 9)};`);
