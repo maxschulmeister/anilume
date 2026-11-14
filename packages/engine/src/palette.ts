@@ -529,8 +529,11 @@ function lowerLabel(patches: readonly Patch[], categories: Categories): string {
   return patches.length === 1 ? `Lower the limit of ${part(patches[0]!)}` : `Lower the limits of ${patches.map(part).join(", ")}`;
 }
 
-const removalLabel = (steps: readonly number[]) =>
-  `Remove the ${steps.length === 1 ? "override" : "overrides"} of step ${steps.join(" and ")}`;
+function removalLabel(steps: readonly number[]): string {
+  const sorted = [...steps].sort((a, b) => a - b);
+  const list = sorted.length === 1 ? `${sorted[0]}` : `${sorted.slice(0, -1).join(", ")} and ${sorted.at(-1)}`;
+  return `Remove the ${sorted.length === 1 ? "override of step" : "overrides of steps"} ${list}`;
+}
 
 /** Checks whether a fix with these patch values still removes its diagnostic. */
 type Check = (values: readonly number[]) => boolean;
