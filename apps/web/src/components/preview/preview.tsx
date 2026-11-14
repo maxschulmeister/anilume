@@ -23,7 +23,7 @@ export function Preview() {
         {modes.map((mode) => (
           <section key={mode} aria-label={mode === "light" ? "Preview in light mode" : "Preview in dark mode"} className="flex flex-col gap-1.5">
             <h3 className="text-xs font-medium text-muted-foreground">{mode === "light" ? "Light" : "Dark"}</h3>
-            <ThemeScope roles={roles} mode={mode} className="overflow-hidden rounded-xl outline -outline-offset-1 outline-black/10">
+            <ThemeScope roles={roles} mode={mode} className="overflow-hidden rounded-xl outline -outline-offset-1 outline-black/10 dark:outline-white/10">
               <ExampleApp roles={roles} />
             </ThemeScope>
           </section>

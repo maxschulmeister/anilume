@@ -191,7 +191,7 @@ export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEdit
               You cannot remove this palette while {list(dependents)} {dependents.length === 1 ? "follows" : "follow"} it. Change those rules first.
             </p>
           ) : (
-            <Button variant="destructive" size="sm" onClick={() => update((c) => removePalette(c, name))}>
+            <Button variant="destructive" size="sm" className="text-negative-11" onClick={() => update((c) => removePalette(c, name))}>
               <Trash2Icon aria-hidden="true" />
               Remove palette
             </Button>

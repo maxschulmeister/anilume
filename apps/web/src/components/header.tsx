@@ -1,7 +1,10 @@
-import { LinkIcon, LoaderCircleIcon, Redo2Icon, RotateCcwIcon, Undo2Icon } from "lucide-react";
+import { LinkIcon, LoaderCircleIcon, MonitorIcon, MoonIcon, Redo2Icon, RotateCcwIcon, SunIcon, Undo2Icon } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAppearance } from "@/hooks/use-appearance";
+import type { Appearance } from "@/lib/appearance";
 
 interface HeaderProps {
   readonly isPending: boolean;
@@ -23,6 +26,38 @@ function IconButton({ label, shortcut, ...props }: { label: string; shortcut: st
         {label} <kbd className="ml-1 font-sans opacity-70">{shortcut}</kbd>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+const appearanceOptions = [
+  { value: "system", label: "System", icon: MonitorIcon },
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+] as const;
+
+/** The mode of the app itself. The previews show light and dark mode of the palettes in each app mode. */
+function AppearanceMenu() {
+  const [appearance, setAppearance] = useAppearance();
+  const current = appearanceOptions.find((option) => option.value === appearance)!;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`App mode: ${current.label}`}>
+          <current.icon aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuLabel>App mode</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={appearance} onValueChange={(value) => setAppearance(value as Appearance)}>
+          {appearanceOptions.map(({ value, label, icon: Icon }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              <Icon aria-hidden="true" />
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -54,6 +89,7 @@ export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset, s
           <RotateCcwIcon aria-hidden="true" />
           Reset
         </Button>
+        <AppearanceMenu />
         <CopyButton variant="outline" className="ml-2" icon={LinkIcon} label="Copy link" text={shareLink} />
       </div>
     </header>

@@ -42,27 +42,32 @@ function Roles() {
   const palettes = rolePalettes(result).map((p) => ({ value: p.name, label: p.name }));
   // A role without a palette shows an empty option, which the user cannot select.
   const options = (name: string | undefined) => (name === undefined ? [{ value: "", label: "No palette", isDisabled: true }, ...palettes] : palettes);
+  const row = "grid grid-cols-2 gap-2 sm:grid-cols-5";
   return (
-    <fieldset className="grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4">
+    <fieldset className="flex max-w-3xl flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">Palettes of the roles</legend>
-      {roleLabels.map(({ role, label }) => {
-        const name = selection[role]?.name;
-        return <OptionField key={role} label={label} value={name ?? ""} options={options(name)} onChange={(value) => setRoles(chooseRole(result, roles, role, value))} />;
-      })}
-      {Array.from({ length: CHARTS }, (_, index) => {
-        const name = selection.charts[index]?.name;
-        return (
-          <OptionField
-            key={index}
-            label={`Chart ${index + 1}`}
-            value={name ?? ""}
-            options={options(name)}
-            // The chart colors fill from the first place.
-            isDisabled={index > selection.charts.length}
-            onChange={(value) => setRoles(chooseChart(result, roles, index, value))}
-          />
-        );
-      })}
+      <div className={row}>
+        {roleLabels.map(({ role, label }) => {
+          const name = selection[role]?.name;
+          return <OptionField key={role} label={label} value={name ?? ""} options={options(name)} onChange={(value) => setRoles(chooseRole(result, roles, role, value))} />;
+        })}
+      </div>
+      <div className={row}>
+        {Array.from({ length: CHARTS }, (_, index) => {
+          const name = selection.charts[index]?.name;
+          return (
+            <OptionField
+              key={index}
+              label={`Chart ${index + 1}`}
+              value={name ?? ""}
+              options={options(name)}
+              // The chart colors fill from the first place.
+              isDisabled={index > selection.charts.length}
+              onChange={(value) => setRoles(chooseChart(result, roles, index, value))}
+            />
+          );
+        })}
+      </div>
     </fieldset>
   );
 }

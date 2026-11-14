@@ -130,7 +130,7 @@ export function App({ link, roles, tab, onLinkChange, onRolesChange, onTabChange
                 <TabsTrigger value="warnings" className="flex-none">
                   Warnings
                   {count > 0 && (
-                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums">
+                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums dark:text-neutral-1">
                       <span className="sr-only">: </span>
                       {count}
                     </span>

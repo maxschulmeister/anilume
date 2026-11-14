@@ -99,7 +99,7 @@ function CategoryDetails({ name, category, onRenamed }: { name: string; category
       </p>
       <Limits name={name} category={category} />
       {Object.keys(categoriesOf(config)).length > 1 && (
-        <Button variant="destructive" size="sm" className="self-start" onClick={() => update((c) => removeCategory(c, name))}>
+        <Button variant="destructive" size="sm" className="self-start text-negative-11" onClick={() => update((c) => removeCategory(c, name))}>
           <Trash2Icon aria-hidden="true" />
           Remove category
         </Button>

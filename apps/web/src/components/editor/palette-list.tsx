@@ -54,7 +54,7 @@ export function PaletteList() {
             <li key={name}>
               <Collapsible open={open === name} onOpenChange={(isOpen) => setOpen(isOpen ? name : null)} className="rounded-xl data-open:bg-muted/60">
                 <CollapsibleTrigger className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-muted">
-                  <span aria-hidden="true" className="flex size-7 shrink-0 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10">
+                  <span aria-hidden="true" className="flex size-7 shrink-0 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10">
                     {solids.map((color, i) => (
                       <span key={i} className="flex-1" style={{ background: color }} />
                     ))}
