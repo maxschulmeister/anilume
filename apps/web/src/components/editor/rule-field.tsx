@@ -1,6 +1,6 @@
 import { fix, relate, spread, type Property, type Rule, type Solid } from "@color/engine";
 import { useApp } from "@/components/app-context";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Choice } from "@/components/choice";
 import { setRule, toRules } from "@/lib/edits";
 import { ruleChoice, type RuleChoice } from "@/lib/labels";
 import { NumberField, OptionField } from "./fields";
@@ -42,7 +42,7 @@ interface RuleFieldProps {
  * Auto is a range for hue, and the natural value of the base for chroma and lightness.
  */
 export function RuleField({ palette, property, rule, isColor, solid }: RuleFieldProps) {
-  const { config, update } = useApp();
+  const { config, update, isStale } = useApp();
   const { label, max, step, digits, range, solid: fromSolid } = info[property];
   const set = (next: Rule | undefined, key?: string) => update((c) => setRule(isColor ? toRules(c, palette, solid) : c, palette, property, next), key);
   const key = `rule:${palette}:${property}`;
@@ -61,27 +61,19 @@ export function RuleField({ palette, property, rule, isColor, solid }: RuleField
   const shown = current?.rule === "spread" ? (current.range ?? range) : range;
 
   return (
-    <fieldset className="flex flex-col gap-2">
+    // A change of an exact color starts from the solid step of the result. While the result is old, the change waits.
+    <fieldset disabled={isColor && isStale} className="flex flex-col gap-2">
       <legend className="sr-only">{label}</legend>
       <div className="flex items-center justify-between gap-3">
         <span aria-hidden="true" className="text-sm">
           {label}
         </span>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          spacing={0}
-          aria-label={label}
+        <Choice
+          label={label}
           value={ruleChoice(current)}
-          onValueChange={(value) => value && value !== ruleChoice(current) && set(start(value as RuleChoice))}
-        >
-          {choices.map((choice) => (
-            <ToggleGroupItem key={choice.value} value={choice.value} disabled={choice.value === "follow" && targets.length === 0}>
-              {choice.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          options={choices.map((choice) => ({ ...choice, isDisabled: choice.value === "follow" && targets.length === 0 }))}
+          onChange={(choice) => set(start(choice))}
+        />
       </div>
       {current?.rule === "fix" && (
         <div className="grid grid-cols-[1fr_5.5rem] items-center gap-3">

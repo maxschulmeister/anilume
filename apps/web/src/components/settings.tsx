@@ -1,9 +1,10 @@
 import { RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useApp } from "@/components/app-context";
+import { Choice } from "@/components/choice";
 import { ColorControl } from "@/components/colors/color-picker";
 import { SwitchField } from "@/components/editor/fields";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
 import { defaultBackgrounds, modes } from "@/lib/defaults";
 import { setBackground, setDistance, setTextContrast, textContrast, type TextContrast } from "@/lib/edits";
 import { parseHex } from "@/lib/hex";
@@ -51,18 +52,15 @@ export function Settings({ onCustomizeSteps, onStartOver }: SettingsProps) {
       <div className="flex flex-col gap-2 border-t p-3">
         {text !== "none" && (
           <Row label="Text contrast">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label="Text contrast"
-              value={text === "other" ? "" : text}
-              onValueChange={(value) => value && update((c) => setTextContrast(c, value as TextContrast))}
-            >
-              <ToggleGroupItem value="aa">AA 4.5</ToggleGroupItem>
-              <ToggleGroupItem value="aaa">AAA 7</ToggleGroupItem>
-            </ToggleGroup>
+            <Choice<TextContrast>
+              label="Text contrast"
+              value={text === "other" ? undefined : text}
+              options={[
+                { value: "aa", label: "AA 4.5" },
+                { value: "aaa", label: "AAA 7" },
+              ]}
+              onChange={(level) => update((c) => setTextContrast(c, level))}
+            />
           </Row>
         )}
         <SwitchField
