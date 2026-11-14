@@ -29,7 +29,11 @@ const indexRoute = createRoute({
 function Index() {
   const { c, tab } = indexRoute.useSearch();
   const navigate = indexRoute.useNavigate();
-  const set = useCallback((change: Search) => void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true }), [navigate]);
+  // Only the search changes, so the page keeps its scroll position.
+  const set = useCallback(
+    (change: Search) => void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true, resetScroll: false }),
+    [navigate],
+  );
   const onLinkChange = useCallback((link: string | undefined) => set({ c: link }), [set]);
   const onTabChange = useCallback((next: Tab) => set({ tab: next === "preview" ? undefined : next }), [set]);
   return <App link={c} tab={tab ?? "preview"} onLinkChange={onLinkChange} onTabChange={onTabChange} />;
