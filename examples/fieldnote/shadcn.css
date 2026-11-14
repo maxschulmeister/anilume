@@ -1,0 +1,174 @@
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root, .light {
+  --background: #fafdfd;
+  --foreground: #182120;
+  --card: #fafdfd;
+  --card-foreground: #182120;
+  --popover: #fafdfd;
+  --popover-foreground: #182120;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #ebefee;
+  --secondary-foreground: #182120;
+  --muted: #ebefee;
+  --muted-foreground: #59605f;
+  --accent: #e3e7e6;
+  --accent-foreground: #182120;
+  --destructive: #701a75;
+  --border: #d4d8d8;
+  --input: #c9cecd;
+  --ring: #0f766e;
+  --chart-1: #004635;
+  --chart-2: #525e1f;
+  --chart-3: #878800;
+  --chart-4: #b768aa;
+  --chart-5: #c397ff;
+  --sidebar: #f4f7f6;
+  --sidebar-foreground: #182120;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e7e6;
+  --sidebar-accent-foreground: #182120;
+  --sidebar-border: #d4d8d8;
+  --sidebar-ring: #0f766e;
+}
+
+.dark {
+  --background: #101212;
+  --foreground: #eceeee;
+  --card: #101212;
+  --card-foreground: #eceeee;
+  --popover: #101212;
+  --popover-foreground: #eceeee;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #212323;
+  --secondary-foreground: #eceeee;
+  --muted: #212323;
+  --muted-foreground: #aeb5b4;
+  --accent: #282a2a;
+  --accent-foreground: #eceeee;
+  --destructive: #701a75;
+  --border: #373b3a;
+  --input: #444948;
+  --ring: #0f766e;
+  --chart-1: #004635;
+  --chart-2: #525e1f;
+  --chart-3: #878800;
+  --chart-4: #b768aa;
+  --chart-5: #c397ff;
+  --sidebar: #181a19;
+  --sidebar-foreground: #eceeee;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #282a2a;
+  --sidebar-accent-foreground: #eceeee;
+  --sidebar-border: #373b3a;
+  --sidebar-ring: #0f766e;
+}
+
+@supports (color: color(display-p3 1 1 1)) {
+  @media (color-gamut: p3) {
+    :root, .light {
+      --background: #fafdfd;
+      --foreground: color(display-p3 0.1012 0.13 0.1261);
+      --card: #fafdfd;
+      --card-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --popover: #fafdfd;
+      --popover-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --primary: color(display-p3 0.2093 0.4557 0.4304);
+      --primary-foreground: color(display-p3 1 1 1);
+      --secondary: color(display-p3 0.9238 0.9351 0.9333);
+      --secondary-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --muted: color(display-p3 0.9238 0.9351 0.9333);
+      --muted-foreground: color(display-p3 0.3554 0.3772 0.374);
+      --accent: color(display-p3 0.8935 0.9049 0.9031);
+      --accent-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --destructive: color(display-p3 0.4032 0.1302 0.4436);
+      --border: color(display-p3 0.8344 0.8474 0.8454);
+      --input: color(display-p3 0.7914 0.8055 0.8033);
+      --ring: color(display-p3 0.2093 0.4557 0.4304);
+      --chart-1: color(display-p3 0.1037 0.2696 0.2103);
+      --chart-2: color(display-p3 0.3295 0.3685 0.161);
+      --chart-3: color(display-p3 0.53 0.5321 0.0122);
+      --chart-4: color(display-p3 0.6746 0.4229 0.6531);
+      --chart-5: color(display-p3 0.7413 0.5859 1);
+      --sidebar: color(display-p3 0.9585 0.9672 0.9659);
+      --sidebar-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --sidebar-primary: color(display-p3 0.2093 0.4557 0.4304);
+      --sidebar-primary-foreground: color(display-p3 1 1 1);
+      --sidebar-accent: color(display-p3 0.8935 0.9049 0.9031);
+      --sidebar-accent-foreground: color(display-p3 0.1012 0.13 0.1261);
+      --sidebar-border: color(display-p3 0.8344 0.8474 0.8454);
+      --sidebar-ring: color(display-p3 0.2093 0.4557 0.4304);
+    }
+    .dark {
+      --background: #101212;
+      --foreground: color(display-p3 0.9275 0.9328 0.932);
+      --card: #101212;
+      --card-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --popover: #101212;
+      --popover-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --primary: color(display-p3 0.2093 0.4557 0.4304);
+      --primary-foreground: color(display-p3 1 1 1);
+      --secondary: color(display-p3 0.1305 0.1367 0.1358);
+      --secondary-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --muted: color(display-p3 0.1305 0.1367 0.1358);
+      --muted-foreground: color(display-p3 0.6871 0.7074 0.7043);
+      --accent: color(display-p3 0.1574 0.1652 0.164);
+      --accent-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --destructive: color(display-p3 0.4032 0.1302 0.4436);
+      --border: color(display-p3 0.2199 0.2307 0.229);
+      --input: color(display-p3 0.271 0.2851 0.2829);
+      --ring: color(display-p3 0.2093 0.4557 0.4304);
+      --chart-1: color(display-p3 0.1037 0.2696 0.2103);
+      --chart-2: color(display-p3 0.3295 0.3685 0.161);
+      --chart-3: color(display-p3 0.53 0.5321 0.0122);
+      --chart-4: color(display-p3 0.6746 0.4229 0.6531);
+      --chart-5: color(display-p3 0.7413 0.5859 1);
+      --sidebar: color(display-p3 0.0946 0.0998 0.099);
+      --sidebar-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --sidebar-primary: color(display-p3 0.2093 0.4557 0.4304);
+      --sidebar-primary-foreground: color(display-p3 1 1 1);
+      --sidebar-accent: color(display-p3 0.1574 0.1652 0.164);
+      --sidebar-accent-foreground: color(display-p3 0.9275 0.9328 0.932);
+      --sidebar-border: color(display-p3 0.2199 0.2307 0.229);
+      --sidebar-ring: color(display-p3 0.2093 0.4557 0.4304);
+    }
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
