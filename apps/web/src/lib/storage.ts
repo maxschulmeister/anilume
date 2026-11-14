@@ -1,4 +1,5 @@
-import { parseConfig, type Config } from "@color/engine";
+import type { Config } from "@color/engine";
+import { checkConfig } from "./url";
 
 const KEY = "color:last-config";
 
@@ -14,7 +15,7 @@ export function saveLastConfig(config: Config): void {
 export function loadLastConfig(): Config | undefined {
   try {
     const text = localStorage.getItem(KEY);
-    return text === null ? undefined : parseConfig(JSON.parse(text));
+    return text === null ? undefined : checkConfig(JSON.parse(text));
   } catch {
     return undefined;
   }

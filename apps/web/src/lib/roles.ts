@@ -25,10 +25,12 @@ export interface PreviewRoles {
 }
 
 const MAX_CHARTS = 10;
+const modes = ["light", "dark"] as const;
 
 /** Which palette fills each role in the preview, by the rules of `toShadcn`. Null when there is no palette. */
 export function previewRoles(result: PaletteResult): PreviewRoles | null {
-  const { palettes } = result;
+  // A palette whose shape has no steps has nothing to show.
+  const palettes = result.palettes.filter((p) => modes.some((mode) => (p.scales[mode]?.srgb.length ?? 0) > 0));
   const first = palettes[0];
   if (!first) return null;
   const colors = palettes.filter((p) => p.kind === "color");

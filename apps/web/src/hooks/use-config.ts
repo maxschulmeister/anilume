@@ -7,6 +7,9 @@ import { decodeConfig, encodeConfig } from "@/lib/url";
 
 const defaultJson = JSON.stringify(defaultConfig);
 
+/** The text for the link: undefined for the default config. */
+const linkText = (config: Config) => (JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config));
+
 /** Reads the first config from the link. A bad link gives the last valid config and a message. */
 function readLink(text: string | undefined): { config: Config; problem?: string } {
   if (text === undefined) return { config: defaultConfig };
@@ -29,7 +32,7 @@ export function useConfig(link: string | undefined, setLink: (text: string | und
   // because browsers limit how often a page can change its link.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const text = JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config);
+      const text = linkText(config);
       if (text !== link) setLink(text);
       saveLastConfig(config);
     }, 300);
@@ -50,6 +53,14 @@ export function useConfig(link: string | undefined, setLink: (text: string | und
     redo: useCallback(() => dispatch({ type: "redo" }), []),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
+    /** The link of the newest config. The link in the address bar can be up to 300 ms older. */
+    shareLink: useCallback(() => {
+      const url = new URL(window.location.href);
+      const text = linkText(config);
+      if (text === undefined) url.searchParams.delete("c");
+      else url.searchParams.set("c", text);
+      return url.href;
+    }, [config]),
     linkProblem,
     dismissLinkProblem: useCallback(() => setLinkProblem(undefined), []),
   };

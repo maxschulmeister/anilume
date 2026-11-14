@@ -72,3 +72,10 @@ test("a shape without a category uses the nearest step", () => {
   expect(pickStep(steps, "text", "last").category).toBe("text");
   expect(() => themeTokens(previewRoles(charts)!, "light", "srgb")).not.toThrow();
 });
+
+test("palettes without steps fill no role", () => {
+  const none = { background: 0, component: 0, border: 0, solid: 0, text: 0 };
+  expect(previewRoles(definePalette({ shape: none, palettes: { brand: { color: "#3d63dd" } } }))).toBeNull();
+  const some = definePalette({ palettes: { empty: { color: "#e5484d", shape: none }, brand: { color: "#3d63dd" } } });
+  expect(previewRoles(some)!.primary.name).toBe("brand");
+});

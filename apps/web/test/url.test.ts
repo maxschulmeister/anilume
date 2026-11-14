@@ -45,3 +45,8 @@ test("JSON that is not a config gives the path of the problem", () => {
 test("the default config is valid for the engine", () => {
   expect(definePalette(defaultConfig).diagnostics).toEqual([]);
 });
+
+test("a link with a category that the engine cannot use gives a message", () => {
+  const decoded = decodeConfig(encodeConfig({ categories: { text: { range: [12, 11], main: 11 } }, palettes: { brand: { color: "#3d63dd" } } }));
+  expect(decoded).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
+});

@@ -9,7 +9,8 @@ import { ThemeScope } from "./theme-scope";
 export function Preview() {
   const { result } = useApp();
   const roles = useMemo(() => (result ? previewRoles(result) : null), [result]);
-  if (!roles) return null;
+  if (!result) return null;
+  if (!roles) return <p className="py-16 text-center text-sm text-muted-foreground">No palette has steps. Give a category one or more steps.</p>;
 
   return (
     <div className="@container flex flex-col gap-3">

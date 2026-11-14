@@ -1,4 +1,4 @@
-import { ConfigError, parseConfig, type Config } from "@color/engine";
+import { ConfigError, parseConfig, validateCategories, type Config } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 /** The version of the link format. It also keeps the value from looking like JSON to the router. */
@@ -33,9 +33,20 @@ export function decodeConfig(text: string): Decoded {
     return { ok: false, message: "The link is damaged." };
   }
   try {
-    return { ok: true, config: parseConfig(json) };
+    return { ok: true, config: checkConfig(json) };
   } catch (error) {
     if (error instanceof ConfigError) return { ok: false, message: error.message };
     throw error;
   }
+}
+
+/** Parses a config from outside the app. The categories are checked too, because the ladder samples them on the page. */
+export function checkConfig(json: unknown): Config {
+  const config = parseConfig(json);
+  try {
+    if (config.categories) validateCategories(config.categories);
+  } catch (error) {
+    throw new ConfigError((error as Error).message);
+  }
+  return config;
 }

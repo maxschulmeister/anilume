@@ -10,6 +10,7 @@ interface HeaderProps {
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onReset: () => void;
+  readonly shareLink: () => string;
 }
 
 function IconButton({ label, shortcut, ...props }: { label: string; shortcut: string } & React.ComponentProps<typeof Button>) {
@@ -26,7 +27,7 @@ function IconButton({ label, shortcut, ...props }: { label: string; shortcut: st
 }
 
 /** The bar at the top: the name, the state of the calculation, and the actions on the full config. */
-export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset }: HeaderProps) {
+export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset, shareLink }: HeaderProps) {
   const isMac = navigator.platform.startsWith("Mac");
   return (
     <header className="sticky top-0 z-20 flex h-(--header-height) items-center gap-2 border-b bg-background px-4">
@@ -52,7 +53,7 @@ export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset }:
           <RotateCcwIcon aria-hidden="true" />
           Reset
         </Button>
-        <CopyButton variant="outline" className="ml-2" icon={LinkIcon} label="Copy link" text={() => window.location.href} />
+        <CopyButton variant="outline" className="ml-2" icon={LinkIcon} label="Copy link" text={shareLink} />
       </div>
     </header>
   );

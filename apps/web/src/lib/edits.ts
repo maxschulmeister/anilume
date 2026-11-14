@@ -218,10 +218,12 @@ export type RangePart = "start" | "main" | "end";
  * Moves one part of a category on the ladder. The parts stay in order (start, main point, end)
  * and on the ladder: a start that passes the main point pushes it, and so on.
  */
-export function moveCategory(config: Config, name: string, part: RangePart, position: number): Config {
+/** `before`: the category before a typed value, so that each keystroke pushes from it and not from the keystroke before. */
+export function moveCategory(config: Config, name: string, part: RangePart, position: number, before?: Category): Config {
   if (!Number.isFinite(position)) return config;
   const value = clamp(position, 1, LADDER_STEPS);
-  return updateCategory(config, name, (category) => {
+  return updateCategory(config, name, (current) => {
+    const category = before ?? current;
     let [start, end] = category.range;
     let main = category.main;
     if (part === "start") start = value;

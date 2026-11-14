@@ -1,6 +1,6 @@
 import type { Category, ContrastModel } from "@color/engine";
 import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useApp } from "@/components/app-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,12 +71,15 @@ function Limits({ name, category }: { name: string; category: Category }) {
 
 function CategoryDetails({ name, category }: { name: string; category: Category }) {
   const { config, update } = useApp();
-  const move = (part: "start" | "main" | "end") => (position: number) => update((c) => moveCategory(c, name, part, position), `ladder:${name}:${part}`);
+  // While a field has the focus, each typed value pushes from the category as it was when the field got the focus.
+  const before = useRef<Category | null>(null);
+  const move = (part: "start" | "main" | "end") => (position: number) =>
+    update((c) => moveCategory(c, name, part, position, before.current ?? undefined), `ladder:${name}:${part}`);
   const position = { min: 1, max: LADDER_STEPS, step: 0.5 };
   return (
     <div className="flex flex-col gap-4 rounded-xl bg-muted/60 p-3">
       <h3 className="text-sm font-medium">{name}</h3>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-2" onFocus={() => (before.current = category)} onBlur={() => (before.current = null)}>
         <NumberField label="Start" value={category.range[0]} onChange={move("start")} {...position} />
         <NumberField label="Main point" value={category.main} onChange={move("main")} {...position} />
         <NumberField label="End" value={category.range[1]} onChange={move("end")} {...position} />

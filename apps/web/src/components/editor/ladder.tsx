@@ -15,7 +15,7 @@ const SNAP = 0.5;
 const percent = (cells: number) => `${(cells / LADDER_STEPS) * 100}%`;
 const snap = (position: number) => Math.round(position / SNAP) * SNAP;
 
-/** Where each part is on the track, in cells from the left: a step fills the cell before its position. */
+/** Where each part is on the track, as cells to subtract from its position: a step fills the cell before its position. */
 const offset: Record<RangePart, number> = { start: 1, main: 0.5, end: 0 };
 const partLabels: Record<RangePart, string> = { start: "start of the range", main: "main point", end: "end of the range" };
 
@@ -30,11 +30,18 @@ interface HandleProps {
 function Handle({ category, part, value, track }: HandleProps) {
   const { update } = useApp();
   const move = (position: number) => update((c) => moveCategory(c, category, part, position), `ladder:${category}:${part}`);
+  // The distance from the pointer to the point of the part, so that a drag does not jump.
+  const grab = useRef(0);
 
+  const at = (rect: DOMRect) => rect.left + ((value - offset[part]) / LADDER_STEPS) * rect.width;
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (track.current) grab.current = event.clientX - at(track.current.getBoundingClientRect());
+  };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !track.current) return;
     const rect = track.current.getBoundingClientRect();
-    move(snap(((event.clientX - rect.left) / rect.width) * LADDER_STEPS + offset[part]));
+    move(snap(((event.clientX - grab.current - rect.left) / rect.width) * LADDER_STEPS + offset[part]));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const next: Record<string, number> = {
@@ -63,12 +70,15 @@ function Handle({ category, part, value, track }: HandleProps) {
       aria-valuemax={LADDER_STEPS}
       aria-valuenow={value}
       aria-valuetext={`Step ${value}`}
+      // The ends sit outside the range, so that the main point on the same step does not cover them.
       className={cn(
-        "group/handle absolute inset-y-0 flex w-5 -translate-x-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm",
-        part === "main" && "z-10",
+        "group/handle absolute inset-y-0 flex w-6 cursor-ew-resize touch-none items-center rounded-sm",
+        part === "start" && "-translate-x-full justify-end",
+        part === "main" && "z-10 w-5 -translate-x-1/2 justify-center",
+        part === "end" && "justify-start",
       )}
-      style={{ left: percent(value - offset[part] + (part === "start" ? 0.12 : part === "end" ? -0.12 : 0)) }}
-      onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+      style={{ left: percent(value - offset[part]) }}
+      onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onKeyDown={onKeyDown}
     >
@@ -110,7 +120,7 @@ function Lane({ name, category, steps, isSelected, onSelect }: LaneProps) {
       <div
         ref={track}
         className={cn(
-          "relative h-8 rounded-md",
+          "relative mx-4 h-8 rounded-md",
           // The 12 cells of the ladder, as faint lines.
           "bg-[repeating-linear-gradient(to_right,var(--border)_0_1px,transparent_1px_calc(100%/12))]",
           isSelected && "bg-muted/60",
@@ -143,7 +153,7 @@ export function Ladder({ selected, onSelect }: { selected: string | null; onSele
   return (
     <div className="grid grid-cols-[6.75rem_1fr] items-center gap-x-2 gap-y-1">
       <span className="text-xs text-muted-foreground">Ladder step</span>
-      <ol aria-hidden="true" className="grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10">
+      <ol aria-hidden="true" className="mx-4 grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10">
         {rampClasses.map((ramp, i) => (
           <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 9 ? "text-neutral-12" : "text-neutral-1")}>
             {i + 1}

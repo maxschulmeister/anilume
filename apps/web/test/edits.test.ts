@@ -134,6 +134,13 @@ describe("categories", () => {
     expect(category(edits.moveCategory(base, "border", "main", 4))).toMatchObject({ range: [4, 8], main: 4 });
   });
 
+  test("a typed value pushes from the category before the typing", () => {
+    // Typing 11 in the end field of text gives 1, then 11. The 1 must not push start and main for good.
+    const before = edits.categoriesOf(base).text!;
+    const typed = edits.moveCategory(edits.moveCategory(base, "text", "end", 1, before), "text", "end", 11, before);
+    expect(edits.categoriesOf(typed).text).toMatchObject({ range: [11, 11], main: 11 });
+  });
+
   test("the parts stay on the ladder", () => {
     expect(edits.categoriesOf(edits.moveCategory(base, "text", "end", 40)).text!.range).toEqual([11, 12]);
     expect(edits.categoriesOf(edits.moveCategory(base, "background", "start", -3)).background!.range).toEqual([1, 2]);

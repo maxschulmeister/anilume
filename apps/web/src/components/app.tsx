@@ -41,7 +41,7 @@ function Notice({ title, children, action }: { title: string; children: React.Re
 }
 
 export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
-  const { config, update, undo, redo, canUndo, canRedo, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
+  const { config, update, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
   const state = useMemo<AppState>(() => ({ ...engine, config, update }), [engine, config, update]);
 
@@ -79,7 +79,7 @@ export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
         >
           Skip to the result
         </a>
-        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={() => update(() => defaultConfig)} />
+        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={() => update(() => defaultConfig)} shareLink={shareLink} />
         <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
           {isWide && (
             <div className="sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-r">{editor}</div>
