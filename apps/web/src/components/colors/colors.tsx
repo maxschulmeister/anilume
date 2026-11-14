@@ -59,7 +59,7 @@ function Legend({ parts }: { parts: readonly LegendPart[] }) {
     <div
       ref={ref}
       aria-hidden="true"
-      className="grid text-[0.6875rem] leading-3.5 text-muted-foreground"
+      className="grid text-[0.65625rem] leading-3.5 text-muted-foreground"
       style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
     >
       {parts.map((part, i) => {
