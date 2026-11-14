@@ -213,9 +213,11 @@ export const MAX_CHART_COUNT = 12;
 /**
  * Sets the number of chart colors. 0 removes each palette with a count. Without chart colors, a count adds
  * the chart preset. The chart preset stays a preset (above 8 it also spreads the lightness); a changed palette keeps its rules.
+ * A count above the maximum becomes the maximum: an old link can have more chart colors.
  */
-export function setChartCount(config: Config, count: number): Config {
-  if (!Number.isInteger(count) || count < 0 || count > MAX_CHART_COUNT) return config;
+export function setChartCount(config: Config, value: number): Config {
+  if (!Number.isInteger(value) || value < 0) return config;
+  const count = Math.min(value, MAX_CHART_COUNT);
   const counted = Object.entries(config.palettes).filter(([, palette]) => palette.count !== undefined);
   if (count === 0) return { ...config, palettes: Object.fromEntries(Object.entries(config.palettes).filter(([, palette]) => palette.count === undefined)) };
   const [first] = counted;

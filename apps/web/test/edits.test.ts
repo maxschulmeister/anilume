@@ -294,8 +294,14 @@ describe("chart colors", () => {
     const none = valid(edits.setChartCount(config, 0));
     expect(Object.keys(none.palettes)).toEqual(["brand", "neutral"]);
     expect(valid(edits.setChartCount(none, 4)).palettes.series).toEqual(categorical(4));
-    expect(edits.setChartCount(config, 13)).toBe(config);
     expect(edits.setChartCount(config, 2.5)).toBe(config);
+    expect(edits.setChartCount(config, -1)).toBe(config);
+  });
+
+  test("a count above the maximum becomes the maximum, so an old link with more chart colors can get fewer", () => {
+    const many: Config = { palettes: { ...base.palettes, series: categorical(16) } };
+    expect(valid(edits.setChartCount(many, 15)).palettes.series).toEqual(categorical(edits.MAX_CHART_COUNT));
+    expect(valid(edits.setChartCount(defaultConfig, 13)).palettes.series).toEqual(categorical(edits.MAX_CHART_COUNT));
   });
 
   test("the chart colors get a free name", () => {
