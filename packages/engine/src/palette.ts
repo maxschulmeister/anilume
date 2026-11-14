@@ -5,6 +5,7 @@ import { fitBase, inverseDistance, type FittedBase } from "./fit.ts";
 import { fromLch, hueDifference, toLch } from "./lch.ts";
 import { deficiencies, simulate } from "./perception.ts";
 import { createScale, type Gamut, type ScaleIssue, type Step } from "./scale.ts";
+import { paletteName, stepNumber } from "./schema.ts";
 import { radix12, radixCategories, validateCategories, type Categories, type Category, type Limit, type Shape } from "./shape.ts";
 
 export type Property = "hue" | "chroma" | "lightness";
@@ -180,6 +181,10 @@ function inBounds(property: Property, values: readonly number[], what: string) {
 /** Checks the palettes and makes one member for each palette, or `count` members. */
 function expand(palettes: Config["palettes"]): Member[] {
   const members = Object.entries(palettes).flatMap(([name, config]) => {
+    // TypeScript callers do not pass parseConfig, so definePalette checks the structure it relies on too.
+    if (!new RegExp(paletteName).test(name)) {
+      throw new Error(`The palette name "${name}" must start with a letter and have only letters, digits and hyphens`);
+    }
     if (config.color !== undefined && properties.some((p) => config[p] !== undefined)) {
       throw new Error(`Palette "${name}" has a color and rules. Use one of them`);
     }
@@ -216,7 +221,7 @@ function expand(palettes: Config["palettes"]): Member[] {
     for (const [mode, steps] of Object.entries(config.overrides ?? {})) {
       if (mode !== "light" && mode !== "dark") throw new Error(`Palette "${name}" has overrides for an unknown mode "${mode}"`);
       for (const [step, color] of Object.entries(steps ?? {})) {
-        if (!/^[1-9][0-9]*$/.test(step)) throw new Error(`Override "${step}" of palette "${name}" must be a step number`);
+        if (!new RegExp(stepNumber).test(step)) throw new Error(`Override "${step}" of palette "${name}" must be a step number`);
         if (new Color(color).alpha !== 1) throw new Error(`The ${mode} override of step ${step} of palette "${name}" must be opaque`);
       }
     }

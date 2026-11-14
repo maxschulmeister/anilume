@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 5 are done.
+Status: in progress. Phases 0 to 6 are done.
 
 ## Goal
 
@@ -139,6 +139,13 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 6
+
+- `parseConfig` walks `configSchema` (JSON Schema 2020-12) itself, so the schema is the one source of the structure, and names the path of the first problem. A test runs the parser and Ajv (a dev dependency) on the same valid and invalid configs. Checks that need the whole config (bounds, relations, categories) stay in `definePalette`. Palette names start with a letter and have only letters, digits and hyphens, because they become CSS variable names.
+- Exports: `toCss` (Radix names `--brand-1` and `--brand-a1`, light on `:root`, dark on `.dark`, P3 inside `@supports` and `@media (color-gamut: p3)`), `toTailwind` (the same, plus `@custom-variant dark` and `@theme inline` colors such as `bg-brand-9`), `toShadcn` (the shadcn/ui color variables by role: neutral, primary, destructive, 5 distinct chart palettes; defaults by kind and name; text on the primary is white or the dark neutral text, chosen once per mode; the radius stays in the user's stylesheet), `toJson`. Snapshot tests for each; a config exported as JSON and loaded again gives the same result.
+- CLI: `packages/cli`, `bun run color <config.json> --format css|tailwind|shadcn|json [--out file]`, shadcn roles with `--primary`, `--neutral`, `--destructive`, `--charts`, and `--schema`. Diagnostics go to stderr; exit code 1 for an invalid config or an error.
+- The workspace uses Bun (merged from `chore/bun`).
 
 ## Facts from phase 5
 

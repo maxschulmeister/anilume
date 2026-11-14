@@ -36,3 +36,6 @@ export {
 export { deficiencies, simulate, type Deficiency } from "./perception.ts";
 export { categorical, neutral, semantics } from "./presets.ts";
 export { contrast, type ContrastModel } from "./contrast.ts";
+export { ConfigError, parseConfig } from "./config.ts";
+export { configSchema } from "./schema.ts";
+export { toCss, toJson, toShadcn, toTailwind, type ShadcnRoles } from "./exports.ts";

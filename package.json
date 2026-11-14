@@ -11,7 +11,8 @@
     "dev": "bun run --filter @color/web dev",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && bun run --filter '*' typecheck",
-    "bench": "bun run --filter @color/benchmark bench"
+    "bench": "bun run --filter @color/benchmark bench",
+    "color": "bun packages/cli/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
