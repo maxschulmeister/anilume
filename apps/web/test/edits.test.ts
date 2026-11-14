@@ -1,0 +1,200 @@
+import { categorical, definePalette, fix, neutral, parseConfig, radix12, radixCategories, relate, semantics, spread, type Config } from "@color/engine";
+import { describe, expect, test } from "vitest";
+import { defaultConfig } from "../src/lib/defaults.ts";
+import * as edits from "../src/lib/edits.ts";
+
+const base: Config = { palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand") } };
+
+/** Each edit must give a config that the schema accepts and that is plain JSON. */
+const valid = (config: Config) => {
+  expect(JSON.parse(JSON.stringify(config))).toEqual(config);
+  parseConfig(config);
+  return config;
+};
+
+describe("palettes", () => {
+  test("a new palette gets a free name and a free hue", () => {
+    const first = edits.addPalette(base);
+    expect(first.name).toBe("palette");
+    expect(valid(first.config).palettes.palette).toEqual({ hue: spread() });
+    expect(edits.addPalette(first.config).name).toBe("palette-2");
+  });
+
+  test("a rename keeps the order and updates the rules that follow the palette", () => {
+    const config = valid(edits.renamePalette(base, "brand", "accent"));
+    expect(Object.keys(config.palettes)).toEqual(["accent", "neutral"]);
+    expect(config.palettes.neutral!.hue).toEqual(relate("accent"));
+    expect(() => definePalette(config)).not.toThrow();
+  });
+
+  test("a rename to a bad or used name changes nothing", () => {
+    expect(edits.renamePalette(base, "brand", "9lives")).toBe(base);
+    expect(edits.renamePalette(base, "brand", "neutral")).toBe(base);
+    expect(edits.nameProblem(base, "9lives")).toMatch(/Start with a letter/);
+    expect(edits.nameProblem(base, "neutral", "brand")).toMatch(/no other palette/);
+    expect(edits.nameProblem(base, "brand", "brand")).toBeUndefined();
+  });
+
+  test("the palettes that follow a palette are known before it is removed", () => {
+    expect(edits.dependentsOf(base, "brand")).toEqual(["neutral"]);
+    expect(edits.dependentsOf(base, "neutral")).toEqual([]);
+    expect(Object.keys(edits.removePalette(base, "neutral").palettes)).toEqual(["brand"]);
+  });
+
+  test("a color changes to rules for the same solid step, and back", () => {
+    const solid = definePalette(base).palettes[0]!.solid;
+    const rules = valid(edits.useRules(base, "brand", solid));
+    expect(rules.palettes.brand).toEqual({ hue: fix(266.8), chroma: fix(0.191), lightness: fix(0.543) });
+    expect(edits.useColor(rules, "brand", "#3d63dd")).toEqual(base);
+  });
+
+  test("a rule of undefined removes the rule", () => {
+    const config = edits.setRule(edits.setRule(base, "neutral", "chroma", undefined), "neutral", "lightness", fix(0.5));
+    expect(valid(config).palettes.neutral).toEqual({ hue: relate("brand"), lightness: fix(0.5) });
+  });
+
+  test("a count stays only while a rule spreads", () => {
+    const withCount = edits.setCount({ palettes: { series: { hue: spread() } } }, "series", 4);
+    expect(withCount.palettes.series!.count).toBe(4);
+    expect(edits.setCount(withCount, "series", 1).palettes.series).toEqual({ hue: spread() });
+    expect(valid(edits.setRule(withCount, "series", "hue", fix(20))).palettes.series).toEqual({ hue: fix(20) });
+  });
+
+  test("adjust and the palette shape are removed when they are the default", () => {
+    const on = edits.setAdjust(base, "brand", true);
+    expect(on.palettes.brand!.adjust).toBe(true);
+    expect(edits.setAdjust(on, "brand", false)).toEqual(base);
+    const charts: Config = { palettes: { series: categorical(3) } };
+    expect(edits.useSharedShape(charts, "series").palettes.series).not.toHaveProperty("shape");
+  });
+
+  test("an override is set for one step and removed without leftovers", () => {
+    const one = valid(edits.setOverride(base, "brand", "dark", 12, "#eeeeee"));
+    expect(one.palettes.brand!.overrides).toEqual({ dark: { "12": "#eeeeee" } });
+    const two = edits.setOverride(one, "brand", "light", 1, "#fdfdfd");
+    expect(edits.setOverride(two, "brand", "dark", 12, undefined).palettes.brand!.overrides).toEqual({ light: { "1": "#fdfdfd" } });
+    expect(edits.setOverride(one, "brand", "dark", 12, undefined)).toEqual(base);
+  });
+
+  test("an edit of an unknown palette changes nothing", () => {
+    expect(edits.setAdjust(base, "nobody", true)).toBe(base);
+  });
+});
+
+describe("presets", () => {
+  test("the neutral presets follow the brand", () => {
+    expect(edits.applyNeutral(base, "pure").palettes.neutral).toEqual(neutral.pure());
+    expect(edits.applyNeutral(base, "harmonic").palettes.neutral).toEqual(neutral.harmonic("brand"));
+    expect(edits.tintSource({ palettes: { neutral: neutral.pure(), sky: { color: "#7ce2fe" } } })).toBe("sky");
+  });
+
+  test("a tinted neutral without a palette to follow changes nothing", () => {
+    const alone: Config = { palettes: { neutral: neutral.pure() } };
+    expect(edits.applyNeutral(alone, "tinted")).toBe(alone);
+  });
+
+  test("the semantics presets set four palettes", () => {
+    const classic = valid(edits.applySemantics(base, "classic"));
+    expect(classic.palettes).toMatchObject(semantics.classic());
+    expect(classic.distance).toBeUndefined();
+    const safe = valid(edits.applySemantics(classic, "withoutRedGreen"));
+    expect(safe.palettes).toMatchObject(semantics.withoutRedGreen());
+    expect(safe.distance).toEqual({ deficiencies: true });
+  });
+
+  test("the chart preset sets the series", () => {
+    expect(valid(edits.applyCategorical(base, 6)).palettes.series).toEqual(categorical(6));
+  });
+
+  test("the presets of a config are found", () => {
+    expect(edits.activePresets(defaultConfig)).toEqual({ neutral: "tinted", semantics: "classic", categorical: 5 });
+    expect(edits.activePresets({ palettes: { brand: { color: "#3d63dd" } } })).toEqual({});
+    const changed = edits.setRule(defaultConfig, "warning", "hue", fix(80));
+    expect(edits.activePresets(changed)).toEqual({ neutral: "tinted", categorical: 5 });
+  });
+});
+
+describe("categories", () => {
+  test("the Radix categories and steps are the default", () => {
+    expect(edits.categoriesOf(base)).toBe(radixCategories);
+    expect(edits.shapeOf(base)).toBe(radix12);
+  });
+
+  test("a move of one part writes all categories to the config", () => {
+    const config = valid(edits.moveCategory(base, "border", "end", 8.5));
+    expect(config.categories).toEqual({ ...radixCategories, border: { range: [6, 8.5], main: 7 } });
+  });
+
+  test("the parts stay in order: a part that passes another pushes it", () => {
+    const category = (config: Config) => edits.categoriesOf(config).border;
+    expect(category(edits.moveCategory(base, "border", "start", 7.5))).toMatchObject({ range: [7.5, 8], main: 7.5 });
+    expect(category(edits.moveCategory(base, "border", "start", 9))).toMatchObject({ range: [9, 9], main: 9 });
+    expect(category(edits.moveCategory(base, "border", "end", 6.5))).toMatchObject({ range: [6, 6.5], main: 6.5 });
+    expect(category(edits.moveCategory(base, "border", "main", 10))).toMatchObject({ range: [6, 10], main: 10 });
+    expect(category(edits.moveCategory(base, "border", "main", 4))).toMatchObject({ range: [4, 8], main: 4 });
+  });
+
+  test("the parts stay on the ladder", () => {
+    expect(edits.categoriesOf(edits.moveCategory(base, "text", "end", 40)).text!.range).toEqual([11, 12]);
+    expect(edits.categoriesOf(edits.moveCategory(base, "background", "start", -3)).background!.range).toEqual([1, 2]);
+    expect(edits.moveCategory(base, "text", "end", Number.NaN)).toBe(base);
+    expect(edits.moveCategory(base, "nothing", "end", 3)).toBe(base);
+  });
+
+  test("the number of steps is set in the shared shape", () => {
+    expect(valid(edits.setSteps(base, "border", 1)).shape).toEqual({ ...radix12, border: 1 });
+    expect(edits.setSteps(base, "border", -1)).toBe(base);
+    expect(edits.setSteps(base, "border", 1.5)).toBe(base);
+  });
+
+  test("a new category gets one step, and the engine accepts it", () => {
+    const config = valid(edits.addCategory(base, "hover"));
+    expect(config.categories!.hover).toEqual({ range: [6, 8], main: 7 });
+    expect(config.shape!.hover).toBe(1);
+    expect(definePalette(config).palettes[0]!.scales.light!.srgb).toHaveLength(13);
+  });
+
+  test("a bad category name is refused with an instruction", () => {
+    expect(edits.addCategory(base, "text")).toBe(base);
+    expect(edits.categoryNameProblem(base, "text")).toMatch(/no other category/);
+    expect(edits.categoryNameProblem(base, "page")).toMatch(/page background/);
+    expect(edits.categoryNameProblem(base, "2nd")).toMatch(/Start with a letter/);
+  });
+
+  test("a removed category leaves no steps and no limits against it", () => {
+    let config = edits.updateLimit(edits.addLimit(base, "text"), "text", 1, { against: "background", min: 7 });
+    config = { ...config, palettes: { ...config.palettes, series: categorical(2) } };
+    const removed = valid(edits.removeCategory(config, "background"));
+    expect(removed.categories).not.toHaveProperty("background");
+    expect(removed.shape).not.toHaveProperty("background");
+    expect(removed.categories!.text!.limits).toEqual([{ against: "page", min: 4.5 }]);
+    expect(() => definePalette(removed)).not.toThrow();
+    expect(valid(edits.removeCategory(config, "solid")).palettes.series!.shape).toEqual({ text: 1 });
+  });
+
+  test("limits are added, changed and removed", () => {
+    const added = valid(edits.addLimit(base, "border"));
+    expect(added.categories!.border!.limits).toEqual([{ against: "page", min: 3 }]);
+    const apca = valid(edits.updateLimit(added, "border", 0, { model: "apca", min: 30 }));
+    expect(apca.categories!.border!.limits).toEqual([{ against: "page", min: 30, model: "apca" }]);
+    expect(edits.updateLimit(apca, "border", 0, { model: "wcag" }).categories!.border!.limits).toEqual([{ against: "page", min: 30 }]);
+    expect(edits.removeLimit(added, "border", 0).categories!.border).toEqual(radixCategories.border);
+  });
+});
+
+describe("contexts and options", () => {
+  test("a background is set and removed without leftovers", () => {
+    const dark = valid(edits.setBackground(base, "dark", "#000000"));
+    expect(dark.contexts).toEqual({ dark: "#000000" });
+    expect(edits.setBackground(dark, "dark", undefined)).toEqual(base);
+  });
+
+  test("strict mode and the distance options are removed when they are the default", () => {
+    expect(valid(edits.setStrict(base, true)).strict).toBe(true);
+    expect(edits.setStrict(edits.setStrict(base, true), false)).toEqual(base);
+    const distance = valid(edits.setDistance(base, { deficiencies: true, minimum: 15 }));
+    expect(distance.distance).toEqual({ deficiencies: true, minimum: 15 });
+    expect(edits.setDistance(distance, { minimum: undefined }).distance).toEqual({ deficiencies: true });
+    expect(edits.setDistance(edits.setDistance(distance, { minimum: undefined }), { deficiencies: false })).toEqual(base);
+  });
+});

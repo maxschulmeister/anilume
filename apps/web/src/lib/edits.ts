@@ -1,0 +1,311 @@
+import {
+  categorical,
+  fix,
+  neutral,
+  radix12,
+  radixCategories,
+  semantics,
+  spread,
+  type Categories,
+  type Category,
+  type Config,
+  type Limit,
+  type Mode,
+  type PaletteConfig,
+  type Property,
+  type Rule,
+  type Shape,
+  type Solid,
+} from "@color/engine";
+import { LADDER_STEPS } from "./defaults.ts";
+
+// Each edit takes a config and returns a new one. The config stays plain JSON:
+// an edit removes a key when its value is the default, so the link stays short.
+
+export const properties: readonly Property[] = ["hue", "chroma", "lightness"];
+
+export const categoriesOf = (config: Config): Categories => config.categories ?? radixCategories;
+export const shapeOf = (config: Config): Shape => config.shape ?? radix12;
+
+const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+
+/** A copy without the keys whose value is undefined. */
+function compact<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+}
+
+/** A copy with one key set, or removed when the value is undefined or an empty object. */
+function withKey<T extends object, K extends keyof T>(object: T, key: K, value: T[K] | undefined): T {
+  const isEmpty = typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
+  const { [key]: _removed, ...rest } = object;
+  return (value === undefined || isEmpty ? rest : { ...object, [key]: value }) as T;
+}
+
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
+
+// Palettes
+
+export function updatePalette(config: Config, name: string, change: (palette: PaletteConfig) => PaletteConfig): Config {
+  const palette = config.palettes[name];
+  if (!palette) return config;
+  return { ...config, palettes: { ...config.palettes, [name]: change(palette) } };
+}
+
+/** A name that no palette has: the base, or the base with the first free number. */
+export function freeName(config: Config, base: string): string {
+  if (!config.palettes[base]) return base;
+  for (let n = 2; ; n++) if (!config.palettes[`${base}-${n}`]) return `${base}-${n}`;
+}
+
+/** Adds a palette with a free hue: the engine puts it far from the other palettes. */
+export function addPalette(config: Config): { config: Config; name: string } {
+  const name = freeName(config, "palette");
+  return { config: { ...config, palettes: { ...config.palettes, [name]: { hue: spread() } } }, name };
+}
+
+/** The palettes that follow this palette with a relate rule. */
+export function dependentsOf(config: Config, name: string): string[] {
+  return Object.entries(config.palettes)
+    .filter(([other, palette]) => other !== name && properties.some((p) => palette[p]?.rule === "relate" && palette[p].palette === name))
+    .map(([other]) => other);
+}
+
+export function removePalette(config: Config, name: string): Config {
+  const { [name]: _removed, ...palettes } = config.palettes;
+  return { ...config, palettes };
+}
+
+/** Why a new name is not possible, as an instruction. Undefined when the name is good. */
+export function nameProblem(config: Config, name: string, current?: string): string | undefined {
+  if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
+  if (name !== current && config.palettes[name]) return "Use a name that no other palette has.";
+  return undefined;
+}
+
+/** Renames a palette in place and in the relate rules that follow it. */
+export function renamePalette(config: Config, from: string, to: string): Config {
+  if (from === to || !config.palettes[from] || nameProblem(config, to, from)) return config;
+  const follow = (rule: Rule | undefined) => (rule?.rule === "relate" && rule.palette === from ? { ...rule, palette: to } : rule);
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([name, palette]) => [
+      name === from ? to : name,
+      compact({ ...palette, hue: follow(palette.hue), chroma: follow(palette.chroma), lightness: follow(palette.lightness) }),
+    ]),
+  );
+  return { ...config, palettes };
+}
+
+/** Sets the rule of one property. Undefined gives the natural value of the base (not for hue). */
+export function setRule(config: Config, name: string, property: Property, rule: Rule | undefined): Config {
+  return updatePalette(config, name, (palette) => {
+    const next = withKey(palette, property, rule);
+    // A count needs a spread rule.
+    return properties.some((p) => next[p]?.rule === "spread") ? next : withKey(next, "count", undefined);
+  });
+}
+
+/** Changes a palette with rules to one color. */
+export function useColor(config: Config, name: string, color: string): Config {
+  return updatePalette(config, name, ({ hue: _h, chroma: _c, lightness: _l, count: _n, ...rest }) => ({ ...rest, color }));
+}
+
+/** Changes a palette with one color to rules that fix the same solid step. */
+export function useRules(config: Config, name: string, solid: Solid): Config {
+  return updatePalette(config, name, ({ color: _color, ...rest }) => ({
+    ...rest,
+    hue: fix(round(solid.h, 1)),
+    chroma: fix(round(solid.c, 3)),
+    lightness: fix(round(solid.l, 3)),
+  }));
+}
+
+export function setCount(config: Config, name: string, count: number): Config {
+  return updatePalette(config, name, (palette) => withKey(palette, "count", count > 1 ? Math.round(count) : undefined));
+}
+
+export function setAdjust(config: Config, name: string, adjust: boolean): Config {
+  return updatePalette(config, name, (palette) => withKey(palette, "adjust", adjust || undefined));
+}
+
+/** Removes the shape of one palette, so that it uses the shared steps. */
+export function useSharedShape(config: Config, name: string): Config {
+  return updatePalette(config, name, (palette) => withKey(palette, "shape", undefined));
+}
+
+/** Sets the color of one step in one mode. Undefined removes the override. */
+export function setOverride(config: Config, name: string, mode: Mode, step: number, color: string | undefined): Config {
+  return updatePalette(config, name, (palette) => {
+    const steps = withKey(palette.overrides?.[mode] ?? {}, String(step), color);
+    return withKey(palette, "overrides", withKey(palette.overrides ?? {}, mode, steps));
+  });
+}
+
+// Presets
+
+export type NeutralPreset = keyof typeof neutral;
+export type SemanticsPreset = keyof typeof semantics;
+
+/** The palette that a tinted or harmonic neutral follows: "brand", or the first palette that can be followed. */
+export function tintSource(config: Config): string | undefined {
+  const candidates = Object.entries(config.palettes)
+    .filter(([name, palette]) => name !== "neutral" && palette.count === undefined && palette.hue?.rule !== "relate")
+    .map(([name]) => name);
+  return candidates.includes("brand") ? "brand" : candidates[0];
+}
+
+function neutralPreset(config: Config, preset: NeutralPreset): PaletteConfig | undefined {
+  if (preset === "pure") return neutral.pure();
+  const source = tintSource(config);
+  return source === undefined ? undefined : neutral[preset](source);
+}
+
+const semanticsOptions: Record<SemanticsPreset, boolean> = { classic: false, withoutRedGreen: true };
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Sets the palette "neutral". A preset that needs a palette to follow does nothing when there is none. */
+export function applyNeutral(config: Config, preset: NeutralPreset): Config {
+  const palette = neutralPreset(config, preset);
+  return palette ? { ...config, palettes: { ...config.palettes, neutral: palette } } : config;
+}
+
+/**
+ * Sets the palettes negative, warning, positive and info.
+ * The set without red and green also measures the distance for color vision deficiencies, as the engine recommends.
+ */
+export function applySemantics(config: Config, preset: SemanticsPreset): Config {
+  const next = { ...config, palettes: { ...config.palettes, ...semantics[preset]() } };
+  return semanticsOptions[preset] ? setDistance(next, { deficiencies: true }) : next;
+}
+
+/** Sets the palette "series" to a set of chart colors. */
+export function applyCategorical(config: Config, count: number): Config {
+  return { ...config, palettes: { ...config.palettes, series: categorical(count) } };
+}
+
+/** The presets that the config has now, to show them as selected. */
+export function activePresets(config: Config): { neutral?: NeutralPreset; semantics?: SemanticsPreset; categorical?: number } {
+  const current = config.palettes.neutral;
+  const neutralName = (Object.keys(neutral) as NeutralPreset[]).find((preset) => current && sameJson(current, neutralPreset(config, preset)));
+  const semanticsName = (Object.keys(semantics) as SemanticsPreset[]).find((preset) =>
+    Object.entries(semantics[preset]()).every(([name, palette]) => sameJson(config.palettes[name], palette)),
+  );
+  const count = config.palettes.series?.count;
+  const isCategorical = count !== undefined && sameJson(config.palettes.series, categorical(count));
+  return compact({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
+}
+
+// Categories and steps
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+
+function updateCategory(config: Config, name: string, change: (category: Category) => Category): Config {
+  const categories = categoriesOf(config);
+  const category = categories[name];
+  if (!category) return config;
+  return { ...config, categories: { ...categories, [name]: change(category) } };
+}
+
+export type RangePart = "start" | "main" | "end";
+
+/**
+ * Moves one part of a category on the ladder. The parts stay in order (start, main point, end)
+ * and on the ladder: a start that passes the main point pushes it, and so on.
+ */
+export function moveCategory(config: Config, name: string, part: RangePart, position: number): Config {
+  if (!Number.isFinite(position)) return config;
+  const value = clamp(position, 1, LADDER_STEPS);
+  return updateCategory(config, name, (category) => {
+    let [start, end] = category.range;
+    let main = category.main;
+    if (part === "start") start = value;
+    if (part === "main") main = value;
+    if (part === "end") end = value;
+    if (part === "start") [main, end] = [Math.max(main, start), Math.max(end, start)];
+    if (part === "end") [start, main] = [Math.min(start, end), Math.min(main, end)];
+    if (part === "main") [start, end] = [Math.min(start, main), Math.max(end, main)];
+    return { ...category, range: [start, end], main };
+  });
+}
+
+/** Sets how many steps a category has in the shared shape. */
+export function setSteps(config: Config, name: string, count: number): Config {
+  if (!Number.isInteger(count) || count < 0) return config;
+  return { ...config, shape: { ...shapeOf(config), [name]: count } };
+}
+
+export function categoryNameProblem(config: Config, name: string): string | undefined {
+  if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
+  if (name === "page") return "Use a different name. The name “page” is the page background.";
+  if (categoriesOf(config)[name]) return "Use a name that no other category has.";
+  return undefined;
+}
+
+/** Adds a category with one step in the middle of the ladder. */
+export function addCategory(config: Config, name: string): Config {
+  if (categoryNameProblem(config, name)) return config;
+  return {
+    ...config,
+    categories: { ...categoriesOf(config), [name]: { range: [6, 8], main: 7 } },
+    shape: { ...shapeOf(config), [name]: 1 },
+  };
+}
+
+/** Removes a category, its steps in each shape, and the limits of other categories against it. */
+export function removeCategory(config: Config, name: string): Config {
+  const drop = (shape: Shape): Shape => Object.fromEntries(Object.entries(shape).filter(([category]) => category !== name));
+  const categories = Object.fromEntries(
+    Object.entries(categoriesOf(config))
+      .filter(([category]) => category !== name)
+      .map(([category, value]) => [category, withKey(value, "limits", value.limits?.filter((limit) => limit.against !== name))]),
+  );
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([palette, value]) => [palette, value.shape ? { ...value, shape: drop(value.shape) } : value]),
+  );
+  return { ...config, categories, shape: drop(shapeOf(config)), palettes };
+}
+
+function updateLimits(config: Config, name: string, change: (limits: readonly Limit[]) => readonly Limit[]): Config {
+  return updateCategory(config, name, (category) => {
+    const limits = change(category.limits ?? []);
+    return withKey(category, "limits", limits.length > 0 ? limits : undefined);
+  });
+}
+
+/** Adds a limit against the page background: WCAG 3, the level for interface parts. */
+export function addLimit(config: Config, name: string): Config {
+  return updateLimits(config, name, (limits) => [...limits, { against: "page", min: 3 }]);
+}
+
+export function updateLimit(config: Config, name: string, index: number, change: Partial<Limit>): Config {
+  return updateLimits(config, name, (limits) =>
+    limits.map((limit, i) => {
+      if (i !== index) return limit;
+      const next = { ...limit, ...change };
+      // WCAG is the default model.
+      return withKey(next, "model", next.model === "apca" ? "apca" : undefined);
+    }),
+  );
+}
+
+export function removeLimit(config: Config, name: string, index: number): Config {
+  return updateLimits(config, name, (limits) => limits.filter((_, i) => i !== index));
+}
+
+// Contexts and options
+
+/** Sets the page background of a mode. Undefined gives the background of the base. */
+export function setBackground(config: Config, mode: Mode, color: string | undefined): Config {
+  return withKey(config, "contexts", withKey(config.contexts ?? {}, mode, color));
+}
+
+export function setStrict(config: Config, strict: boolean): Config {
+  return withKey(config, "strict", strict || undefined);
+}
+
+export function setDistance(config: Config, change: { deficiencies?: boolean; minimum?: number | undefined }): Config {
+  let distance = config.distance ?? {};
+  if ("deficiencies" in change) distance = withKey(distance, "deficiencies", change.deficiencies || undefined);
+  if ("minimum" in change) distance = withKey(distance, "minimum", change.minimum);
+  return withKey(config, "distance", distance);
+}
