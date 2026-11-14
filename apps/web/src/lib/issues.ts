@@ -61,6 +61,7 @@ export function fixLabel(fix: Fix): string {
     else if (root === "categories" && key === "limits" && path[4] === "min") targets.push(`${groupName(name!)} to ${value}`);
     else if (root === "palettes" && key === "adjust" && value === true) parts.push(`Adjust ${name} for contrast`);
     else if (root === "palettes" && (key === "hue" || (key === undefined && path.length === 2))) parts.push(`Make the hue of ${name} auto`);
+    else if (root === "palettes" && key === "lightness" && path.length === 3) parts.push(`Vary the lightness of ${name}`);
     else if (root === "distance" && name === "minimum") parts.push(`Lower the minimum difference to ${value}`);
     else return fix.label;
   }
