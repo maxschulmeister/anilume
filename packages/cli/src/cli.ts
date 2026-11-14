@@ -45,7 +45,7 @@ function main(args: string[]): number {
     console.error("The role options --primary, --neutral, --destructive and --charts work only with --format shadcn.");
     return 1;
   }
-  // `bun run` starts in the repo root; INIT_CWD is the folder where the command was typed.
+  // npm and pnpm set INIT_CWD to the folder where the command was typed. Bun does not: with `bun run`, paths are relative to the repo root.
   const config = parseConfig(JSON.parse(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), "utf8")));
   const result = definePalette(config);
   for (const d of result.diagnostics) console.error(`${d.severity}: ${d.message} Fix: ${d.fix.label}.`);

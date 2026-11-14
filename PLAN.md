@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 7 are done.
+Status: phases 0 to 8 are done, except the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -139,6 +139,13 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 8
+
+- Two agents made a palette from `packages/engine/README.md` and the CLI only, without the engine source and without help: GPT-6.1 Sol made `examples/fieldnote` (teal brand, shadcn, 6 chart colors, status colors for color vision deficiency); Claude Opus 5.5 made `examples/harbor` (orange brand, plain CSS and Tailwind, 8 chart colors for color vision deficiency, a dark page `#0b0d10`). Both ended with no errors and no distance warnings, kept the `adjusted` corrections for WCAG AA, and checked the text contrast of the output themselves. Each wrote a `NOTES.md` with the problems it had.
+- The README now answers each problem: JSON for each preset, custom categories replace the defaults, the scope of a limit (one palette; nothing to check without the category), what an `adjusted` fix does, distance fixes and the better lightness change, the shadcn variables and the page as `--background`, step numbers of a custom shape, the default page colors, spread rules solved together, the orange negative of `withoutRedGreen`, chart contrast against the page, `parseConfig` takes a parsed value, the import, `--format json`, and CLI paths.
+- Bun does not set `INIT_CWD`, so `bun run color` reads paths from the repo root. From another folder, run `bun <repo>/packages/cli/src/cli.ts`.
+- Open: the owner makes the colors for one real project with the web app (definition of done, item 4).
 
 ## Facts from phase 7
 
