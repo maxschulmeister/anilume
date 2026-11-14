@@ -30,7 +30,7 @@ export const shapeOf = (config: Config): Shape => config.shape ?? radix12;
 const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
 
 /** A copy without the keys whose value is undefined. */
-function compact<T extends object>(value: T): T {
+function compact<T extends object>(value: { [K in keyof T]?: T[K] | undefined }): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
@@ -89,7 +89,7 @@ export function renamePalette(config: Config, from: string, to: string): Config 
   const palettes = Object.fromEntries(
     Object.entries(config.palettes).map(([name, palette]) => [
       name === from ? to : name,
-      compact({ ...palette, hue: follow(palette.hue), chroma: follow(palette.chroma), lightness: follow(palette.lightness) }),
+      compact<PaletteConfig>({ ...palette, hue: follow(palette.hue), chroma: follow(palette.chroma), lightness: follow(palette.lightness) }),
     ]),
   );
   return { ...config, palettes };
@@ -105,12 +105,12 @@ export function setRule(config: Config, name: string, property: Property, rule: 
 }
 
 /** Changes a palette with rules to one color. */
-export function useColor(config: Config, name: string, color: string): Config {
+export function toColor(config: Config, name: string, color: string): Config {
   return updatePalette(config, name, ({ hue: _h, chroma: _c, lightness: _l, count: _n, ...rest }) => ({ ...rest, color }));
 }
 
 /** Changes a palette with one color to rules that fix the same solid step. */
-export function useRules(config: Config, name: string, solid: Solid): Config {
+export function toRules(config: Config, name: string, solid: Solid): Config {
   return updatePalette(config, name, ({ color: _color, ...rest }) => ({
     ...rest,
     hue: fix(round(solid.h, 1)),
@@ -128,7 +128,7 @@ export function setAdjust(config: Config, name: string, adjust: boolean): Config
 }
 
 /** Removes the shape of one palette, so that it uses the shared steps. */
-export function useSharedShape(config: Config, name: string): Config {
+export function shareShape(config: Config, name: string): Config {
   return updatePalette(config, name, (palette) => withKey(palette, "shape", undefined));
 }
 
@@ -184,7 +184,13 @@ export function applyCategorical(config: Config, count: number): Config {
 }
 
 /** The presets that the config has now, to show them as selected. */
-export function activePresets(config: Config): { neutral?: NeutralPreset; semantics?: SemanticsPreset; categorical?: number } {
+export interface ActivePresets {
+  readonly neutral?: NeutralPreset;
+  readonly semantics?: SemanticsPreset;
+  readonly categorical?: number;
+}
+
+export function activePresets(config: Config): ActivePresets {
   const current = config.palettes.neutral;
   const neutralName = (Object.keys(neutral) as NeutralPreset[]).find((preset) => current && sameJson(current, neutralPreset(config, preset)));
   const semanticsName = (Object.keys(semantics) as SemanticsPreset[]).find((preset) =>
@@ -192,7 +198,7 @@ export function activePresets(config: Config): { neutral?: NeutralPreset; semant
   );
   const count = config.palettes.series?.count;
   const isCategorical = count !== undefined && sameJson(config.palettes.series, categorical(count));
-  return compact({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
+  return compact<ActivePresets>({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
 }
 
 // Categories and steps

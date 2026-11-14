@@ -43,9 +43,9 @@ describe("palettes", () => {
 
   test("a color changes to rules for the same solid step, and back", () => {
     const solid = definePalette(base).palettes[0]!.solid;
-    const rules = valid(edits.useRules(base, "brand", solid));
+    const rules = valid(edits.toRules(base, "brand", solid));
     expect(rules.palettes.brand).toEqual({ hue: fix(266.8), chroma: fix(0.191), lightness: fix(0.543) });
-    expect(edits.useColor(rules, "brand", "#3d63dd")).toEqual(base);
+    expect(edits.toColor(rules, "brand", "#3d63dd")).toEqual(base);
   });
 
   test("a rule of undefined removes the rule", () => {
@@ -65,7 +65,7 @@ describe("palettes", () => {
     expect(on.palettes.brand!.adjust).toBe(true);
     expect(edits.setAdjust(on, "brand", false)).toEqual(base);
     const charts: Config = { palettes: { series: categorical(3) } };
-    expect(edits.useSharedShape(charts, "series").palettes.series).not.toHaveProperty("shape");
+    expect(edits.shareShape(charts, "series").palettes.series).not.toHaveProperty("shape");
   });
 
   test("an override is set for one step and removed without leftovers", () => {
