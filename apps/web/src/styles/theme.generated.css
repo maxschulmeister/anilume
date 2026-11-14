@@ -14,7 +14,7 @@
   --secondary: #f0f0f2;
   --secondary-foreground: #202023;
   --muted: #f0f0f2;
-  --muted-foreground: #656468;
+  --muted-foreground: #646368;
   --accent: #e8e8ea;
   --accent-foreground: #202023;
   --destructive: #e54e2a;
@@ -84,7 +84,7 @@
       --secondary: color(display-p3 0.9418 0.9408 0.9472);
       --secondary-foreground: color(display-p3 0.1266 0.1249 0.1352);
       --muted: color(display-p3 0.9418 0.9408 0.9472);
-      --muted-foreground: color(display-p3 0.3941 0.3916 0.4064);
+      --muted-foreground: color(display-p3 0.3935 0.391 0.4059);
       --accent: color(display-p3 0.9106 0.9093 0.9177);
       --accent-foreground: color(display-p3 0.1266 0.1249 0.1352);
       --destructive: color(display-p3 0.8304 0.3472 0.2196);
@@ -220,8 +220,8 @@
   --neutral-a9: #02000b72;
   --neutral-10: #838288;
   --neutral-a10: #02000c7d;
-  --neutral-11: #656468;
-  --neutral-a11: #0200079b;
+  --neutral-11: #646368;
+  --neutral-a11: #0200089c;
   --neutral-12: #202023;
   --neutral-a12: #000003df;
   --negative-1: #fffcfc;
@@ -244,8 +244,8 @@
   --negative-a9: #e02b00d5;
   --negative-10: #dd451f;
   --negative-a10: #d82b00e0;
-  --negative-11: #d1350c;
-  --negative-a11: #cf2b00f3;
+  --negative-11: #bb1a00;
+  --negative-a11: #bb1a00ff;
   --negative-12: #5c271e;
   --negative-a12: #460a00e1;
   --warning-1: #fdfdf9;
@@ -268,8 +268,8 @@
   --warning-a9: #ffde00ff;
   --warning-10: #ffd200;
   --warning-a10: #ffd200ff;
-  --warning-11: #a56a00;
-  --warning-a11: #a56a00ff;
+  --warning-11: #905a00;
+  --warning-a11: #905a00ff;
   --warning-12: #493a1f;
   --warning-a12: #301f00e0;
   --positive-1: #fbfdfa;
@@ -292,8 +292,8 @@
   --positive-a9: #49c00099;
   --positive-10: #88d05a;
   --positive-a10: #47b600a5;
-  --positive-11: #4f7e2a;
-  --positive-a11: #2c6500d5;
+  --positive-11: #416f18;
+  --positive-a11: #2d6000e7;
   --positive-12: #30401e;
   --positive-a12: #142700e1;
   --info-1: #fbfdff;
@@ -316,8 +316,8 @@
   --info-a9: #008bfff3;
   --info-10: #0f87f0;
   --info-a10: #0080eff0;
-  --info-11: #0072de;
-  --info-a11: #0072deff;
+  --info-11: #0060cb;
+  --info-a11: #0060cbff;
   --info-12: #123264;
   --info-a12: #002258ed;
   --series-1-1: #e54470;
@@ -556,8 +556,8 @@
       --neutral-a9: color(display-p3 0.0072 0 0.0432 / 0.4472);
       --neutral-10: color(display-p3 0.5147 0.5117 0.5297);
       --neutral-a10: color(display-p3 0.0061 0 0.0369 / 0.4883);
-      --neutral-11: color(display-p3 0.3941 0.3916 0.4064);
-      --neutral-a11: color(display-p3 0.0041 0 0.0243 / 0.6084);
+      --neutral-11: color(display-p3 0.3935 0.391 0.4059);
+      --neutral-a11: color(display-p3 0.0041 0 0.0245 / 0.609);
       --neutral-12: color(display-p3 0.1266 0.1249 0.1352);
       --neutral-a12: color(display-p3 0.0019 0 0.0118 / 0.8751);
       --negative-1: color(display-p3 0.998 0.989 0.9879);
@@ -580,8 +580,8 @@
       --negative-a9: color(display-p3 0.7827 0.1635 0 / 0.7804);
       --negative-10: color(display-p3 0.8015 0.3152 0.1877);
       --negative-a10: color(display-p3 0.7556 0.157 0 / 0.8123);
-      --negative-11: color(display-p3 0.7544 0.2612 0.1376);
-      --negative-a11: color(display-p3 0.7152 0.1433 0 / 0.8624);
+      --negative-11: color(display-p3 0.6789 0.1829 0.0456);
+      --negative-a11: color(display-p3 0.6636 0.1439 0 / 0.9544);
       --negative-12: color(display-p3 0.3348 0.1656 0.1287);
       --negative-a12: color(display-p3 0.2365 0.0424 0 / 0.8713);
       --warning-1: color(display-p3 0.9933 0.9915 0.9782);
@@ -604,8 +604,8 @@
       --warning-a9: color(display-p3 1 0.8479 0 / 0.8021);
       --warning-10: color(display-p3 0.9934 0.8301 0.2761);
       --warning-a10: color(display-p3 0.9909 0.7653 0 / 0.7239);
-      --warning-11: color(display-p3 0.6148 0.427 0.0495);
-      --warning-a11: color(display-p3 0.5947 0.3972 0 / 0.9505);
+      --warning-11: color(display-p3 0.5493 0.3644 0);
+      --warning-a11: color(display-p3 0.5493 0.3644 0 / 1);
       --warning-12: color(display-p3 0.2778 0.2284 0.1379);
       --warning-a12: color(display-p3 0.1623 0.105 0 / 0.8621);
       --positive-1: color(display-p3 0.9875 0.9936 0.9823);
@@ -628,8 +628,8 @@
       --positive-a9: color(display-p3 0.3247 0.7143 0 / 0.5421);
       --positive-10: color(display-p3 0.5967 0.8088 0.4151);
       --positive-a10: color(display-p3 0.3105 0.6731 0 / 0.5849);
-      --positive-11: color(display-p3 0.3531 0.4909 0.2138);
-      --positive-a11: color(display-p3 0.1772 0.3525 0 / 0.7862);
+      --positive-11: color(display-p3 0.3005 0.4348 0.1582);
+      --positive-a11: color(display-p3 0.169 0.3286 0 / 0.8418);
       --positive-12: color(display-p3 0.1997 0.2494 0.1349);
       --positive-a12: color(display-p3 0.0749 0.1324 0 / 0.8651);
       --info-1: color(display-p3 0.986 0.992 0.999);
@@ -652,8 +652,8 @@
       --info-a9: color(display-p3 0 0.4031 0.9598 / 0.7465);
       --info-10: color(display-p3 0.24 0.5215 0.913);
       --info-a10: color(display-p3 0 0.3704 0.8855 / 0.76);
-      --info-11: color(display-p3 0.158 0.4385 0.8409);
-      --info-a11: color(display-p3 0 0.3331 0.811 / 0.842);
+      --info-11: color(display-p3 0.0831 0.377 0.7752);
+      --info-a11: color(display-p3 0 0.3205 0.7548 / 0.9169);
       --info-12: color(display-p3 0.1042 0.1923 0.3792);
       --info-a12: color(display-p3 0 0.0983 0.307 / 0.8958);
       --series-1-1: color(display-p3 0.8304 0.3173 0.4448);
