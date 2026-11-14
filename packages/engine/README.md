@@ -15,7 +15,7 @@ const result = definePalette({
   },
 });
 
-result.palettes;    // an array; each has name, solid, and steps per mode ("light", "dark") and gamut ("srgb", "p3")
+result.palettes;    // an array; each has name, source, kind, solid ({ l, c, h }) and scales[mode][gamut]: the steps
 result.diagnostics; // contrast, adjusted, order and distance findings, each with a fix
 toCss(result);      // also toTailwind, toShadcn; toJson(config) for the config
 ```
@@ -35,7 +35,9 @@ toCss(result);      // also toTailwind, toShadcn; toJson(config) for the config
     "text": { "range": [11, 12], "main": 11, "limits": [{ "against": "page", "min": 4.5 }] }
   }
   ```
-- **Diagnostics:** `contrast` (a limit fails; an error in strict mode), `adjusted` (the engine moved a step to meet a limit; the colors already pass), `order`, `distance`. Each has a fix that removes it; `applyFix(config, diagnostic.fix)` returns a new config. The fix of an `adjusted` diagnostic lowers the limit so that the ladder color passes: it removes the correction, and it can go below WCAG AA. Keep the correction when you need the limit. The fix of a `distance` diagnostic frees a fixed hue or lowers the minimum; often a better change is to move the lightness of one of the two palettes (`lightness: fix(...)`), or to add a lightness spread to a set.
+- **Diagnostics:** `contrast` (a limit fails; an error in strict mode), `adjusted` (the engine moved a step to meet a limit, or an override or another step's limit holds it away from the ladder; the colors already pass), `order` (a step cannot keep the ladder order and its limits), `distance`. Each has a fix; `applyFix(config, diagnostic.fix)` returns a new config.
+  - The fix of a `contrast`, `adjusted` or `order` diagnostic removes it. For `adjusted` it removes an override or sets `adjust` when that helps; else it lowers the limit so that the ladder color passes. Limits are part of the categories, so a lower limit applies to all palettes, and it can go below WCAG AA. Keep the correction when you need the limit.
+  - The fix of a `distance` diagnostic frees a fixed hue or lowers the minimum. A freed hue gets as far as the hue alone can go; when that is still below the minimum (low chroma, a high minimum), a new `distance` diagnostic offers to lower the minimum. Often a better change is to move the lightness of one of the two palettes (`lightness: fix(...)`), or to add a lightness spread to a set.
 - **JSON:** `parseConfig(value)` checks a parsed value (`JSON.parse` first, not a string) against `configSchema` (JSON Schema 2020-12) and returns the config.
 - **Import:** add `@color/engine` as a dependency. In this repo it is a workspace package: a workspace package can import it; a script at the repo root imports `./packages/engine/src/index.ts`.
 - **shadcn/ui:** `toShadcn(result, { primary, neutral, destructive, charts })`. Defaults: the first color palette, the first gray palette, a palette named destructive, negative, danger or error, and exactly 5 chart palettes (the palettes of a count first, for example `categorical(5)`). It writes the shadcn v4 color variables: background, foreground, card, popover, primary, secondary, muted, accent, destructive, border, input, ring, chart-1 to chart-5 and the sidebar set. `--background`, `--card` and `--popover` are the page background of each mode (`contexts`), because the contrast limits are measured against it; `--ring` is the solid step of the primary palette. shadcn v4 has no `--destructive-foreground`: put white or the darkest neutral text on destructive fills. Your radius stays in your own stylesheet. More palettes stay available through `toTailwind` and `toCss`.
