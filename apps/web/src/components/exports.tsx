@@ -71,8 +71,10 @@ function Roles() {
 
 /** The result in each export format, to copy or to download. */
 export function Exports() {
-  const { result, resultConfig, roles } = useApp();
+  const { result, resultConfig, config, roles } = useApp();
   const [id, setId] = useState<FormatId>("css");
+  // The output belongs to the result. While the engine works on a newer config, copy and download wait.
+  const isStale = resultConfig !== config;
   const format = formats.find((f) => f.id === id)!;
 
   const output = useMemo((): { text: string } | { problem: string } | null => {
@@ -108,8 +110,8 @@ export function Exports() {
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            <CopyButton text={() => output.text} label={`Copy ${format.label}`} />
-            <Button variant="outline" onClick={() => download(output.text, format.file, format.type)}>
+            <CopyButton text={() => output.text} label={`Copy ${format.label}`} disabled={isStale} />
+            <Button variant="outline" disabled={isStale} onClick={() => download(output.text, format.file, format.type)}>
               <DownloadIcon aria-hidden="true" />
               Download {format.file}
             </Button>
