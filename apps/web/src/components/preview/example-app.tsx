@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { PreviewRoles } from "@/lib/roles";
-import type { SemanticRole } from "@/lib/status";
+import type { PreviewRoles, SemanticRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { Chart } from "./chart";
 

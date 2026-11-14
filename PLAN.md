@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 11 are done and have the approval of the council. Open: the review of the owner for phases 10 and 11 (the simple web app; the change of the Spread rule), and the owner's real project (definition of done, item 4).
+Status: phases 0 to 9 and 11 are done. Phase 10 (a simple web app) is reverted: the owner rejected it. The web app is the app of phase 9 again, with the engine of phase 11. Next: prototypes of the main screen, for the owner to select one. Open: the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -169,6 +169,8 @@ Found when a first-time designer used the web app (phase 10), and by the two age
   - The lightness fix can make a negative of the set without red and green a light peach (`#ffb376`). It is not a brown.
 
 ## Facts from phase 10
+
+**Reverted.** The owner rejected this app: "UX stayed as bad or even got worse. Collapsibles are an anti-pattern most of the time. I cannot find the option to select the step count per palette anymore. Definite regression." The cause: the design read "simple" as "hide the complex parts". It put the steps, the groups, the rules and the contrast targets behind ten panels, dialogs and collapsibles, and the step count went three levels deep. The owner asked to convey the complex parts, not to hide them. The usability tests with agents measured if a control can be found, not if the app is good to use. The code is in the history (merge `1122f20`, and the app fixes in `59856ed`); its logic in `src/lib` (groups, labels, issues, hex, status) can be used again. The facts below describe that app.
 
 The web app is one screen, as `apps/web/DESIGN.md` tells. The first design showed the config as a form.
 

@@ -1,22 +1,29 @@
 import type { Config, ShadcnRoles } from "@color/engine";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { AppContext, type AppState } from "@/components/app-context";
-import { Colors } from "@/components/colors/colors";
+import { Editor } from "@/components/editor/editor";
+import { Exports } from "@/components/exports";
 import { Header } from "@/components/header";
 import { Preview } from "@/components/preview/preview";
+import { Scales } from "@/components/scales";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useDarkMode } from "@/hooks/use-appearance";
+import { Warnings } from "@/components/warnings";
 import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
 import { useMedia } from "@/hooks/use-media";
 import { defaultConfig } from "@/lib/defaults";
 
+export const tabs = ["editor", "preview", "scales", "warnings", "export"] as const;
+export type Tab = (typeof tabs)[number];
+
 interface AppProps {
   /** The config and the roles in the link. */
   readonly link: Link;
+  readonly tab: Tab;
   readonly onLinkChange: (link: Link) => void;
+  readonly onTabChange: (tab: Tab) => void;
 }
 
 const isTextField = (target: EventTarget | null) =>
@@ -24,7 +31,7 @@ const isTextField = (target: EventTarget | null) =>
 
 function Notice({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) {
   return (
-    <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-negative-6 bg-negative-3 px-3 py-2 text-sm">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-negative-6 bg-negative-3 px-3 py-2 text-sm">
       <div className="max-w-prose">
         <p className="font-medium text-negative-11">{title}</p>
         <p className="text-pretty">{children}</p>
@@ -34,31 +41,23 @@ function Notice({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-const column = "min-w-0 lg:h-[calc(100dvh-var(--header-height))] lg:overflow-y-auto lg:overscroll-contain";
-
-export function App({ link, onLinkChange }: AppProps) {
+export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
   const { config, roles, edit, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
-  const [dark, setDark] = useDarkMode();
   const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
-  const mode = dark ? "dark" : "light";
-  const isStale = engine.resultConfig !== config;
-  const state = useMemo<AppState>(
-    () => ({ ...engine, config, update, edit, roles, setRoles, mode, isStale }),
-    [engine, config, update, edit, roles, setRoles, mode, isStale],
-  );
+  const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles }), [engine, config, update, edit, roles, setRoles]);
   // One undo step gives back the config and the roles.
-  const startOver = useCallback(() => edit(() => ({ config: defaultConfig, roles: {} })), [edit]);
+  const reset = () => edit(() => ({ config: defaultConfig, roles: {} }));
 
-  // A wide screen shows the colors and the preview side by side. A narrow screen shows one of them.
+  // On a wide screen the editor is always there. On a narrow screen it is one of the tabs.
   const isWide = useMedia("(min-width: 64rem)");
-  const [view, setView] = useState("colors");
+  const shown = isWide && tab === "editor" ? "preview" : tab;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // A text field has its own undo. A dialog covers the colors, so an undo there would change what the user does not see.
-      if (!(event.metaKey || event.ctrlKey) || isTextField(event.target) || document.querySelector('[data-slot="dialog-content"]')) return;
+      // A text field has its own undo.
+      if (!(event.metaKey || event.ctrlKey) || isTextField(event.target)) return;
       const key = event.key.toLowerCase();
       if (key !== "z" && key !== "y") return;
       event.preventDefault();
@@ -69,8 +68,12 @@ export function App({ link, onLinkChange }: AppProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [undo, redo]);
 
-  const colors = <Colors />;
-  const preview = <Preview />;
+  const count = engine.result?.diagnostics.length ?? 0;
+  const editor = (
+    <aside aria-label="Config editor">
+      <Editor />
+    </aside>
+  );
 
   return (
     <TooltipProvider>
@@ -79,70 +82,82 @@ export function App({ link, onLinkChange }: AppProps) {
           href="#main"
           className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-30 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm"
         >
-          Skip to your colors
+          Skip to the result
         </a>
-        <Header
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={undo}
-          onRedo={redo}
-          onStartOver={startOver}
-          shareLink={shareLink}
-          dark={dark}
-          onDarkChange={setDark}
-        />
-        {linkProblem && (
-          <Notice
-            title="The link does not open."
-            action={
-              <Button variant="outline" size="sm" onClick={dismissLinkProblem}>
-                Close message
-              </Button>
-            }
-          >
-            {linkProblem} The app shows your last colors.
-          </Notice>
-        )}
-        {engine.error && (
-          <Notice
-            title="These settings do not make colors."
-            action={
-              canUndo && (
-                <Button variant="outline" size="sm" onClick={undo}>
-                  Undo the last change
-                </Button>
-              )
-            }
-          >
-            {engine.error}.
-          </Notice>
-        )}
-        <main id="main" tabIndex={-1} className="outline-none">
-          {isWide ? (
-            <div className="grid grid-cols-[30rem_minmax(0,1fr)]">
-              {/* The space of the scroll bar is kept, so that the strips do not move when the list gets longer. */}
-              <section aria-label="Your colors" className={`${column} border-r [scrollbar-gutter:stable]`}>
-                {colors}
-              </section>
-              <section aria-label="Preview" className={`${column} p-6`}>
-                {preview}
-              </section>
-            </div>
-          ) : (
-            <Tabs value={view} onValueChange={setView} className="gap-0">
-              <div className="px-4 pt-3">
-                <TabsList aria-label="View" className="w-full">
-                  <TabsTrigger value="colors">Colors</TabsTrigger>
-                  <TabsTrigger value="preview">Preview</TabsTrigger>
-                </TabsList>
-              </div>
-              <TabsContent value="colors">{colors}</TabsContent>
-              <TabsContent value="preview" className="p-4">
-                {preview}
-              </TabsContent>
-            </Tabs>
+        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={reset} shareLink={shareLink} />
+        <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
+          {isWide && (
+            <div className="sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-r">{editor}</div>
           )}
-        </main>
+          <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 p-4 outline-none lg:px-6">
+            {linkProblem && (
+              <Notice
+                title="The config in the link is not valid."
+                action={
+                  <Button variant="outline" size="sm" onClick={dismissLinkProblem}>
+                    Close message
+                  </Button>
+                }
+              >
+                {linkProblem} The app shows the last valid config.
+              </Notice>
+            )}
+            {engine.error && (
+              <Notice
+                title="The engine cannot use this config."
+                action={
+                  canUndo && (
+                    <Button variant="outline" size="sm" onClick={undo}>
+                      Undo the last change
+                    </Button>
+                  )
+                }
+              >
+                {engine.error}. {engine.result ? "The result below is from the last valid config." : ""}
+              </Notice>
+            )}
+            <Tabs value={shown} onValueChange={(value) => onTabChange(value as Tab)} className="gap-4">
+              <TabsList aria-label="Views" className="max-w-full justify-start overflow-x-auto">
+                {!isWide && <TabsTrigger value="editor" className="flex-none">Editor</TabsTrigger>}
+                <TabsTrigger value="preview" className="flex-none">Preview</TabsTrigger>
+                <TabsTrigger value="scales" className="flex-none">Scales</TabsTrigger>
+                <TabsTrigger value="warnings" className="flex-none">
+                  Warnings
+                  {count > 0 && (
+                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums dark:text-neutral-1">
+                      <span className="sr-only">: </span>
+                      {count}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="export" className="flex-none">Export</TabsTrigger>
+              </TabsList>
+              {!isWide && (
+                <TabsContent value="editor" className="-mx-4">
+                  {editor}
+                </TabsContent>
+              )}
+              {engine.result ? (
+                <>
+                  <TabsContent value="preview">
+                    <Preview />
+                  </TabsContent>
+                  <TabsContent value="scales">
+                    <Scales />
+                  </TabsContent>
+                  <TabsContent value="warnings">
+                    <Warnings />
+                  </TabsContent>
+                  <TabsContent value="export">
+                    <Exports />
+                  </TabsContent>
+                </>
+              ) : (
+                shown !== "editor" && engine.isPending && <p className="py-16 text-center text-sm text-muted-foreground">Calculating the colors…</p>
+              )}
+            </Tabs>
+          </main>
+        </div>
       </AppContext.Provider>
     </TooltipProvider>
   );

@@ -10,13 +10,11 @@ const hidden = "scale-25 opacity-0 blur-xs";
 interface CopyButtonProps extends Omit<ComponentProps<typeof Button>, "onClick" | "children"> {
   readonly text: () => string;
   readonly label: string;
-  /** The label after a copy that failed. */
-  readonly failed?: string;
   readonly icon?: LucideIcon;
 }
 
 /** Copies a text. The label and the icon show that the copy is done. */
-export function CopyButton({ text, label, failed = "Copy failed. Copy it by hand.", icon: Icon = CopyIcon, ...props }: CopyButtonProps) {
+export function CopyButton({ text, label, icon: Icon = CopyIcon, ...props }: CopyButtonProps) {
   const { isCopied, hasFailed, copy } = useCopy();
   return (
     <Button onClick={() => void copy(text())} {...props}>
@@ -24,7 +22,7 @@ export function CopyButton({ text, label, failed = "Copy failed. Copy it by hand
         <Icon className={cn("absolute inset-0 size-4", iconClass, isCopied && hidden)} />
         <CheckIcon className={cn("absolute inset-0 size-4", iconClass, !isCopied && hidden)} />
       </span>
-      <span aria-live="polite">{isCopied ? "Copied" : hasFailed ? failed : label}</span>
+      <span aria-live="polite">{isCopied ? "Copied" : hasFailed ? "Copy failed. Copy it by hand." : label}</span>
     </Button>
   );
 }

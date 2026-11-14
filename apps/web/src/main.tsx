@@ -1,7 +1,7 @@
 import { RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { StrictMode, useCallback, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "@/components/app";
+import { App, tabs, type Tab } from "@/components/app";
 import type { Link } from "@/hooks/use-config";
 import "@/styles/app.css";
 
@@ -10,9 +10,10 @@ interface Search {
   readonly c?: string | undefined;
   /** The shadcn/ui roles, as made by `encodeRoles`. */
   readonly r?: string | undefined;
-  /** The open view of an old link. The app has no views now; the next change of the link removes it. */
-  readonly tab?: undefined;
+  readonly tab?: Tab | undefined;
 }
+
+const isTab = (value: unknown): value is Tab => tabs.includes(value as Tab);
 
 const rootRoute = createRootRoute();
 const indexRoute = createRoute({
@@ -23,22 +24,24 @@ const indexRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): Search => ({
     c: search.c === undefined || typeof search.c === "string" ? search.c : JSON.stringify(search.c),
     r: typeof search.r === "string" ? search.r : undefined,
-    tab: undefined,
+    tab: isTab(search.tab) ? search.tab : undefined,
   }),
   component: Index,
 });
 
-/** The link holds the state: the config and the shadcn/ui roles. A change replaces the entry in the browser history. */
+/** The link holds the state: the config, the shadcn/ui roles and the open view. A change replaces the entry in the browser history. */
 function Index() {
-  const { c, r } = indexRoute.useSearch();
+  const { c, r, tab } = indexRoute.useSearch();
   const link = useMemo(() => ({ c, r }), [c, r]);
   const navigate = indexRoute.useNavigate();
   // Only the search changes, so the page keeps its scroll position.
-  const onLinkChange = useCallback(
-    (next: Link) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true, resetScroll: false }),
+  const set = useCallback(
+    (change: Search) => void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true, resetScroll: false }),
     [navigate],
   );
-  return <App link={link} onLinkChange={onLinkChange} />;
+  const onLinkChange = useCallback((next: Link) => set(next), [set]);
+  const onTabChange = useCallback((next: Tab) => set({ tab: next === "preview" ? undefined : next }), [set]);
+  return <App link={link} tab={tab ?? "preview"} onLinkChange={onLinkChange} onTabChange={onTabChange} />;
 }
 
 const router = createRouter({ routeTree: rootRoute.addChildren([indexRoute]) });
