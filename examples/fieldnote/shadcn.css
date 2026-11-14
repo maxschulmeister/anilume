@@ -1,11 +1,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root, .light {
-  --background: #f8fafa;
+  --background: #fafdfd;
   --foreground: #182120;
-  --card: #f8fafa;
+  --card: #fafdfd;
   --card-foreground: #182120;
-  --popover: #f8fafa;
+  --popover: #fafdfd;
   --popover-foreground: #182120;
   --primary: #0f766e;
   --primary-foreground: #ffffff;
@@ -18,7 +18,7 @@
   --destructive: #701a75;
   --border: #d4d8d8;
   --input: #c9cecd;
-  --ring: #6eb3ac;
+  --ring: #0f766e;
   --chart-1: #004635;
   --chart-2: #525e1f;
   --chart-3: #878800;
@@ -31,15 +31,15 @@
   --sidebar-accent: #e3e7e6;
   --sidebar-accent-foreground: #182120;
   --sidebar-border: #d4d8d8;
-  --sidebar-ring: #6eb3ac;
+  --sidebar-ring: #0f766e;
 }
 
 .dark {
-  --background: #111212;
+  --background: #101212;
   --foreground: #eceeee;
-  --card: #111212;
+  --card: #101212;
   --card-foreground: #eceeee;
-  --popover: #111212;
+  --popover: #101212;
   --popover-foreground: #eceeee;
   --primary: #0f766e;
   --primary-foreground: #ffffff;
@@ -52,7 +52,7 @@
   --destructive: #701a75;
   --border: #373b3a;
   --input: #444948;
-  --ring: #3c7973;
+  --ring: #0f766e;
   --chart-1: #004635;
   --chart-2: #525e1f;
   --chart-3: #878800;
@@ -65,17 +65,17 @@
   --sidebar-accent: #282a2a;
   --sidebar-accent-foreground: #eceeee;
   --sidebar-border: #373b3a;
-  --sidebar-ring: #3c7973;
+  --sidebar-ring: #0f766e;
 }
 
 @supports (color: color(display-p3 1 1 1)) {
   @media (color-gamut: p3) {
     :root, .light {
-      --background: color(display-p3 0.9735 0.9818 0.9805);
+      --background: #fafdfd;
       --foreground: color(display-p3 0.1012 0.13 0.1261);
-      --card: color(display-p3 0.9735 0.9818 0.9805);
+      --card: #fafdfd;
       --card-foreground: color(display-p3 0.1012 0.13 0.1261);
-      --popover: color(display-p3 0.9735 0.9818 0.9805);
+      --popover: #fafdfd;
       --popover-foreground: color(display-p3 0.1012 0.13 0.1261);
       --primary: color(display-p3 0.2093 0.4557 0.4304);
       --primary-foreground: color(display-p3 1 1 1);
@@ -88,7 +88,7 @@
       --destructive: color(display-p3 0.4032 0.1302 0.4436);
       --border: color(display-p3 0.8344 0.8474 0.8454);
       --input: color(display-p3 0.7914 0.8055 0.8033);
-      --ring: color(display-p3 0.4953 0.6966 0.6727);
+      --ring: color(display-p3 0.2093 0.4557 0.4304);
       --chart-1: color(display-p3 0.1037 0.2696 0.2103);
       --chart-2: color(display-p3 0.3295 0.3685 0.161);
       --chart-3: color(display-p3 0.53 0.5321 0.0122);
@@ -101,14 +101,14 @@
       --sidebar-accent: color(display-p3 0.8935 0.9049 0.9031);
       --sidebar-accent-foreground: color(display-p3 0.1012 0.13 0.1261);
       --sidebar-border: color(display-p3 0.8344 0.8474 0.8454);
-      --sidebar-ring: color(display-p3 0.4953 0.6966 0.6727);
+      --sidebar-ring: color(display-p3 0.2093 0.4557 0.4304);
     }
     .dark {
-      --background: color(display-p3 0.0666 0.0715 0.0707);
+      --background: #101212;
       --foreground: color(display-p3 0.9275 0.9328 0.932);
-      --card: color(display-p3 0.0666 0.0715 0.0707);
+      --card: #101212;
       --card-foreground: color(display-p3 0.9275 0.9328 0.932);
-      --popover: color(display-p3 0.0666 0.0715 0.0707);
+      --popover: #101212;
       --popover-foreground: color(display-p3 0.9275 0.9328 0.932);
       --primary: color(display-p3 0.2093 0.4557 0.4304);
       --primary-foreground: color(display-p3 1 1 1);
@@ -121,7 +121,7 @@
       --destructive: color(display-p3 0.4032 0.1302 0.4436);
       --border: color(display-p3 0.2199 0.2307 0.229);
       --input: color(display-p3 0.271 0.2851 0.2829);
-      --ring: color(display-p3 0.2963 0.4691 0.4517);
+      --ring: color(display-p3 0.2093 0.4557 0.4304);
       --chart-1: color(display-p3 0.1037 0.2696 0.2103);
       --chart-2: color(display-p3 0.3295 0.3685 0.161);
       --chart-3: color(display-p3 0.53 0.5321 0.0122);
@@ -134,7 +134,7 @@
       --sidebar-accent: color(display-p3 0.1574 0.1652 0.164);
       --sidebar-accent-foreground: color(display-p3 0.9275 0.9328 0.932);
       --sidebar-border: color(display-p3 0.2199 0.2307 0.229);
-      --sidebar-ring: color(display-p3 0.2963 0.4691 0.4517);
+      --sidebar-ring: color(display-p3 0.2093 0.4557 0.4304);
     }
   }
 }
