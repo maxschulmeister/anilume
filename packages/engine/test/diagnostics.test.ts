@@ -385,3 +385,27 @@ test.each([
     expect([d.message, after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step)]).toEqual([d.message, []]);
   }
 });
+
+test("an override whose removal would not help gets a fix that lowers the limit", () => {
+  const config: Config = {
+    categories: { ...radixCategories, solid: { range: [9, 10], main: 9, limits: [{ against: "page", min: 3 }] } },
+    palettes: { amber: { color: "#ffc53d", overrides: { light: { "9": "#ffffff" } } } },
+  };
+  const [failed] = of(definePalette(config), "contrast", "amber").filter((d) => d.mode === "light" && d.step === 9);
+  expect(failed!.fix.label).toMatch(/^Lower the limit of "solid"/);
+  const after = definePalette(applyFix(config, failed!.fix)).diagnostics;
+  expect(after.filter((d) => d.code === "contrast" && d.mode === "light" && d.step === 9)).toEqual([]);
+});
+
+test("with an override that the next steps follow, each fix removes its own diagnostic", () => {
+  const config: Config = {
+    categories: { ...radixCategories, background: { range: [1, 2], main: 1, limits: [{ against: "component", min: 1.8 }] } },
+    palettes: { p: { color: "#3d63dd", overrides: { light: { "4": "#202020" } } } },
+  };
+  const result = definePalette(config);
+  expect(uncovered(result)).toEqual([]);
+  for (const d of result.diagnostics) {
+    const after = definePalette(applyFix(config, d.fix)).diagnostics;
+    expect([d.message, after.filter((a) => a.code === d.code && a.mode === d.mode && a.step === d.step)]).toEqual([d.message, []]);
+  }
+});

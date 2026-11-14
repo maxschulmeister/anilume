@@ -470,7 +470,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     for (const mode of modes) {
       const background = config.contexts?.[mode] ?? base.background[mode]!;
       const overrides = member.config.overrides?.[mode];
-      const run = (gamut: Gamut, using: Categories, adjust = member.config.adjust ?? false) =>
+      const run = (gamut: Gamut, using: Categories, adjust = member.config.adjust ?? false, without?: number) =>
         createScale(fit, {
           solid: css,
           kind,
@@ -478,7 +478,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
           categories: using,
           context: { mode, background, gamut },
           adjustSolid: adjust,
-          ...(overrides ? { overrides } : {}),
+          ...(overrides ? { overrides: without === undefined ? overrides : withoutKey(overrides, String(without)) } : {}),
         });
       const found: { issue: ScaleIssue; gamut: Gamut }[] = [];
       const make = (gamut: Gamut) => {
@@ -488,8 +488,8 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
       };
       scales[mode] = { srgb: make("srgb"), p3: make("p3") };
       // Runs the scales of this palette again with other categories, or with the solid step free, to check a fix.
-      const rerun = (using: Categories, adjust?: boolean) =>
-        (["srgb", "p3"] as const).flatMap((gamut) => run(gamut, using, adjust).issues.map((issue) => ({ issue, gamut })));
+      const rerun = (using: Categories, adjust?: boolean, without?: number) =>
+        (["srgb", "p3"] as const).flatMap((gamut) => run(gamut, using, adjust, without).issues.map((issue) => ({ issue, gamut })));
       const diagnosed = diagnoseMode(found, member, mode, categories, config.strict ?? false, rerun);
       diagnostics.push(...diagnosed.diagnostics);
       diagnosed.checks.forEach((check, d) => checks.set(d, check));
@@ -549,8 +549,12 @@ function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>):
     const shared = d.fix.patches.map((p) => (typeof p.value === "number" ? { ...p, value: smallest.get(p.path.join("/"))! } : p));
     const changed = shared.some((p, k) => p.value !== d.fix.patches[k]!.value);
     const check = checks.get(d);
-    const patches = changed && check && !check(shared.map((p) => p.value as number)) ? d.fix.patches : shared;
-    const label = d.code === "distance" ? `Lower the minimum distance to ${patches[0]!.value}` : lowerLabel(patches);
+    const numbers = shared.filter((p) => typeof p.value === "number").map((p) => p.value as number);
+    const patches = changed && check && !check(numbers) ? d.fix.patches : shared;
+    const numeric = patches.filter((p) => typeof p.value === "number");
+    const removal = d.fix.label.startsWith("Remove the override") ? [d.fix.label.split(";")[0]!] : [];
+    const label =
+      d.code === "distance" ? `Lower the minimum distance to ${patches[0]!.value}` : [...removal, lowerLabel(numeric)].join("; ");
     return { ...d, fix: { label, patches } };
   });
 }
@@ -584,7 +588,11 @@ function union(findings: readonly Measured[]): Measured {
  * Turns the findings of one palette in one mode into diagnostics: one for each finding over both gamuts.
  * Steps that moved because another step moved are folded into the diagnostic of that step.
  */
-type Rerun = (categories: Categories, adjust?: boolean) => { issue: ScaleIssue; gamut: Gamut }[];
+/** Runs the scales of one palette in one mode again: with other categories, the solid step free, or one override removed. */
+type Rerun = (categories: Categories, adjust?: boolean, without?: number) => { issue: ScaleIssue; gamut: Gamut }[];
+
+const withoutKey = <T>(record: Readonly<Record<string, T>>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 const keyOf = (issue: ScaleIssue) =>
   `${issue.code} ${issue.code === "contrast" ? issue.reason : issue.code === "adjusted" ? issue.cause : "order"} ${issue.step}`;
 
@@ -611,7 +619,8 @@ function diagnoseMode(
    * from the measured contrast; a run with the lowered limits checks them, and lowers them again if the finding
    * stays (at last to 0). Returns the fix and a check for other values.
    */
-  const lower = (key: string, measured: Measured, owner: string): { fix: Fix; check: Check } => {
+  const removeOverride = (step: number): Patch => ({ path: overridePath(step), value: undefined });
+  const lower = (key: string, measured: Measured, owner: string, without?: number): { fix: Fix; check: Check } => {
     const step = Number(key.split(" ").at(-1));
     const code = key.split(" ")[0];
     // The limits to lower, each with its owner category and its index there. Limits of other steps that still
@@ -628,25 +637,31 @@ function diagnoseMode(
       });
       return next;
     };
-    // The same finding is the same code on the same step, whatever its cause.
-    // A step that only follows another (order or solid) folds into that step's diagnostic, unless an override leads it.
+    const ledBy = (issue: ScaleIssue) =>
+      issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && issue.by !== without
+        ? member.config.overrides?.[mode]?.[String(issue.by)] !== undefined
+          ? issue.by
+          : undefined
+        : undefined;
+    // The same finding: the same code on the same step, whatever its cause. A step that only follows another
+    // folds into that step's diagnostic, unless an override leads it.
     const left = (using: Categories) =>
-      rerun(using).filter(
+      rerun(using, undefined, without).filter(
         ({ issue }) =>
           issue.code === code &&
           issue.step === step &&
-          !(issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && member.config.overrides?.[mode]?.[String(issue.by)] === undefined),
+          !(issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && ledBy(issue) === undefined),
       );
+    // A few tries with measured values; then 0 for every limit, again with the limits that still hold the step.
     const ATTEMPTS = 6;
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const FALLBACK = 3;
+    let again: ReturnType<typeof left> = [];
+    for (let attempt = 0; attempt < ATTEMPTS + FALLBACK; attempt++) {
+      if (attempt >= ATTEMPTS - 1) entries.forEach((e) => (e.min = 0));
       const values = entries.map((e) => e.min);
       const using = withMins(values);
-      const again = left(using);
+      again = left(using);
       if (again.length === 0) break;
-      if (attempt === ATTEMPTS - 1) {
-        entries.forEach((e) => (e.min = 0));
-        break;
-      }
       // Findings without limits (a step that moved to keep the order) only make the values go lower.
       const remaining = union(again.flatMap(({ issue }) => ("limits" in issue ? [issue as unknown as Measured] : [])));
       if (remaining.limits.length === 0) entries.forEach((e) => (e.min = Math.max(0, e.min - 0.01)));
@@ -656,29 +671,41 @@ function diagnoseMode(
         if (at >= 0) entries[at]!.min = Math.max(0, Math.min(entries[at]!.min - 0.01, achieved));
         else {
           const name = remaining.owners?.[k] ?? again[0]!.issue.category;
-          entries.push({ owner: name, index: using[name]!.limits!.indexOf(limit), min: achieved });
+          entries.push({ owner: name, index: using[name]!.limits!.indexOf(limit), min: attempt >= ATTEMPTS - 1 ? 0 : achieved });
         }
       });
     }
-    const patches = entries.map((e) => ({ path: ["categories", e.owner, "limits", String(e.index), "min"], value: e.min }));
-    return { fix: { label: lowerLabel(patches), patches }, check: (values) => left(withMins(values)).length === 0 };
+    // An override that leads the step: remove it too, and lower what still holds the step without it.
+    const leader = again.map(({ issue }) => ledBy(issue)).find((by) => by !== undefined);
+    if (leader !== undefined && without === undefined) return lower(key, { limits: [], achieved: [] }, owner, leader);
+    const patches: Patch[] = [
+      ...(without === undefined ? [] : [removeOverride(without)]),
+      ...entries.map((e) => ({ path: ["categories", e.owner, "limits", String(e.index), "min"], value: e.min })),
+    ];
+    const label = [
+      ...(without === undefined ? [] : [`Remove the override of step ${without}`]),
+      ...(entries.length ? [lowerLabel(patches.filter((p) => typeof p.value === "number"))] : []),
+    ].join("; ");
+    return { fix: { label, patches }, check: (values) => left(withMins(values)).length === 0 };
   };
   const push = (diagnostic: Diagnostic, check?: Check) => {
     diagnostics.push(diagnostic);
     if (check) checks.set(diagnostic, check);
   };
-  // Moves caused by another step: by the step number of the cause. A step with its own finding is not listed.
+  // Moves caused by another step, in each gamut: by the step number of the cause. A step with its own finding
+  // in that gamut is not listed; its own diagnostic covers it there.
   const ownFinding = new Set(
-    [...groups.values()].flatMap(({ issues }) =>
-      issues[0]!.code === "adjusted" && (issues[0]!.cause === "contrast" || issues[0]!.cause === "held") ? [issues[0]!.step] : [],
+    found.flatMap(({ issue, gamut }) =>
+      issue.code === "adjusted" && (issue.cause === "contrast" || issue.cause === "held") ? [`${issue.step} ${gamut}`] : [],
     ),
   );
   const followers = new Map<number, Set<number>>();
-  for (const { issues } of groups.values()) {
-    const issue = issues[0]!;
-    if (issue.code === "adjusted" && (issue.cause === "order" || issue.cause === "solid") && !ownFinding.has(issue.step)) {
-      followers.set(issue.by, (followers.get(issue.by) ?? new Set()).add(issue.step));
-    }
+  const folded = new Set<string>();
+  for (const { issue, gamut } of found) {
+    if (issue.code !== "adjusted" || (issue.cause !== "order" && issue.cause !== "solid")) continue;
+    if (ownFinding.has(`${issue.step} ${gamut}`) || member.config.overrides?.[mode]?.[String(issue.by)] !== undefined) continue;
+    followers.set(issue.by, (followers.get(issue.by) ?? new Set()).add(issue.step));
+    folded.add(`${issue.step} ${gamut}`);
   }
   const diagnostics: Diagnostic[] = [];
   for (const [key, { issues, gamuts }] of groups) {
@@ -689,15 +716,17 @@ function diagnoseMode(
     const along = moved.length ? ` ${moved.length === 1 ? "Step" : "Steps"} ${moved.join(", ")} moved with it.` : "";
     const withMoved = moved.length ? { moved } : {};
     if (first.code === "adjusted" && (first.cause === "order" || first.cause === "solid")) {
-      // Folded into the diagnostic of its cause, unless the cause is an override.
-      if (ownFinding.has(first.step) || member.config.overrides?.[mode]?.[String(first.by)] === undefined) continue;
-      const fix = { label: `Remove the override of step ${first.by}`, patches: [{ path: overridePath(first.by), value: undefined }] };
+      // Folded into the diagnostic of its cause, or covered by its own finding, unless an override leads it.
+      if ([...gamuts].every((g) => folded.has(`${first.step} ${g}`) || ownFinding.has(`${first.step} ${g}`))) continue;
+      const { fix, check } = lower(key, { limits: [], achieved: [] }, first.category, first.by);
       const message = `${at} moved from ${first.from} to keep the order after the override of step ${first.by}.`;
-      push({ severity: "warning", code: "adjusted", message, ...where, fix });
+      push({ severity: "warning", code: "adjusted", message, ...where, fix }, check);
       continue;
     }
     const measured = union(issues as unknown as Measured[]);
-    const limits = measured.limits.map(describe).join(" and ");
+    const limits = measured.limits
+      .map((limit, k) => (measured.owners && measured.owners[k] !== first.category ? `${describe(limit)} (of "${measured.owners[k]}")` : describe(limit)))
+      .join(" and ");
     if (first.code === "adjusted") {
       const { fix, check } = lower(key, measured, first.category);
       const message =
@@ -717,10 +746,14 @@ function diagnoseMode(
     const adjustable =
       first.reason === "input" &&
       !rerun(categories, true).some(({ issue }) => issue.code === "contrast" && issue.step === first.step);
-    const lowered = !adjustable && first.reason !== "override" ? lower(key, measured, first.category) : undefined;
+    // Removing an override helps only when the step without it meets its limits.
+    const removable =
+      first.reason === "override" &&
+      !rerun(categories, undefined, first.step).some(({ issue }) => issue.code === "contrast" && issue.step === first.step);
+    const lowered = !adjustable && !removable ? lower(key, measured, first.category) : undefined;
     const fix: Fix = adjustable
       ? { label: `Let the engine adjust the solid step of "${member.source}"`, patches: [{ path: ["palettes", member.source, "adjust"], value: true }] }
-      : first.reason === "override"
+      : removable
         ? { label: "Remove the override", patches: [{ path: overridePath(first.step), value: undefined }] }
         : lowered!.fix;
     const why = { input: "the input color stays", override: "the step is a manual override", unreachable: "no lightness reaches it" }[first.reason];
