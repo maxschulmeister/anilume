@@ -76,6 +76,50 @@ export function NumberField({ label, value, onChange, min = -Infinity, max = Inf
   );
 }
 
+interface NameFieldProps {
+  readonly name: string;
+  /** Why a new name is not possible, as an instruction. Undefined when the name is good. */
+  readonly problemOf: (name: string) => string | undefined;
+  /** What the name is used for. */
+  readonly hint?: (name: string) => string;
+  readonly onRename: (name: string) => void;
+}
+
+/** The name of a palette or a category. A new name applies when the field loses the focus, or with Enter. */
+export function NameField({ name, problemOf, hint, onRename }: NameFieldProps) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const problem = draft === null || draft === name ? undefined : problemOf(draft);
+  const text = problem ?? hint?.(draft ?? name);
+  const commit = () => {
+    if (draft !== null && draft !== name && !problem) onRename(draft);
+    setDraft(null);
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id} className={labelClass}>
+        Name
+      </Label>
+      <Input
+        id={id}
+        spellCheck={false}
+        autoComplete="off"
+        value={draft ?? name}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={text ? `${id}-hint` : undefined}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+      />
+      {text && (
+        <p id={`${id}-hint`} className={problem ? "text-xs text-negative-11" : "text-xs text-muted-foreground"}>
+          {text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const isCssColor = (text: string) => text.trim() !== "" && CSS.supports("color", text.trim());
 const isHex = (text: string) => /^#[0-9a-f]{6}$/i.test(text);
 

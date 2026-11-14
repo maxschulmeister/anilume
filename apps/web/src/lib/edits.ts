@@ -259,6 +259,24 @@ export function addCategory(config: Config, name: string): Config {
   };
 }
 
+/** Renames a category in place: in the categories, in each shape, and in the limits against it. */
+export function renameCategory(config: Config, from: string, to: string): Config {
+  const current = categoriesOf(config);
+  if (!current[from] || categoryNameProblem(config, to)) return config;
+  const rename = (name: string) => (name === from ? to : name);
+  const renameKeys = (shape: Shape): Shape => Object.fromEntries(Object.entries(shape).map(([category, count]) => [rename(category), count]));
+  const categories = Object.fromEntries(
+    Object.entries(current).map(([category, value]) => [
+      rename(category),
+      withKey(value, "limits", value.limits?.map((limit) => ({ ...limit, against: rename(limit.against) }))),
+    ]),
+  );
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([palette, value]) => [palette, value.shape ? { ...value, shape: renameKeys(value.shape) } : value]),
+  );
+  return { ...config, categories, shape: renameKeys(shapeOf(config)), palettes };
+}
+
 /** Removes a category, its steps in each shape, and the limits of other categories against it. */
 export function removeCategory(config: Config, name: string): Config {
   const drop = (shape: Shape): Shape => Object.fromEntries(Object.entries(shape).filter(([category]) => category !== name));

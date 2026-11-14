@@ -179,6 +179,32 @@ describe("categories", () => {
     expect(valid(edits.removeCategory(config, "solid")).palettes.series!.shape).toEqual({ text: 1 });
   });
 
+  test("a renamed category keeps its place, its steps and the limits against it", () => {
+    let config = edits.updateLimit(edits.addLimit(base, "text"), "text", 1, { against: "solid", min: 3 });
+    config = { ...config, palettes: { ...config.palettes, series: categorical(2) } };
+    const renamed = valid(edits.renameCategory(config, "solid", "fill"));
+    expect(Object.keys(renamed.categories!)).toEqual(["background", "component", "border", "fill", "text"]);
+    expect(renamed.categories!.fill).toEqual(radixCategories.solid);
+    expect(renamed.shape).toEqual({ background: 2, component: 3, border: 3, fill: 2, text: 2 });
+    expect(renamed.palettes.series!.shape).toEqual({ fill: 1, text: 1 });
+    expect(renamed.categories!.text!.limits).toEqual([
+      { against: "page", min: 4.5 },
+      { against: "fill", min: 3 },
+    ]);
+    // The colors are the same: only the name of the category changes.
+    const colors = (c: Config) => definePalette(c).palettes.map((p) => p.scales.light!.srgb.map((step) => step.color));
+    expect(colors(renamed)).toEqual(colors(config));
+    expect(definePalette(renamed).palettes[0]!.scales.light!.srgb[8]!.category).toBe("fill");
+  });
+
+  test("a category rename to a bad name or of a missing category changes nothing", () => {
+    expect(edits.renameCategory(base, "solid", "text")).toBe(base);
+    expect(edits.renameCategory(base, "solid", "page")).toBe(base);
+    expect(edits.renameCategory(base, "solid", "2nd")).toBe(base);
+    expect(edits.renameCategory(base, "solid", "solid")).toBe(base);
+    expect(edits.renameCategory(base, "hover", "press")).toBe(base);
+  });
+
   test("limits are added, changed and removed", () => {
     const added = valid(edits.addLimit(base, "border"));
     expect(added.categories!.border!.limits).toEqual([{ against: "page", min: 3 }]);
