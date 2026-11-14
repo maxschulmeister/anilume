@@ -54,9 +54,7 @@ describe("palettes", () => {
   });
 
   test("a count stays only while a rule spreads", () => {
-    const withCount = edits.setCount({ palettes: { series: { hue: spread() } } }, "series", 4);
-    expect(withCount.palettes.series!.count).toBe(4);
-    expect(edits.setCount(withCount, "series", 1).palettes.series).toEqual({ hue: spread() });
+    const withCount: Config = { palettes: { series: { count: 4, hue: spread() } } };
     expect(valid(edits.setRule(withCount, "series", "hue", fix(20))).palettes.series).toEqual({ hue: fix(20) });
   });
 
@@ -81,36 +79,76 @@ describe("palettes", () => {
   });
 });
 
-describe("presets", () => {
-  test("the neutral presets follow the brand", () => {
-    expect(edits.applyNeutral(base, "pure").palettes.neutral).toEqual(neutral.pure());
-    expect(edits.applyNeutral(base, "harmonic").palettes.neutral).toEqual(neutral.harmonic("brand"));
-    expect(edits.tintSource({ palettes: { neutral: neutral.pure(), sky: { color: "#7ce2fe" } } })).toBe("sky");
+describe("group controls", () => {
+  test("a gray control changes each gray, with its name", () => {
+    expect(edits.applyNeutral(base, "pure", ["neutral"]).palettes.neutral).toEqual(neutral.pure());
+    expect(edits.applyNeutral(base, "harmonic", ["neutral"]).palettes.neutral).toEqual(neutral.harmonic("brand"));
+    const slate = edits.renamePalette(base, "neutral", "slate");
+    const pure = valid(edits.applyNeutral(slate, "pure", ["slate"]));
+    expect(Object.keys(pure.palettes)).toEqual(["brand", "slate"]);
+    expect(pure.palettes.slate).toEqual(neutral.pure());
+    const two: Config = { palettes: { brand: { color: "#3d63dd" }, slate: neutral.pure(), stone: neutral.pure() } };
+    const tinted = valid(edits.applyNeutral(two, "tinted", ["slate", "stone"]));
+    expect([tinted.palettes.slate, tinted.palettes.stone]).toEqual([neutral.tinted("brand"), neutral.tinted("brand")]);
   });
 
-  test("a tinted neutral without a palette to follow changes nothing", () => {
-    const alone: Config = { palettes: { neutral: neutral.pure() } };
-    expect(edits.applyNeutral(alone, "tinted")).toBe(alone);
+  test("a tinted gray follows a color that is not a gray", () => {
+    expect(edits.tintSource({ palettes: { neutral: neutral.pure(), sky: { color: "#7ce2fe" } } }, ["neutral"])).toBe("sky");
+    expect(edits.tintSource({ palettes: { slate: neutral.pure(), sky: { color: "#7ce2fe" } } }, ["slate"])).toBe("sky");
+    const alone: Config = { palettes: { slate: neutral.pure() } };
+    expect(edits.tintSource(alone, ["slate"])).toBeUndefined();
+    expect(edits.applyNeutral(alone, "tinted", ["slate"])).toBe(alone);
   });
 
-  test("the semantics presets set four palettes", () => {
-    const classic = valid(edits.applySemantics(base, "classic"));
+  test("a new gray gets a free name", () => {
+    const exact: Config = { palettes: { brand: { color: "#3d63dd" }, neutral: { color: "#888888" } } };
+    const added = valid(edits.applyNeutral(exact, "tinted", []));
+    expect(added.palettes.neutral).toEqual({ color: "#888888" });
+    expect(added.palettes["neutral-2"]).toEqual(neutral.tinted("brand"));
+    expect(Object.keys(edits.applyNeutral({ palettes: { brand: { color: "#3d63dd" } } }, "pure", []).palettes)).toEqual(["brand", "neutral"]);
+  });
+
+  test("a gray option is selected only when each gray is equal to it", () => {
+    expect(edits.neutralChoice(defaultConfig, ["neutral"])).toBe("tinted");
+    const slate = edits.renamePalette(base, "neutral", "slate");
+    expect(edits.neutralChoice(slate, ["slate"])).toBe("tinted");
+    const mixed: Config = { palettes: { brand: { color: "#3d63dd" }, slate: neutral.pure(), stone: neutral.tinted("brand") } };
+    expect(edits.neutralChoice(mixed, ["slate", "stone"])).toBeUndefined();
+    expect(edits.neutralChoice(edits.setRule(base, "neutral", "chroma", fix(0.02)), ["neutral"])).toBeUndefined();
+    expect(edits.neutralChoice(base, [])).toBeUndefined();
+  });
+
+  test("a status control changes the status colors by role, with their names", () => {
+    const classic = valid(edits.applySemantics(base, "classic", []));
     expect(classic.palettes).toMatchObject(semantics.classic());
     expect(classic.distance).toBeUndefined();
-    const safe = valid(edits.applySemantics(classic, "withoutRedGreen"));
+    const names = ["negative", "warning", "positive", "info"];
+    const safe = valid(edits.applySemantics(classic, "withoutRedGreen", names));
     expect(safe.palettes).toMatchObject(semantics.withoutRedGreen());
     expect(safe.distance).toEqual({ deficiencies: true });
+
+    const preset = semantics.classic();
+    const renamed: Config = { palettes: { brand: { color: "#3d63dd" }, danger: preset.negative, warning: preset.warning, success: preset.positive, info: preset.info } };
+    const other = valid(edits.applySemantics(renamed, "withoutRedGreen", ["danger", "warning", "success", "info"]));
+    expect(Object.keys(other.palettes)).toEqual(["brand", "danger", "warning", "success", "info"]);
+    expect(other.palettes.danger).toEqual(semantics.withoutRedGreen().negative);
+    expect(other.palettes.success).toEqual(semantics.withoutRedGreen().positive);
   });
 
-  test("the chart preset sets the series", () => {
-    expect(valid(edits.applyCategorical(base, 6)).palettes.series).toEqual(categorical(6));
+  test("a missing status role gets the name of the preset", () => {
+    const one: Config = { palettes: { brand: { color: "#3d63dd" }, danger: semantics.classic().negative } };
+    const all = valid(edits.applySemantics(one, "classic", ["danger"]));
+    expect(Object.keys(all.palettes)).toEqual(["brand", "danger", "warning", "positive", "info"]);
   });
 
-  test("the presets of a config are found", () => {
-    expect(edits.activePresets(defaultConfig)).toEqual({ neutral: "tinted", semantics: "classic", categorical: 5 });
-    expect(edits.activePresets({ palettes: { brand: { color: "#3d63dd" } } })).toEqual({});
-    const changed = edits.setRule(defaultConfig, "warning", "hue", fix(80));
-    expect(edits.activePresets(changed)).toEqual({ neutral: "tinted", categorical: 5 });
+  test("a status option is selected only when each role has a color equal to it", () => {
+    const names = ["negative", "warning", "positive", "info"];
+    expect(edits.semanticsChoice(defaultConfig, names)).toBe("classic");
+    expect(edits.semanticsChoice(edits.setRule(defaultConfig, "warning", "hue", fix(80)), names)).toBeUndefined();
+    const one: Config = { palettes: { brand: { color: "#3d63dd" }, danger: semantics.classic().negative } };
+    expect(edits.semanticsChoice(one, ["danger"])).toBeUndefined();
+    const all = edits.applySemantics(one, "withoutRedGreen", ["danger"]);
+    expect(edits.semanticsChoice(all, ["danger", "warning", "positive", "info"])).toBe("withoutRedGreen");
   });
 });
 

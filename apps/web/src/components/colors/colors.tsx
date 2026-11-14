@@ -4,12 +4,13 @@ import { useApp } from "@/components/app-context";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
-  activePresets,
   addPalette,
   applyNeutral,
   applySemantics,
   chartCount,
   MAX_CHART_COUNT,
+  neutralChoice,
+  semanticsChoice,
   setChartCount,
   tintSource,
   type NeutralPreset,
@@ -112,8 +113,9 @@ function AddButton({ children, onClick, ref }: { children: ReactNode; onClick: (
 export function Colors() {
   const { config, result, update } = useApp();
   const groups = groupColors(config, result);
-  const presets = activePresets(config);
-  const canTint = tintSource(config) !== undefined;
+  const grays = groups.gray.map((row) => row.name);
+  const statuses = groups.status.map((row) => row.name);
+  const canTint = tintSource(config, grays) !== undefined;
   const [open, setOpen] = useState<string | null>(null);
   const steps = legend(config).reduce((sum, part) => sum + part.steps, 0);
   // The stepper goes away at 0. Then the button that adds the chart colors again gets the focus.
@@ -159,16 +161,16 @@ export function Colors() {
           groups.gray.length > 0 ? (
             <Choice<NeutralPreset>
               label="Gray"
-              value={presets.neutral}
+              value={neutralChoice(config, grays)}
               options={[
                 { value: "pure", label: "Pure" },
                 { value: "tinted", label: "Tinted", isDisabled: !canTint },
                 { value: "harmonic", label: "Harmonic", isDisabled: !canTint },
               ]}
-              onChange={(preset) => update((c) => applyNeutral(c, preset))}
+              onChange={(preset) => update((c) => applyNeutral(c, preset, grays))}
             />
           ) : (
-            <AddButton onClick={() => update((c) => applyNeutral(c, canTint ? "tinted" : "pure"))}>Add gray</AddButton>
+            <AddButton onClick={() => update((c) => applyNeutral(c, canTint ? "tinted" : "pure", []))}>Add gray</AddButton>
           )
         }
       >
@@ -181,15 +183,15 @@ export function Colors() {
           groups.status.length > 0 ? (
             <Choice<SemanticsPreset>
               label="Status"
-              value={presets.semantics}
+              value={semanticsChoice(config, statuses)}
               options={[
                 { value: "classic", label: "Classic" },
                 { value: "withoutRedGreen", label: "Color-blind safe" },
               ]}
-              onChange={(preset) => update((c) => applySemantics(c, preset))}
+              onChange={(preset) => update((c) => applySemantics(c, preset, statuses))}
             />
           ) : (
-            <AddButton onClick={() => update((c) => applySemantics(c, "classic"))}>Add status colors</AddButton>
+            <AddButton onClick={() => update((c) => applySemantics(c, "classic", []))}>Add status colors</AddButton>
           )
         }
       >

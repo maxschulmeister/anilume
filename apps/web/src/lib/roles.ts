@@ -1,24 +1,12 @@
 import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type ShadcnRoles, type Step } from "@color/engine";
 import Color from "colorjs.io";
 import { MAX_CHART_COUNT } from "./edits.ts";
+import { semanticNames, semanticRoles, type SemanticRole } from "./status.ts";
 
 // The preview and the shadcn/ui export need to know which palette does which job.
 // The mapping follows `toShadcn` of the engine, and the user can choose a palette for each role.
 // The preview never fails: a missing category falls back to the step nearest to its Radix position,
 // a missing palette to the next best one.
-
-export const semanticRoles = ["negative", "warning", "positive", "info"] as const;
-export type SemanticRole = (typeof semanticRoles)[number];
-
-const semanticNames: Record<SemanticRole, readonly string[]> = {
-  negative: ["negative", "destructive", "danger", "error"],
-  warning: ["warning", "caution"],
-  positive: ["positive", "success"],
-  info: ["info", "information"],
-};
-
-/** Each name that the status roles know, for example "negative" and "danger". */
-export const statusNames: readonly string[] = Object.values(semanticNames).flat();
 
 /** The palette of each shadcn/ui role. A role is empty when `toShadcn` has no palette for it. */
 export interface RoleSelection {

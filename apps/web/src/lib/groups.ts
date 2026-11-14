@@ -1,5 +1,5 @@
 import type { Config, Palette, PaletteConfig, PaletteResult } from "@color/engine";
-import { statusNames } from "./roles.ts";
+import { statusNames } from "./status.ts";
 
 // The colors of the main screen in four groups. Each palette of the config is in one group.
 
