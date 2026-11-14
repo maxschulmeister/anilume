@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { diagnosticsOf } from "./helpers.ts";
+
+const near = (result: Parameters<typeof diagnosticsOf>[0]) => diagnosticsOf(result, "distance");
 import Color from "colorjs.io";
 import { deficiencies, definePalette, fix, relate, simulate, spread, type ReferenceBase } from "../src/index.ts";
 
@@ -107,7 +110,7 @@ test("a count makes that many palettes, spread apart", () => {
     [1, 2, 3, 4, 5, 6].map((i) => [`series-${i}`, "series"]),
   );
   expect(result.palettes[0]!.scales.light!.srgb.map((step) => step.category)).toEqual(["solid", "text"]);
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
 });
 
 test("the result is repeatable", () => {
@@ -129,9 +132,8 @@ test("with deficiencies, spread keeps palettes apart for protan, deutan and trit
 
 test("palettes nearer than the minimum distance get a warning", () => {
   const result = definePalette({ palettes: { red, crimson: { hue: fix(20), chroma: fix(0.2), lightness: fix(0.6) }, blue: { color: "#0090ff" } } });
-  expect(result.warnings).toHaveLength(1);
-  expect(result.warnings[0]).toMatchObject({ type: "distance", palettes: ["red", "crimson"], minimum: 10 });
-  expect(result.warnings[0]!.distance).toBeLessThan(10);
+  expect(near(result)).toHaveLength(1);
+  expect(near(result)[0]).toMatchObject({ code: "distance", severity: "warning", palettes: ["red", "crimson"] });
 });
 
 test("bad rule values are errors", () => {
@@ -169,14 +171,14 @@ test("a palette that relates to a spread palette also counts for the distance", 
       c: { hue: fix(180), chroma: fix(0.15), lightness: fix(0.6) },
     },
   });
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
   const [, b, c] = result.palettes.map((p) => new Color("oklch", [p.solid.l, p.solid.c, p.solid.h]));
   expect(b!.deltaE2000(c!)).toBeGreaterThan(30);
 });
 
 test("an explicit full hue range is a circle, so a count does not put two palettes on the same hue", () => {
   const result = definePalette({ palettes: { s: { count: 4, hue: spread([0, 360]), chroma: fix(0.15), lightness: fix(0.6) } } });
-  expect(result.warnings).toEqual([]);
+  expect(near(result)).toEqual([]);
 });
 
 test("spread also works on chroma", () => {

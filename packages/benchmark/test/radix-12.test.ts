@@ -15,7 +15,7 @@ test.each(cases)("radix-12 gives $scale.name back from step 9 in $mode mode", ({
     shape: radix12,
     categories: radixCategories,
     context: { mode, background: radixBase.background[mode], gamut: "p3" },
-  });
+  }).steps;
   expect(scaleScore(official, steps.map((step) => step.color))).toBeLessThanOrEqual(THRESHOLD);
 });
 
@@ -36,7 +36,7 @@ test.each(backgrounds)("on $background in $mode mode, the steps keep the order o
       shape: radix12,
       categories: radixCategories,
       context: { mode, background, gamut: "p3" },
-    });
+    }).steps;
     // Steps 1 to 8 always; steps 1 to 10 when the official solid step is on the ladder.
     const count = isOrdered(lightness(scale[mode].slice(0, 10)), mode) ? 10 : 8;
     const ordered = isOrdered(steps.slice(0, count).map((step) => step.oklch[0]), mode);

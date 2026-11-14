@@ -4,19 +4,25 @@ export {
   radix12,
   radixCategories,
   sampleShape,
+  validateCategories,
   type Categories,
   type Category,
+  type Limit,
   type Shape,
   type ShapeStep,
 } from "./shape.ts";
-export { createScale, type Context, type Gamut, type ScaleOptions, type Step } from "./scale.ts";
+export { createScale, type Context, type Gamut, type ScaleIssue, type ScaleOptions, type ScaleResult, type Step } from "./scale.ts";
 export {
+  applyFix,
+  applyPatch,
   definePalette,
   fix,
   relate,
   spread,
   type Config,
-  type DistanceWarning,
+  type Diagnostic,
+  type Fix,
+  type Patch,
   type FixRule,
   type Palette,
   type PaletteConfig,
@@ -29,3 +35,4 @@ export {
 } from "./palette.ts";
 export { deficiencies, simulate, type Deficiency } from "./perception.ts";
 export { categorical, neutral, semantics } from "./presets.ts";
+export { contrast, type ContrastModel } from "./contrast.ts";

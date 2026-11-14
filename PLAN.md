@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: in progress. Phases 0 to 4 are done.
+Status: in progress. Phases 0 to 5 are done.
 
 ## Goal
 
@@ -139,6 +139,16 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 5
+
+- A category can have contrast limits: `{ against: "page" | category, min, model: "wcag" | "apca" }` (`"page"` is the page background; the name avoids a clash with the Radix category `background`). A limit against a category applies to each of its steps in the same palette; with no such steps in the shape, it has nothing to check. Limits are checked at entry (known category, not its own, known model, min of 0 or more). Each step carries its contrast to the background in both models. The Radix categories require WCAG 4.5 for text against the background; Radix orange and yellow step 11 (4.37 and 4.43 on white) get a small correction.
+- Corrections, in priority: (1) contrast limits, by the smallest lightness change: 64 samples find where all limits of the step pass (also inside the range), and a binary search refines the edge; limits against the background only move a step away from the background. The solid step goes first, and the other solid steps keep their lightness gap to it; then limits against the background, then limits against categories. (2) The order of the steps outside the solid category; the steps after an override follow it. An order move keeps the limits of the step; where no ordered lightness meets them, the step stays and an `order` diagnostic reports it. Contrast and order passes repeat until nothing moves (at most 4 rounds), because an order move can change the contrast of a limit against the moved step. A correction first stays on its own side of the steps it is measured against, and of the page background; it crosses them only when nothing passes there. (3) Nearness to the ladder: a last pass moves each corrected step back toward its ladder color, as far as its limits, the order and every passing limit allow; a step that gets back to the ladder has no diagnostic. The solid steps stay together. Contrast is measured against the background as shown: mapped into the gamut, not rounded.
+- The input solid stays by default (`adjust: false`). Overrides (`overrides: { light: { "12": "#101010" } }`, by step number in the shape) stay as given when other inputs change; they are checked but not corrected.
+- Diagnostics: `contrast` (limits fail: input kept, override, or unreachable; an error in strict mode), `adjusted` (a correction moved a step, or another step's limits hold it away from the ladder; the steps that moved with it are listed in `moved`), `order`, `distance`. Every step that a correction moved is covered by a diagnostic; tests check this. One diagnostic covers both gamuts, with the union of the failing limits and the smallest contrast of each. Each has a one-step fix: a list of patches (`{ path, value }`); `applyFix` applies them. A lowered limit takes the smaller contrast of the ladder color at the time of the correction and at the end; a second run of the palette's scales with the lowered limits checks that the finding goes away, and lowers further if not (at last to 0). When several fixes set the same number, each takes the smallest. Guarantee: each fix removes its own diagnostic. A lowered limit is checked by a second run of the palette's scales; limits of other categories that still hold the step join the fix; a shared value is used only when the check passes with it. Removing an override or setting `adjust` is offered only when a check run shows that it helps; a fix can also remove an override and lower the limits that then hold the step. A fuzz of 150 random configs (1 to 3 extra limits, a second palette, adjust, overrides, custom backgrounds; 1253 fixes) found no fix that leaves its diagnostic and no moved step without a diagnostic. Applying all fixes at once usually clears all diagnostics; when it does not, the remaining diagnostics have their own fixes. The distance fix frees the hue of a palette with a fixed hue or a color shorthand (keeping its chroma and lightness); for two grays, or when no palette can move, it lowers the minimum.
+- The check test covers more than 1000 declared pairs over the 29 Radix solids, two backgrounds, both modes and both gamuts, and matches each failing pair to a diagnostic for that limit.
+- Not reported: an order move whose cause is neither a correction nor an override (a ladder that is out of order by itself). It is unlikely; the step keeps its limits.
+- Note for phase 6: `applyPatch` creates objects, not arrays, for index keys on a missing path, and a removal by index shifts later indexes. Current fixes do not do this.
 
 ## Facts from phase 4
 
