@@ -13,6 +13,9 @@ import { useApp } from "@/components/app-context";
 import { useCopy } from "@/hooks/use-copy";
 import { useMedia } from "@/hooks/use-media";
 
+/** The link is also in the address bar. */
+const copyFailed = "Copy failed. Use the address bar.";
+
 interface HeaderProps {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -45,15 +48,26 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
   // Undo, redo, the settings and the link go into one menu when the bar is narrow.
   const hasRoom = useMedia("(min-width: 48rem)");
   const hasSettingsRoom = useMedia("(min-width: 22.5rem)");
+  const hasSettingsLabel = useMedia("(min-width: 64rem)");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   // The button that opened the settings gets the focus back when the steps editor closes.
   const settingsButton = useRef<HTMLButtonElement>(null);
   const openSettingsAfterMenu = useRef(false);
-  const { isCopied, copy } = useCopy();
+  const { isCopied, hasFailed, copy } = useCopy();
 
   const settings = (
-    <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] gap-0 p-0">
+    <PopoverContent
+      align="end"
+      aria-label="Settings"
+      className="w-80 max-w-[calc(100vw-2rem)] gap-0 p-0"
+      onCloseAutoFocus={(event) => {
+        // Without the settings button, the settings open from the menu. Then the focus goes back to the menu button.
+        if (hasSettingsRoom) return;
+        event.preventDefault();
+        settingsButton.current?.focus();
+      }}
+    >
       <Settings
         onStartOver={() => {
           onStartOver();
@@ -65,6 +79,14 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
         }}
       />
     </PopoverContent>
+  );
+
+  const moreButton = (
+    <DropdownMenuTrigger asChild>
+      <Button ref={hasSettingsRoom ? undefined : settingsButton} variant="ghost" size="icon" aria-label="More actions">
+        <EllipsisIcon aria-hidden="true" />
+      </Button>
+    </DropdownMenuTrigger>
   );
 
   return (
@@ -98,29 +120,16 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           {hasSettingsRoom && (
             <PopoverTrigger asChild>
-              <Button ref={settingsButton} variant="ghost" size="icon" aria-label="Settings">
+              <Button ref={settingsButton} variant="ghost" size={hasSettingsLabel ? "default" : "icon"} aria-label={hasSettingsLabel ? undefined : "Settings"}>
                 <Settings2Icon aria-hidden="true" />
+                {hasSettingsLabel && "Settings"}
               </Button>
             </PopoverTrigger>
           )}
           {!hasRoom && (
             <DropdownMenu>
-              {hasSettingsRoom ? (
-                <DropdownMenuTrigger asChild>
-                <Button ref={hasSettingsRoom ? undefined : settingsButton} variant="ghost" size="icon" aria-label="More actions">
-                  <EllipsisIcon aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              ) : (
-                // Without room for the settings button, the settings open from the menu, next to it.
-                <PopoverAnchor asChild>
-                  <DropdownMenuTrigger asChild>
-                <Button ref={hasSettingsRoom ? undefined : settingsButton} variant="ghost" size="icon" aria-label="More actions">
-                  <EllipsisIcon aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-                </PopoverAnchor>
-              )}
+              {/* Without room for the settings button, the settings open from the menu, next to it. */}
+              {hasSettingsRoom ? moreButton : <PopoverAnchor asChild>{moreButton}</PopoverAnchor>}
               <DropdownMenuContent
                 align="end"
                 className="w-auto"
@@ -155,14 +164,14 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
                   }}
                 >
                   <LinkIcon aria-hidden="true" />
-                  <span aria-live="polite">{isCopied ? "Link copied" : "Copy link"}</span>
+                  <span aria-live="polite">{isCopied ? "Link copied" : hasFailed ? copyFailed : "Copy link"}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
           {settings}
         </Popover>
-        {hasRoom && <CopyButton variant="ghost" icon={LinkIcon} label="Copy link" text={shareLink} />}
+        {hasRoom && <CopyButton variant="ghost" icon={LinkIcon} label="Copy link" failed={copyFailed} text={shareLink} />}
         <ExportDialog />
         <StepsEditor open={stepsOpen} onOpenChange={setStepsOpen} returnFocus={settingsButton} />
       </div>

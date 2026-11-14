@@ -1,24 +1,12 @@
 import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type ShadcnRoles, type Step } from "@color/engine";
 import Color from "colorjs.io";
 import { MAX_CHART_COUNT } from "./edits.ts";
+import { semanticNames, semanticRoles, type SemanticRole } from "./status.ts";
 
 // The preview and the shadcn/ui export need to know which palette does which job.
 // The mapping follows `toShadcn` of the engine, and the user can choose a palette for each role.
 // The preview never fails: a missing category falls back to the step nearest to its Radix position,
 // a missing palette to the next best one.
-
-export const semanticRoles = ["negative", "warning", "positive", "info"] as const;
-export type SemanticRole = (typeof semanticRoles)[number];
-
-const semanticNames: Record<SemanticRole, readonly string[]> = {
-  negative: ["negative", "destructive", "danger", "error"],
-  warning: ["warning", "caution"],
-  positive: ["positive", "success"],
-  info: ["info", "information"],
-};
-
-/** Each name that the status roles know, for example "negative" and "danger". */
-export const statusNames: readonly string[] = Object.values(semanticNames).flat();
 
 /** The palette of each shadcn/ui role. A role is empty when `toShadcn` has no palette for it. */
 export interface RoleSelection {
@@ -141,6 +129,9 @@ export function pickStep(steps: readonly Step[], category: string, which: Which)
   const target = fallbackPosition(category, which);
   return steps.reduce((best, step) => (Math.abs(step.position - target) < Math.abs(best.position - target) ? step : best));
 }
+
+/** The index of the main step (the first solid step) in a scale. -1 when the scale has no steps. */
+export const mainStepIndex = (steps: readonly Step[]): number => (steps.length === 0 ? -1 : steps.indexOf(pickStep(steps, "solid", "first")));
 
 /** WCAG 2 contrast ratio of two sRGB hex colors. */
 const wcag = (a: string, b: string) => contrast(new Color(a), new Color(b), "wcag");

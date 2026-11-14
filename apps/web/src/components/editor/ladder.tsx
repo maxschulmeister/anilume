@@ -1,8 +1,9 @@
-import { sampleShape, type Category } from "@color/engine";
+import type { Category } from "@color/engine";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { useApp } from "@/components/app-context";
 import { LADDER_STEPS } from "@/lib/defaults";
-import { categoriesOf, moveCategory, shapeOf, type RangePart } from "@/lib/edits";
+import { categoriesOf, moveCategory, type RangePart } from "@/lib/edits";
+import { sharedSteps } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 /** The steps of the neutral palette of the app: the fitted ladder itself. */
@@ -146,10 +147,7 @@ function Lane({ name, category, steps, isSelected, onSelect }: LaneProps) {
 export function Ladder({ selected, onSelect }: { selected: string | null; onSelect: (name: string) => void }) {
   const { config } = useApp();
   const categories = categoriesOf(config);
-  const shape = shapeOf(config);
-  const sampled = Object.keys(categories).some((name) => (shape[name] ?? 0) > 0)
-    ? sampleShape(Object.fromEntries(Object.entries(shape).filter(([name]) => categories[name])), categories)
-    : [];
+  const sampled = sharedSteps(config);
 
   return (
     <div className="grid grid-cols-[6.75rem_1fr] items-center gap-x-2 gap-y-1">

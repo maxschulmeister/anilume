@@ -1,5 +1,5 @@
 import type { Config, Palette, PaletteConfig, PaletteResult } from "@color/engine";
-import { statusNames } from "./roles.ts";
+import { statusNames } from "./status.ts";
 
 // The colors of the main screen in four groups. Each palette of the config is in one group.
 
@@ -10,6 +10,8 @@ export interface ColorRow {
   /** One palette, or one for each member of a count. Empty before the first result. */
   readonly palettes: readonly Palette[];
 }
+
+export type GroupName = "colors" | "gray" | "status" | "charts";
 
 export interface ColorGroups {
   readonly colors: readonly ColorRow[];
@@ -34,17 +36,16 @@ function looksGray(palette: PaletteConfig): boolean {
 /**
  * Sorts the palettes into groups. Chart colors: each palette with a count. Status: the names that the status roles know.
  * Gray: a palette without an exact value that the engine makes gray. Colors: the others, with "brand" first.
+ * `pinned`: rows that stay in a group, for example while the color picker of the row is open.
  */
-export function groupColors(config: Config, result: PaletteResult | null): ColorGroups {
-  const groups = { colors: [] as ColorRow[], gray: [] as ColorRow[], status: [] as ColorRow[], charts: [] as ColorRow[] };
+export function groupColors(config: Config, result: PaletteResult | null, pinned: Readonly<Partial<Record<string, GroupName>>> = {}): ColorGroups {
+  const groups: Record<GroupName, ColorRow[]> = { colors: [], gray: [], status: [], charts: [] };
   for (const [name, palette] of Object.entries(config.palettes)) {
     const palettes = result?.palettes.filter((p) => p.source === name) ?? [];
-    const row = { name, config: palette, palettes };
     const isGray = palette.color === undefined && (palettes[0] ? palettes[0].kind === "gray" : looksGray(palette));
-    if (palette.count !== undefined) groups.charts.push(row);
-    else if (statusNames.includes(name)) groups.status.push(row);
-    else if (isGray) groups.gray.push(row);
-    else groups.colors.push(row);
+    const group: GroupName =
+      pinned[name] ?? (palette.count !== undefined ? "charts" : statusNames.includes(name) ? "status" : isGray ? "gray" : "colors");
+    groups[group].push({ name, config: palette, palettes });
   }
   groups.colors.sort((a, b) => Number(b.name === "brand") - Number(a.name === "brand"));
   return groups;

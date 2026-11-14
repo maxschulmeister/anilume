@@ -57,8 +57,8 @@ export function App({ link, onLinkChange }: AppProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // A text field has its own undo.
-      if (!(event.metaKey || event.ctrlKey) || isTextField(event.target)) return;
+      // A text field has its own undo. A dialog covers the colors, so an undo there would change what the user does not see.
+      if (!(event.metaKey || event.ctrlKey) || isTextField(event.target) || document.querySelector('[data-slot="dialog-content"]')) return;
       const key = event.key.toLowerCase();
       if (key !== "z" && key !== "y") return;
       event.preventDefault();
@@ -120,7 +120,8 @@ export function App({ link, onLinkChange }: AppProps) {
         <main id="main" tabIndex={-1} className="outline-none">
           {isWide ? (
             <div className="grid grid-cols-[30rem_minmax(0,1fr)]">
-              <section aria-label="Your colors" className={`${column} border-r`}>
+              {/* The space of the scroll bar is kept, so that the strips do not move when the list gets longer. */}
+              <section aria-label="Your colors" className={`${column} border-r [scrollbar-gutter:stable]`}>
                 {colors}
               </section>
               <section aria-label="Preview" className={`${column} p-6`}>
