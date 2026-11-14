@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { parseHex } from "@/lib/hex";
+import { parseHex, typedHex } from "@/lib/hex";
 import { cn } from "@/lib/utils";
 
 interface ColorPickerProps {
@@ -15,12 +15,17 @@ interface ColorPickerProps {
   readonly className?: string;
 }
 
-/** A text field for a hex value. A valid value applies at once. */
+/** A text field for a hex value. A value with 6 digits applies at once; a value with 3 digits applies when the user leaves the field. */
 export function HexField({ label, value, onChange, className }: { label: string } & ColorPickerProps) {
   const id = useId();
   // The text while the field has the focus. Null: the field shows the value.
   const [draft, setDraft] = useState<string | null>(null);
   const isInvalid = draft !== null && draft.trim() !== "" && parseHex(draft) === undefined;
+  const commit = () => {
+    const hex = draft === null ? undefined : parseHex(draft);
+    if (hex && hex !== value) onChange(hex);
+    setDraft(null);
+  };
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <div className="flex items-center gap-2">
@@ -37,11 +42,12 @@ export function HexField({ label, value, onChange, className }: { label: string 
           aria-describedby={isInvalid ? `${id}-hint` : undefined}
           onChange={(event) => {
             setDraft(event.target.value);
-            const hex = parseHex(event.target.value);
+            const hex = typedHex(event.target.value);
             if (hex) onChange(hex);
           }}
-          onBlur={() => setDraft(null)}
-          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+          onBlur={commit}
+          // Enter applies the value. The focus stays in the field, so that it does not go to the page.
+          onKeyDown={(event) => event.key === "Enter" && commit()}
         />
       </div>
       {isInvalid && (
@@ -104,7 +110,19 @@ export function ColorControl({ label, text, hint, swatch, value, onChange, onOpe
       ) : (
         trigger
       )}
-      <PopoverContent aria-label={label} align={align} className="w-60 p-3">
+      <PopoverContent
+        aria-label={label}
+        align={align}
+        className="w-60 p-3"
+        // The hex field gets the focus with its text selected, so that a user can type or paste a value at once.
+        onOpenAutoFocus={(event) => {
+          const field = (event.currentTarget as HTMLElement).querySelector("input");
+          if (!field) return;
+          event.preventDefault();
+          field.focus();
+          field.select();
+        }}
+      >
         <ColorPicker value={value} onChange={onChange} />
       </PopoverContent>
     </Popover>

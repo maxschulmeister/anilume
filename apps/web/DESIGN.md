@@ -121,13 +121,13 @@ The left column has four groups. Each group has a heading, and on the same line 
 
 - Line 1: the name. On the right: the color control, then a button that opens the details.
 - Line 2: the strip. One swatch for each step, in one bar. Each swatch is a button.
-- The color control is a small swatch with a value. For an exact color, the value is the hex value. For other colors it says "Auto" or "Follows brand", with a tooltip that says how the app selects the color. A click opens a color picker with a hex field. A selection there makes the color exact.
+- The color control is a small swatch with a value. For an exact color, the value is the hex value. For other colors it says "Auto" or "Follows brand", with a tooltip that says how the app selects the color. A click opens a color picker with a hex field. The hex field has the focus with its text selected, so that a user can type or paste a value at once. A value applies when it has 6 digits (3 digits apply when the user leaves the field: "#0b0" can be the start of "#0b0d10"). A selection there makes the color exact.
 - A strip is one stop for the Tab key. The arrow keys move between its swatches.
 - A color with a count shows one strip with the main color of each member (for example 5 swatches for 5 chart colors), not one row for each member.
 
 ### A swatch
 
-- Pointer above it, or focus: the step number and the hex value.
+- Pointer above it, or focus: the step number and the hex value, and what its mark means ("has an issue", "set by hand").
 - A click opens a small panel:
   - The name and step, and what the step is for: "brand 9 · Solid".
   - The hex value with a copy button. The OKLCH value with a copy button.
@@ -152,7 +152,7 @@ One switch for light and dark. It sets three things together: the strips, the pr
 
 - The header shows "No issues" with a check mark, or "2 issues" in the warning color. The count is the number of items in the list.
 - A click opens a list. Each item has a short title in the words of the vocabulary, the place (color, step, mode), the message, and its fix button.
-- "Colors too similar" is one item for all pairs. It lists the pairs and has one fix button for each different fix.
+- "Colors too similar" is one item for all pairs. It lists the pairs ("brand and accent are hard to tell apart.", without the numbers of the difference) and has one fix button for each different fix.
 - Notes ("Adjusted for contrast") are not problems. They are in the same list in a closed part, with a count. A note says what the app changed and why. It has no button: a note is information, and its engine fix (a lower contrast target) is not what a user wants after the selection of a target.
 - A fix waits while the engine calculates, as now.
 
@@ -217,7 +217,7 @@ A reviewer checks these in a browser at 1440 px, 1024 px and 390 px, in light an
    7. See the dark mode.
    8. Change the dark background.
    9. Set one step by hand, and reset it.
-   10. Find a problem and correct it (for example, set a brand color with low contrast and "Text contrast" to AAA).
+   10. Find a problem and correct it (for example, set step 11 of the brand color by hand to a light color: the header shows "1 issue", and its fix is "Reset step 11"). A brand color with low contrast and "Text contrast" AAA gives no problem: the app adjusts the steps and shows notes.
    11. Copy the Tailwind code.
 4. A change shows in the strips and in the preview without a page change.
 5. `bun run test`, `bun run typecheck` and the build pass. The browser shows no errors.

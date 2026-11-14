@@ -93,5 +93,6 @@ export function issueMessage(diagnostic: Diagnostic): string {
     .replace(/against "([^"]+)"/g, (_, category: string) => `against ${groupName(category)}`)
     .replace(/\(of "([^"]+)"\)/g, (_, category: string) => `(a target of ${groupName(category)})`)
     .replace(/"([^"]+)"/g, "$1")
-    .replace(/: distance /, ": difference ");
+    // The numbers of the difference mean nothing to a designer. The steps editor has the minimum.
+    .replace(/: distance [\d.]+, minimum [\d.]+\.$/, ".");
 }

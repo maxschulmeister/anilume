@@ -5,3 +5,8 @@ export function parseHex(text: string): string | undefined {
   const digits = match[1]!.toLowerCase();
   return `#${digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits}`;
 }
+
+/** A hex color while the user types: only 6 digits count. 3 digits can be the start of a longer value ("#0b0" of "#0b0d10"). */
+export function typedHex(text: string): string | undefined {
+  return /^#?[0-9a-f]{6}$/i.test(text.trim()) ? parseHex(text) : undefined;
+}

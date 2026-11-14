@@ -22,7 +22,8 @@ export function sourceHint(palette: PaletteConfig): string | undefined {
   const source = colorSource(palette);
   if (source.kind === "exact") return undefined;
   if (source.kind === "follow") return `The app makes it from ${source.palette}.`;
-  return palette.hue?.rule === "spread" ? "The app selects a hue that is far from your other colors." : "The app selects the steps of this color.";
+  if (palette.hue?.rule !== "spread") return "The app selects the steps of this color.";
+  return palette.count === undefined ? "The app selects a hue that is far from your other colors." : "The app selects hues that are far from each other.";
 }
 
 /** "3", "3 and 4", "3, 4 and 5". */

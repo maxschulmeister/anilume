@@ -139,7 +139,7 @@ test("step order and similar colors have a message in the words of a designer", 
   expect(messages(order, "order")).toContainEqual(
     expect.stringMatching(pattern(String.raw`Stays nearer to the background than step \d+, because its contrast targets do not pass there\.`)),
   );
-  expect(messages(similar, "distance")).toEqual([expect.stringMatching(pattern(String.raw`brand and accent are hard to tell apart: difference NUMBER, minimum 10\.`))]);
+  expect(messages(similar, "distance")).toEqual(["brand and accent are hard to tell apart."]);
 });
 
 test("no message has a word of the engine", () => {

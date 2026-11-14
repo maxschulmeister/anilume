@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 9 are done. Phase 10 (a simple web app) is built; the review of the owner is open. The owner's real project is open (definition of done, item 4).
+Status: phases 0 to 11 are built. Phase 10 (a simple web app) has the approval of the council; phase 11 (colors that a designer expects) is in review. Open: the review of the owner, and the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -188,6 +188,8 @@ The web app is one screen, as `apps/web/DESIGN.md` tells. The first design showe
   - Speed: a swatch is memoized and gets its values as props; its panel mounts when it opens. The engine state changes only when the pending flag changes, and `useMedia` keeps its subscribe function. A 40-move drag in the brand color picker (production build, headless Chromium, the two builds in turn, three runs each): main thread time for each move from 141–153 ms to 66–69 ms, script time from 95–103 ms to 27–29 ms. `matchMedia` calls during 10 moves: from 6141 to 0.
   - The legend has the step numbers. The names are 10.5 px; when a name is wider than its steps (below about 430 px of column width), the names go on two lines. The left column keeps the space of its scroll bar.
 - **Open.** Some texts of the example interface are below 4.5:1 with the default colors (status text on tinted surfaces 4.1 to 4.4, the "Remove member" button 3.4 in light). They are the colors of the user, as before; the engine limits are against the page only.
+- Second usability test (a new first-time designer, a dark orange brand): each of the 12 goals reached, 1 wrong attempt. Fixed after it: a hex field applied each valid value while the user typed, so `#0b0d10` showed for some seconds as the bright green `#0b0`; now a value applies with 6 digits, and 3 digits apply with Enter or when the user leaves the field. The color picker opens with the focus in the hex field and its text selected, so that a click and then a typed value works. The message of similar colors has no numbers. The tooltip of a swatch says what its mark means. The color control of an exact color shows that color, also when its main step is set by hand.
+- The council approved (Opus 8/10, GPT Sol 9/10). Known limit: some text of the example interface is below AA with the default colors (status text on tinted surfaces, 3.4 to 4.4), because the default contrast target of text is against the page only.
 
 ## Facts from phase 9
 

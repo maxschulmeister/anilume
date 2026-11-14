@@ -12,5 +12,6 @@ export default defineConfig({
   server: { host: true },
   preview: { host: true },
   worker: { format: "es" },
-  test: { name: "web" },
+  // Some tests run the engine, which is slow (about 1 s for the default colors), and the projects run in parallel.
+  test: { name: "web", testTimeout: 30_000 },
 });
