@@ -14,18 +14,17 @@ interface ColorPickerProps {
   readonly className?: string;
 }
 
-/** A color area, a hue slider and a hex field. */
-export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
+/** A text field for a hex value. A valid value applies at once. */
+export function HexField({ label, value, onChange, className }: { label: string } & ColorPickerProps) {
   const id = useId();
   // The text while the field has the focus. Null: the field shows the value.
   const [draft, setDraft] = useState<string | null>(null);
   const isInvalid = draft !== null && draft.trim() !== "" && parseHex(draft) === undefined;
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
-      <HexColorPicker color={value} onChange={onChange} className="color-picker" />
+    <div className={cn("flex flex-col gap-1", className)}>
       <div className="flex items-center gap-2">
-        <Label htmlFor={id} className="w-8 shrink-0 text-xs text-muted-foreground">
-          Hex
+        <Label htmlFor={id} className="shrink-0 text-xs text-muted-foreground">
+          {label}
         </Label>
         <Input
           id={id}
@@ -49,6 +48,16 @@ export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
           Enter a hex value, for example #3d63dd.
         </p>
       )}
+    </div>
+  );
+}
+
+/** A color area, a hue slider and a hex field. */
+export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      <HexColorPicker color={value} onChange={onChange} className="color-picker" />
+      <HexField label="Hex" value={value} onChange={onChange} />
     </div>
   );
 }
@@ -78,7 +87,7 @@ export function ColorControl({ label, text, swatch, value, onChange, align = "en
             className="size-4 shrink-0 rounded-sm outline -outline-offset-1 outline-black/15 dark:outline-white/15"
             style={{ background: swatch ?? "transparent" }}
           />
-          <span className={cn("tabular-nums", text.startsWith("#") && "font-mono text-xs uppercase")}>{text}</span>
+          <span className={cn("tabular-nums", text.startsWith("#") && "font-mono text-xs")}>{text}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align={align} className="w-60 p-3">

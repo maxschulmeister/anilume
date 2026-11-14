@@ -1,6 +1,6 @@
 import type { Diagnostic, Palette, Step } from "@color/engine";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useState } from "react";
+import { HexColorPicker } from "react-colorful";
 import { useApp } from "@/components/app-context";
 import { FixButton } from "@/components/issues";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useCopy } from "@/hooks/use-copy";
 import { useGamut } from "@/hooks/use-media";
 import { setOverride } from "@/lib/edits";
+import { parseHex } from "@/lib/hex";
 import { isProblem, issueMessage, issueTitle, stepIssues } from "@/lib/issues";
 import { groupLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { ColorPicker } from "./color-picker";
+import { HexField } from "./color-picker";
 
 /** A value in a mono font with a button that copies it. */
 function CopyValue({ label, value }: { label: string; value: string }) {
@@ -44,7 +45,6 @@ interface SwatchProps {
 export function Swatch({ source, palette, index, canEdit, className }: SwatchProps) {
   const { result, config, mode, update } = useApp();
   const gamut = useGamut();
-  const [editing, setEditing] = useState(false);
   const scales = palette.scales[mode];
   const step: Step | undefined = scales?.srgb[index];
   if (!scales || !step) return null;
@@ -54,6 +54,7 @@ export function Swatch({ source, palette, index, canEdit, className }: SwatchPro
   const hasProblem = issues.some(isProblem);
   const isSetByHand = step.source === "override";
   const handColor = config.palettes[source]?.overrides?.[mode]?.[String(number)];
+  const handHex = handColor === undefined ? undefined : parseHex(handColor);
   // A mark in black or white, whichever shows on the swatch.
   const ink = step.oklch[0] > 0.65 ? "bg-black" : "bg-white";
   const name = `${palette.name} ${number}`;
@@ -61,14 +62,19 @@ export function Swatch({ source, palette, index, canEdit, className }: SwatchPro
   const setStep = (color: string | undefined) => update((c) => setOverride(c, source, mode, number, color), `override:${source}:${mode}:${number}`);
 
   return (
-    <Popover onOpenChange={(open) => !open && setEditing(false)}>
+    <Popover>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             <button
               type="button"
               aria-label={`${name}, ${step.color}${state ? `, ${state}` : ""}`}
-              className={cn("relative h-full min-w-0 flex-1 focus-visible:z-10", className)}
+              // The focus ring has a dark and a light part, so that it shows on each color.
+              className={cn(
+                "relative h-full min-w-0 flex-1",
+                "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--background)]",
+                className,
+              )}
               style={{ background: shown }}
             >
               {hasProblem && <span aria-hidden="true" className={cn("absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-warning-9", ink)} />}
@@ -105,29 +111,19 @@ export function Swatch({ source, palette, index, canEdit, className }: SwatchPro
             <FixButton diagnostic={diagnostic} />
           </div>
         ))}
-        {canEdit &&
-          (handColor !== undefined || editing ? (
-            <div className="flex flex-col gap-2 border-t pt-3">
-              <ColorPicker value={handColor && /^#[0-9a-f]{6}$/i.test(handColor) ? handColor : step.color} onChange={(hex) => setStep(hex)} />
-              {handColor !== undefined && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  onClick={() => {
-                    setStep(undefined);
-                    setEditing(false);
-                  }}
-                >
+        {canEdit && (
+          <div className="flex flex-col gap-2 border-t pt-3">
+            <HexField label="Edit this step" value={handHex ?? step.color} onChange={setStep} />
+            {handColor !== undefined && (
+              <>
+                <HexColorPicker color={handHex ?? step.color} onChange={setStep} className="color-picker" />
+                <Button variant="outline" size="sm" className="self-start" onClick={() => setStep(undefined)}>
                   Reset step
                 </Button>
-              )}
-            </div>
-          ) : (
-            <Button variant="outline" size="sm" className="self-start" onClick={() => setEditing(true)}>
-              Edit this step
-            </Button>
-          ))}
+              </>
+            )}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

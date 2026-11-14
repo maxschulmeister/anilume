@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { fixLabel, issueMessage, issueTitle, splitIssues } from "@/lib/issues";
 
 /** Where an issue is: the colors, the step and the mode. */
-export function issuePlace(diagnostic: Diagnostic): string {
+function issuePlace(diagnostic: Diagnostic): string {
   return [
     diagnostic.palettes.join(" and "),
     diagnostic.step === undefined ? undefined : `step ${diagnostic.step}`,
@@ -67,7 +67,13 @@ export function Issues() {
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className={problems.length > 0 ? "text-warning-11" : "text-muted-foreground"}>
           {problems.length === 0 ? <CircleCheckIcon aria-hidden="true" className="text-positive-11" /> : <TriangleAlertIcon aria-hidden="true" />}
-          {label}
+          {/* On a very narrow screen only the icon and the number show. */}
+          <span className="max-[22.5rem]:sr-only">{label}</span>
+          {problems.length > 0 && (
+            <span aria-hidden="true" className="tabular-nums min-[22.5rem]:hidden">
+              {problems.length}
+            </span>
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[min(36rem,calc(100dvh-5rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0">

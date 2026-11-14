@@ -93,7 +93,7 @@ export function App({ link, onLinkChange }: AppProps) {
         />
         {linkProblem && (
           <Notice
-            title="The link is damaged."
+            title="The link does not open."
             action={
               <Button variant="outline" size="sm" onClick={dismissLinkProblem}>
                 Close message

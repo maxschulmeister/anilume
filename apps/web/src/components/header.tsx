@@ -44,6 +44,7 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
   const isMac = navigator.platform.startsWith("Mac");
   // Undo, redo, the settings and the link go into one menu when the bar is narrow.
   const hasRoom = useMedia("(min-width: 48rem)");
+  const hasSettingsRoom = useMedia("(min-width: 22.5rem)");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   // The button that opened the settings gets the focus back when the steps editor closes.
@@ -71,7 +72,7 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
       <h1 className="mr-2 text-base font-semibold tracking-tight">Color</h1>
       <Issues />
       {/* The region is always there, so that a screen reader tells each change. */}
-      <p role="status" className="flex size-6 items-center justify-center text-muted-foreground">
+      <p role="status" className="flex items-center text-muted-foreground">
         {isPending && (
           <>
             <LoaderCircleIcon aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
@@ -95,64 +96,71 @@ export function Header({ canUndo, canRedo, onUndo, onRedo, onStartOver, shareLin
           {dark ? <MoonIcon aria-hidden="true" /> : <SunIcon aria-hidden="true" />}
         </IconButton>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
-          {hasRoom ? (
-            <>
-              <PopoverTrigger asChild>
-                <Button ref={settingsButton} variant="ghost" size="icon" aria-label="Settings">
-                  <Settings2Icon aria-hidden="true" />
+          {hasSettingsRoom && (
+            <PopoverTrigger asChild>
+              <Button ref={settingsButton} variant="ghost" size="icon" aria-label="Settings">
+                <Settings2Icon aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+          )}
+          {!hasRoom && (
+            <DropdownMenu>
+              {hasSettingsRoom ? (
+                <DropdownMenuTrigger asChild>
+                <Button ref={hasSettingsRoom ? undefined : settingsButton} variant="ghost" size="icon" aria-label="More actions">
+                  <EllipsisIcon aria-hidden="true" />
                 </Button>
-              </PopoverTrigger>
-              {settings}
-            </>
-          ) : (
-            <>
-              <DropdownMenu>
+              </DropdownMenuTrigger>
+              ) : (
+                // Without room for the settings button, the settings open from the menu, next to it.
                 <PopoverAnchor asChild>
                   <DropdownMenuTrigger asChild>
-                    <Button ref={settingsButton} variant="ghost" size="icon" aria-label="More actions">
-                      <EllipsisIcon aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
+                <Button ref={hasSettingsRoom ? undefined : settingsButton} variant="ghost" size="icon" aria-label="More actions">
+                  <EllipsisIcon aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
                 </PopoverAnchor>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-auto"
-                  onCloseAutoFocus={(event) => {
-                    // The settings open after the menu closes, and take the focus.
-                    if (!openSettingsAfterMenu.current) return;
-                    openSettingsAfterMenu.current = false;
-                    event.preventDefault();
-                    setSettingsOpen(true);
-                  }}
-                >
-                  <DropdownMenuItem disabled={!canUndo} onSelect={onUndo}>
-                    <Undo2Icon aria-hidden="true" />
-                    Undo
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={!canRedo} onSelect={onRedo}>
-                    <Redo2Icon aria-hidden="true" />
-                    Redo
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
+              )}
+              <DropdownMenuContent
+                align="end"
+                className="w-auto"
+                onCloseAutoFocus={(event) => {
+                  // The settings open after the menu closes, and take the focus.
+                  if (!openSettingsAfterMenu.current) return;
+                  openSettingsAfterMenu.current = false;
+                  event.preventDefault();
+                  setSettingsOpen(true);
+                }}
+              >
+                <DropdownMenuItem disabled={!canUndo} onSelect={onUndo}>
+                  <Undo2Icon aria-hidden="true" />
+                  Undo
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!canRedo} onSelect={onRedo}>
+                  <Redo2Icon aria-hidden="true" />
+                  Redo
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {!hasSettingsRoom && (
                   <DropdownMenuItem onSelect={() => (openSettingsAfterMenu.current = true)}>
                     <Settings2Icon aria-hidden="true" />
                     Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={(event) => {
-                      // The menu stays open, so that it can show that the link is copied.
-                      event.preventDefault();
-                      void copy(shareLink());
-                    }}
-                  >
-                    <LinkIcon aria-hidden="true" />
-                    <span aria-live="polite">{isCopied ? "Link copied" : "Copy link"}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {settings}
-            </>
+                )}
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    // The menu stays open, so that it can show that the link is copied.
+                    event.preventDefault();
+                    void copy(shareLink());
+                  }}
+                >
+                  <LinkIcon aria-hidden="true" />
+                  <span aria-live="polite">{isCopied ? "Link copied" : "Copy link"}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
+          {settings}
         </Popover>
         {hasRoom && <CopyButton variant="ghost" icon={LinkIcon} label="Copy link" text={shareLink} />}
         <ExportDialog />
