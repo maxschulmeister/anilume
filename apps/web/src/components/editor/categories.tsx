@@ -169,7 +169,7 @@ export function Categories() {
       description={`A category is a range on the ladder with a main point. Drag the ends of a range or its main point, or use the arrow keys. The palettes have ${total} steps.`}
     >
       <Ladder selected={current} onSelect={setSelected} />
-      {current !== null && <CategoryDetails key={current} name={current} category={categories[current]!} onRenamed={setSelected} />}
+      {current !== null && <CategoryDetails name={current} category={categories[current]!} onRenamed={setSelected} />}
       <AddCategory onAdded={setSelected} />
     </Section>
   );

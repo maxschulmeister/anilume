@@ -27,7 +27,11 @@ export interface RoleSelection {
   readonly moreCharts: readonly Palette[];
 }
 
-export type Role = "primary" | "neutral" | "destructive";
+/** The shadcn/ui roles with one palette each. */
+export const singleRoles = ["primary", "neutral", "destructive"] as const;
+export type Role = (typeof singleRoles)[number];
+/** shadcn/ui has --chart-1 to --chart-5. */
+export const CHART_COUNT = 5;
 
 const MAX_CHARTS = 10;
 const modes = ["light", "dark"] as const;
@@ -52,7 +56,7 @@ export function selectRoles(result: PaletteResult, choice: ShadcnRoles = {}): Ro
   const free = colors.filter((p) => p !== primary && p !== destructive);
   const counted = free.filter((p) => p.name !== p.source);
   const ordered = [...counted, ...free.filter((p) => p.name === p.source)];
-  return { primary, neutral, destructive, charts: ordered.slice(0, 5), moreCharts: ordered.slice(5, Math.min(MAX_CHARTS, counted.length)) };
+  return { primary, neutral, destructive, charts: ordered.slice(0, CHART_COUNT), moreCharts: ordered.slice(CHART_COUNT, Math.min(MAX_CHARTS, counted.length)) };
 }
 
 /** The roles for `toShadcn`. For an empty role, `toShadcn` gives its message. */
@@ -81,9 +85,9 @@ export function chooseChart(result: PaletteResult, choice: ShadcnRoles, index: n
   return charts.join() === names(selectRoles(result, rest)).join() ? rest : { ...rest, charts };
 }
 
-/** Follows the new name of a palette. The palettes of a count have the name of their source and a number. */
-export function renameRoles(choice: ShadcnRoles, from: string, to: string): ShadcnRoles {
-  const numbered = new RegExp(`^${from}(-[0-9]+)?$`);
+/** Follows the new name of a palette. `isCounted`: the palette has a count, so its palettes have its name and a number. */
+export function renameRoles(choice: ShadcnRoles, from: string, to: string, isCounted: boolean): ShadcnRoles {
+  const numbered = new RegExp(isCounted ? `^${from}(-[0-9]+)?$` : `^${from}()$`);
   const rename = (name: string) => name.replace(numbered, `${to}$1`);
   return Object.fromEntries(Object.entries(choice).map(([role, value]) => [role, typeof value === "string" ? rename(value) : value.map(rename)]));
 }

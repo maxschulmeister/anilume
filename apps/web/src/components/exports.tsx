@@ -6,7 +6,7 @@ import { OptionField } from "@/components/editor/fields";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { chooseChart, chooseRole, exportRoles, rolePalettes, selectRoles, type Role } from "@/lib/roles";
+import { CHART_COUNT, chooseChart, chooseRole, exportRoles, rolePalettes, selectRoles, singleRoles, type Role } from "@/lib/roles";
 
 const formats = [
   { id: "css", label: "CSS variables", file: "colors.css", type: "text/css", about: "The steps of each palette as CSS variables, such as --brand-9 and --brand-a9. Light mode on :root, dark mode on .dark." },
@@ -27,33 +27,30 @@ function download(text: string, file: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const roleLabels: readonly { role: Role; label: string }[] = [
-  { role: "primary", label: "Primary" },
-  { role: "neutral", label: "Neutral" },
-  { role: "destructive", label: "Destructive" },
-];
-const CHARTS = 5;
+const roleLabels: Record<Role, string> = { primary: "Primary", neutral: "Neutral", destructive: "Destructive" };
 
 /** The palette of each shadcn/ui role. The preview uses the same roles. */
 function Roles() {
-  const { result, roles, setRoles } = useApp();
+  const { result, resultConfig, config, roles, setRoles } = useApp();
   if (!result) return null;
+  // A choice starts from the roles of the result. While the engine works on a newer config, the choice waits.
+  const isStale = resultConfig !== config;
   const selection = selectRoles(result, roles);
   const palettes = rolePalettes(result).map((p) => ({ value: p.name, label: p.name }));
   // A role without a palette shows an empty option, which the user cannot select.
   const options = (name: string | undefined) => (name === undefined ? [{ value: "", label: "No palette", isDisabled: true }, ...palettes] : palettes);
   const row = "grid grid-cols-2 gap-2 sm:grid-cols-5";
   return (
-    <fieldset className="flex max-w-3xl flex-col gap-2">
+    <fieldset disabled={isStale} className="flex max-w-3xl flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">Palettes of the roles</legend>
       <div className={row}>
-        {roleLabels.map(({ role, label }) => {
+        {singleRoles.map((role) => {
           const name = selection[role]?.name;
-          return <OptionField key={role} label={label} value={name ?? ""} options={options(name)} onChange={(value) => setRoles(chooseRole(result, roles, role, value))} />;
+          return <OptionField key={role} label={roleLabels[role]} value={name ?? ""} options={options(name)} onChange={(value) => setRoles(chooseRole(result, roles, role, value))} />;
         })}
       </div>
       <div className={row}>
-        {Array.from({ length: CHARTS }, (_, index) => {
+        {Array.from({ length: CHART_COUNT }, (_, index) => {
           const name = selection.charts[index]?.name;
           return (
             <OptionField

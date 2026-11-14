@@ -169,9 +169,11 @@ describe("chosen roles", () => {
 
   test("a renamed palette keeps its roles", () => {
     const choice = { primary: "teal", neutral: "gray", charts: ["series-1", "series-2", "teal", "series-4", "series-5"] };
-    expect(renameRoles(choice, "teal", "sea")).toEqual({ primary: "sea", neutral: "gray", charts: ["series-1", "series-2", "sea", "series-4", "series-5"] });
+    expect(renameRoles(choice, "teal", "sea", false)).toEqual({ primary: "sea", neutral: "gray", charts: ["series-1", "series-2", "sea", "series-4", "series-5"] });
     // The palettes of a count have the name of their source and a number.
-    expect(renameRoles(choice, "series", "data").charts).toEqual(["data-1", "data-2", "teal", "data-4", "data-5"]);
-    expect(renameRoles({}, "teal", "sea")).toEqual({});
+    expect(renameRoles(choice, "series", "data", true).charts).toEqual(["data-1", "data-2", "teal", "data-4", "data-5"]);
+    expect(renameRoles({}, "teal", "sea", false)).toEqual({});
+    // A palette without a count does not take along another palette whose name has a number.
+    expect(renameRoles({ primary: "teal-2" }, "teal", "sea", false)).toEqual({ primary: "teal-2" });
   });
 });

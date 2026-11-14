@@ -1,66 +1,80 @@
-import type { Config } from "@color/engine";
+import type { Config, ShadcnRoles } from "@color/engine";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { defaultConfig } from "@/lib/defaults";
 import { historyReducer, initialHistory } from "@/lib/history";
 import { loadLastConfig, saveLastConfig } from "@/lib/storage";
-import { decodeConfig, encodeConfig } from "@/lib/url";
+import { decodeConfig, decodeRoles, encodeConfig, encodeRoles } from "@/lib/url";
+
+/** What undo and redo change: the config and the palettes that the user chose for the shadcn/ui roles. */
+export interface Work {
+  readonly config: Config;
+  readonly roles: ShadcnRoles;
+}
+
+/** The two parameters of the link. Undefined: the parameter is not there. */
+export interface Link {
+  readonly c: string | undefined;
+  readonly r: string | undefined;
+}
 
 const defaultJson = JSON.stringify(defaultConfig);
 
-/** The text for the link: undefined for the default config. */
-const linkText = (config: Config) => (JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config));
+/** The link of a state: no config parameter for the default config, no roles parameter without chosen roles. */
+const linkOf = ({ config, roles }: Work): Link => ({ c: JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config), r: encodeRoles(roles) });
 
-/** Reads the first config from the link. A bad link gives the last valid config and a message. */
-function readLink(text: string | undefined): { config: Config; problem?: string } {
-  if (text === undefined) return { config: defaultConfig };
-  const decoded = decodeConfig(text);
-  if (decoded.ok) return { config: decoded.config };
-  return { config: loadLastConfig() ?? defaultConfig, problem: decoded.message };
+/** Reads the first state from the link. A bad config gives the last valid config and a message. */
+function readLink(link: Link): { work: Work; problem?: string } {
+  const roles = decodeRoles(link.r);
+  if (link.c === undefined) return { work: { config: defaultConfig, roles } };
+  const decoded = decodeConfig(link.c);
+  if (decoded.ok) return { work: { config: decoded.config, roles } };
+  return { work: { config: loadLastConfig() ?? defaultConfig, roles }, problem: decoded.message };
 }
 
 /**
- * The config, with undo and redo. The link follows the config:
- * `setLink` gets the text for the link, or undefined for the default config.
+ * The config and the chosen roles, with undo and redo. The link follows them:
+ * `setLink` gets the parameters for the link.
  */
-export function useConfig(link: string | undefined, setLink: (text: string | undefined) => void) {
+export function useConfig(link: Link, setLink: (link: Link) => void) {
   const [first] = useState(() => readLink(link));
   const [linkProblem, setLinkProblem] = useState(first.problem);
-  const [history, dispatch] = useReducer(historyReducer, first.config, initialHistory);
-  const config = history.present;
+  const [history, dispatch] = useReducer(historyReducer<Work>, first.work, initialHistory);
+  const work = history.present;
 
   // A drag gives many edits each second. The link and the storage wait until the edits stop,
   // because browsers limit how often a page can change its link.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const text = linkText(config);
-      if (text !== link) setLink(text);
-      saveLastConfig(config);
+      const next = linkOf(work);
+      if (next.c !== link.c || next.r !== link.r) setLink(next);
+      saveLastConfig(work.config);
     }, 300);
     return () => clearTimeout(timer);
-  }, [config, link, setLink]);
+  }, [work, link.c, link.r, setLink]);
 
-  /** Changes the config. Edits with the same key that follow each other fast are one undo step. */
-  const update = useCallback(
-    (change: (config: Config) => Config, key?: string) =>
-      dispatch({ type: "edit", change, time: Date.now(), ...(key === undefined ? {} : { key }) }),
+  /** Changes the config and the roles. Edits with the same key that follow each other fast are one undo step. */
+  const edit = useCallback(
+    (change: (work: Work) => Work, key?: string) => dispatch({ type: "edit", change, time: Date.now(), ...(key === undefined ? {} : { key }) }),
     [],
   );
 
   return {
-    config,
-    update,
+    config: work.config,
+    roles: work.roles,
+    edit,
     undo: useCallback(() => dispatch({ type: "undo" }), []),
     redo: useCallback(() => dispatch({ type: "redo" }), []),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-    /** The link of the newest config. The link in the address bar can be up to 300 ms older. */
+    /** The link of the newest state. The link in the address bar can be up to 300 ms older. */
     shareLink: useCallback(() => {
       const url = new URL(window.location.href);
-      const text = linkText(config);
-      if (text === undefined) url.searchParams.delete("c");
-      else url.searchParams.set("c", text);
+      for (const [key, value] of Object.entries(linkOf(work))) {
+        if (value === undefined) url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+      }
       return url.href;
-    }, [config]),
+    }, [work]),
     linkProblem,
     dismissLinkProblem: useCallback(() => setLinkProblem(undefined), []),
   };

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppearance } from "@/hooks/use-appearance";
-import type { Appearance } from "@/lib/appearance";
+import { parseAppearance } from "@/lib/appearance";
 
 interface HeaderProps {
   readonly isPending: boolean;
@@ -48,7 +48,7 @@ function AppearanceMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
         <DropdownMenuLabel>App mode</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={appearance} onValueChange={(value) => setAppearance(value as Appearance)}>
+        <DropdownMenuRadioGroup value={appearance} onValueChange={(value) => setAppearance(parseAppearance(value))}>
           {appearanceOptions.map(({ value, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <Icon aria-hidden="true" />

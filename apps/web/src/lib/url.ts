@@ -1,5 +1,7 @@
 import { ConfigError, parseConfig, validateCategories, type Config, type ShadcnRoles } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+import { NAME } from "./edits";
+import { CHART_COUNT, singleRoles, type Role } from "./roles";
 
 /** The version of the link format. It also keeps the value from looking like JSON to the router. */
 const PREFIX = "v1.";
@@ -54,10 +56,7 @@ export function checkConfig(json: unknown): Config {
 // The shadcn/ui roles in the link, for example `primary.brand_charts.a.b.c.d.e`.
 // A palette name has letters, digits and hyphens only, so `.` and `_` can divide the parts.
 
-const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
 const MAX_ROLES_LENGTH = 1000;
-const MAX_CHARTS = 5;
-const singleRoles = ["primary", "neutral", "destructive"] as const;
 
 /** The chosen roles as a text for the link. Undefined when no role is chosen. */
 export function encodeRoles(roles: ShadcnRoles): string | undefined {
@@ -75,8 +74,8 @@ export function decodeRoles(text: string | undefined): ShadcnRoles {
   for (const part of text.split("_")) {
     const [role, ...names] = part.split(".");
     if (names.length === 0 || !names.every((name) => NAME.test(name))) continue;
-    if (role === "charts" && names.length <= MAX_CHARTS) roles.charts = names;
-    else if (names.length === 1 && singleRoles.some((single) => single === role)) roles[role as (typeof singleRoles)[number]] = names[0]!;
+    if (role === "charts" && names.length <= CHART_COUNT) roles.charts = names;
+    else if (names.length === 1 && singleRoles.some((single) => single === role)) roles[role as Role] = names[0]!;
   }
   return roles;
 }

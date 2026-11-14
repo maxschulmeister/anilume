@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { historyReducer, initialHistory, type History } from "../src/lib/history.ts";
 
 const config = (color: string): Config => ({ palettes: { brand: { color } } });
-const edit = (state: History, color: string, time: number, key?: string) =>
+const edit = (state: History<Config>, color: string, time: number, key?: string) =>
   historyReducer(state, { type: "edit", change: () => config(color), time, ...(key ? { key } : {}) });
 
 test("undo and redo move through the edits", () => {
@@ -63,4 +63,11 @@ test("an edit changes the newest config, so two edits in one event both stay", (
   let state = historyReducer(initialHistory(config("#111")), { type: "edit", change: add("one"), time: 0 });
   state = historyReducer(state, { type: "edit", change: add("two"), time: 0 });
   expect(Object.keys(state.present.palettes)).toEqual(["brand", "one", "two"]);
+});
+
+test("the state can have more than the config: one edit of both is one step, and an undo gives both back", () => {
+  const start = initialHistory({ config: config("#111"), roles: {} as Record<string, string> });
+  const renamed = historyReducer(start, { type: "edit", change: (s) => ({ config: config("#222"), roles: { ...s.roles, primary: "sea" } }), time: 0 });
+  expect(renamed.past).toHaveLength(1);
+  expect(historyReducer(renamed, { type: "undo" }).present).toEqual({ config: config("#111"), roles: {} });
 });

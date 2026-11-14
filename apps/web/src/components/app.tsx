@@ -1,5 +1,5 @@
-import type { ShadcnRoles } from "@color/engine";
-import { useEffect, useMemo } from "react";
+import type { Config, ShadcnRoles } from "@color/engine";
+import { useCallback, useEffect, useMemo } from "react";
 import { AppContext, type AppState } from "@/components/app-context";
 import { Editor } from "@/components/editor/editor";
 import { Exports } from "@/components/exports";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Warnings } from "@/components/warnings";
-import { useConfig } from "@/hooks/use-config";
+import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
 import { useMedia } from "@/hooks/use-media";
 import { defaultConfig } from "@/lib/defaults";
@@ -19,13 +19,10 @@ export const tabs = ["editor", "preview", "scales", "warnings", "export"] as con
 export type Tab = (typeof tabs)[number];
 
 interface AppProps {
-  /** The config text in the link. */
-  readonly link: string | undefined;
-  /** The shadcn/ui roles in the link. */
-  readonly roles: ShadcnRoles;
+  /** The config and the roles in the link. */
+  readonly link: Link;
   readonly tab: Tab;
-  readonly onLinkChange: (link: string | undefined) => void;
-  readonly onRolesChange: (roles: ShadcnRoles) => void;
+  readonly onLinkChange: (link: Link) => void;
   readonly onTabChange: (tab: Tab) => void;
 }
 
@@ -44,17 +41,14 @@ function Notice({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-export function App({ link, roles, tab, onLinkChange, onRolesChange, onTabChange }: AppProps) {
-  const { config, update, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
+export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
+  const { config, roles, edit, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
-  const state = useMemo<AppState>(
-    () => ({ ...engine, config, update, roles, setRoles: onRolesChange }),
-    [engine, config, update, roles, onRolesChange],
-  );
-  const reset = () => {
-    update(() => defaultConfig);
-    onRolesChange({});
-  };
+  const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
+  const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
+  const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles }), [engine, config, update, edit, roles, setRoles]);
+  // One undo step gives back the config and the roles.
+  const reset = () => edit(() => ({ config: defaultConfig, roles: {} }));
 
   // On a wide screen the editor is always there. On a narrow screen it is one of the tabs.
   const isWide = useMedia("(min-width: 64rem)");

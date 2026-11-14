@@ -16,7 +16,7 @@ export function Preview() {
     <div className="@container flex flex-col gap-3">
       <h2 className="sr-only">Preview</h2>
       <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-        An example interface in your colors. Primary: “{roles.primary.name}”. Neutral: “{roles.neutral.name}”. The other status colors come
+        An example interface in your colors. Primary: “{roles.primary.name}”. Neutral: “{roles.neutral.name}”. Destructive: “{roles.semantic.negative?.name ?? "none"}”. The other status colors come
         from the palettes warning, positive and info. To change the roles, open the shadcn/ui export.
       </p>
       <div className="grid gap-4 @4xl:grid-cols-2">

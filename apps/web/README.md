@@ -29,7 +29,7 @@ bun run typecheck
 | Part | File | Function |
 |---|---|---|
 | Link | `src/lib/url.ts` | The config is in the `c` parameter of the link: compressed JSON in base64url, with the version prefix `v1.`. The default config has no parameter. A bad link shows a message, and the app shows the last valid config (from local storage) or the default config. The chosen shadcn/ui roles are in the `r` parameter, for example `primary.brand_charts.a.b.c.d.e`. A part of `r` that is not valid is ignored. |
-| Undo | `src/lib/history.ts` | Each edit is an undo step. Fast edits of one control (a drag, a typed number) are one step. |
+| Undo | `src/lib/history.ts`, `src/hooks/use-config.ts` | Each edit is an undo step. Fast edits of one control (a drag, a typed number) are one step. The history keeps the config and the chosen roles together, so an undo of a palette rename or of Reset gives both back. |
 | Edits | `src/lib/edits.ts` | Each edit is a function from a config to a new config. An edit removes a key when its value is the default. |
 | Engine | `src/lib/engine-protocol.ts`, `src/lib/engine.worker.ts` | The engine runs in a Web Worker. While the worker is busy, only the newest config waits. The last good result stays on the screen. |
 | Roles | `src/lib/roles.ts` | `selectRoles` gives the palette of each shadcn/ui role: the chosen palette, else the default of `toShadcn`. A choice that names a palette that is not there uses the default. The export and the preview use this selection. The preview does not fail when a palette or a category is missing. |

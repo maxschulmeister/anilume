@@ -27,7 +27,8 @@ export const properties: readonly Property[] = ["hue", "chroma", "lightness"];
 export const categoriesOf = (config: Config): Categories => config.categories ?? radixCategories;
 export const shapeOf = (config: Config): Shape => config.shape ?? radix12;
 
-const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+/** A palette or category name: it becomes part of CSS variable names. */
+export const NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
 
 /** A copy without the keys whose value is undefined. */
 function compact<T extends object>(value: { [K in keyof T]?: T[K] | undefined }): T {

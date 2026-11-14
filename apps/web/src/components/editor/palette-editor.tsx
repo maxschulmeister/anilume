@@ -96,7 +96,7 @@ interface PaletteEditorProps {
 
 /** The controls of one palette. */
 export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEditorProps) {
-  const { config, update, roles, setRoles } = useApp();
+  const { config, update, edit } = useApp();
   const first = results[0];
   const solidHex = first?.scales.light?.srgb.find((step) => step.category === "solid")?.color;
   const isColor = palette.color !== undefined;
@@ -111,10 +111,11 @@ export function PaletteEditor({ name, palette, results, onRenamed }: PaletteEdit
         problemOf={(draft) => nameProblem(config, draft, name)}
         hint={(draft) => `The name is in the CSS variables, for example --${draft}-9.`}
         onRename={(to) => {
-          update((c) => renamePalette(c, name, to));
-          // A role of this palette follows the new name.
-          const renamed = renameRoles(roles, name, to);
-          if (JSON.stringify(renamed) !== JSON.stringify(roles)) setRoles(renamed);
+          // A role of this palette follows the new name, in the same undo step.
+          edit((work) => ({
+            config: renamePalette(work.config, name, to),
+            roles: renameRoles(work.roles, name, to, work.config.palettes[name]?.count !== undefined),
+          }));
           onRenamed(to);
         }}
       />

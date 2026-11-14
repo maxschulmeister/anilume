@@ -1,9 +1,8 @@
 import { RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import type { ShadcnRoles } from "@color/engine";
 import { StrictMode, useCallback, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { App, tabs, type Tab } from "@/components/app";
-import { decodeRoles, encodeRoles } from "@/lib/url";
+import type { Link } from "@/hooks/use-config";
 import "@/styles/app.css";
 
 interface Search {
@@ -33,17 +32,16 @@ const indexRoute = createRoute({
 /** The link holds the state: the config, the shadcn/ui roles and the open view. A change replaces the entry in the browser history. */
 function Index() {
   const { c, r, tab } = indexRoute.useSearch();
-  const roles = useMemo(() => decodeRoles(r), [r]);
+  const link = useMemo(() => ({ c, r }), [c, r]);
   const navigate = indexRoute.useNavigate();
   // Only the search changes, so the page keeps its scroll position.
   const set = useCallback(
     (change: Search) => void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true, resetScroll: false }),
     [navigate],
   );
-  const onLinkChange = useCallback((link: string | undefined) => set({ c: link }), [set]);
-  const onRolesChange = useCallback((next: ShadcnRoles) => set({ r: encodeRoles(next) }), [set]);
+  const onLinkChange = useCallback((next: Link) => set(next), [set]);
   const onTabChange = useCallback((next: Tab) => set({ tab: next === "preview" ? undefined : next }), [set]);
-  return <App link={c} roles={roles} tab={tab ?? "preview"} onLinkChange={onLinkChange} onRolesChange={onRolesChange} onTabChange={onTabChange} />;
+  return <App link={link} tab={tab ?? "preview"} onLinkChange={onLinkChange} onTabChange={onTabChange} />;
 }
 
 const router = createRouter({ routeTree: rootRoute.addChildren([indexRoute]) });
