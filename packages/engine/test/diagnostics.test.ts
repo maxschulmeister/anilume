@@ -70,11 +70,29 @@ test("the distance fix changes a color that the engine placed before a color tha
   // The user gave the accent. The engine placed info, so info can change: first its lightness.
   const config: Config = { distance: { deficiencies: true }, palettes: { accent: { color: "#7c3aed" }, info: { hue: spread([290, 330]) } } };
   const [near] = of(definePalette(config), "distance");
-  expect(near!.fix).toEqual({
-    label: 'Let the engine vary the lightness of "info"',
-    patches: [{ path: ["palettes", "info", "lightness"], value: { rule: "spread" } }],
-  });
+  expect(near!.fix.label).toBe('Let the engine vary the lightness of "info"');
+  expect(near!.fix.patches).toMatchObject([{ path: ["palettes", "info", "lightness"], value: { rule: "spread" } }]);
   expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
+});
+
+test("the lightness fix of a single palette stays near its lightness, so a warm color does not become a brown", () => {
+  // A yellow brand and the classic warning: the warning is an orange, and it stays one.
+  const config: Config = { distance: { deficiencies: true }, palettes: { brand: { color: "#ffd60a" }, warning: { hue: spread([65, 95]) } } };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix.label).toBe('Let the engine vary the lightness of "warning"');
+  const before = definePalette(config).palettes[1]!.solid.l;
+  const after = definePalette(applyFix(config, near!.fix)).palettes[1]!.solid.l;
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(0.15 + 1e-9);
+  expect(after).toBeGreaterThan(0.6);
+});
+
+test("the distance fix of a placed palette and a gray also varies the lightness", () => {
+  const config: Config = {
+    distance: { deficiencies: true },
+    palettes: { neutral: { hue: fix(0), chroma: fix(0) }, dull: { hue: spread([0, 20]), chroma: fix(0.05) } },
+  };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.fix.label).toBe('Let the engine vary the lightness of "dull"');
 });
 
 test("the distance fix of two palettes of a count varies the lightness of the count", () => {

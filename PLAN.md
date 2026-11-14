@@ -28,7 +28,7 @@ One starting point to decide color for any project. A config goes in, a full set
 - **Palette:** a name, a shape, and a rule for each of the three properties.
   - **Fix:** a given value.
   - **Relate:** follows another palette, with an offset or a factor.
-  - **Spread:** free inside a range. The engine places it as far as possible from the other palettes, measured as perceived difference, with an option for color vision deficiency.
+  - **Spread:** free inside a range. The engine places it as far as possible from the palettes that are used together with its palette (the palettes of one count; the single palettes), measured as perceived difference, with an option for color vision deficiency. (Changed in phase 11; before: from all other palettes.)
 - **Context:** a background for each mode (light, dark), and a gamut (sRGB, P3).
 - **Order of calculation:** Fix, then Relate, then all Spread palettes together. The result is repeatable.
 - **Result:** the colors, the alpha variants, and the diagnostics.
@@ -124,6 +124,12 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - Build the design in `apps/web/DESIGN.md`: the colors are the interface, one screen, no description paragraphs, the words of a designer, advanced parts closed by default.
 - Check: the acceptance list in `apps/web/DESIGN.md`.
 
+### Phase 11: colors that a designer expects
+
+- Found in the usability tests of phase 10 and by the agents of phase 8: brown status colors, and distance warnings that no fix removes.
+- A muted reference color is not the natural color of its hue. Only palettes that are used together are compared. A distance fix first varies lightness.
+- Check: tests for each rule; the benchmark does not change.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -150,10 +156,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 Found when a first-time designer used the web app (phase 10), and by the two agents of phase 8: the colors and the warnings were not what a designer expects.
 
-- **No brown status colors.** Without a chroma or lightness rule, a palette gets the natural color of its hue, from the reference solids near that hue. Radix brown (hue 61, chroma 0.08) was the only reference between orange (45) and amber (81), so hues from 55 to 70 gave a brown: the warning of a yellow brand, and the negative of the set without red and green. Now a reference with less than 60 % of the chroma that the other references give at its hue is a muted color and does not count. Only brown is muted in the Radix base. A brown input color still gives the brown scale.
-- **Distance only between palettes that are used together.** Before, each pair of palettes was compared, also a chart color with a status color or with the gray. With the color vision check and 13 or more palettes, some pair was always below the minimum (the default colors: 7 warnings; the set without red and green: 6; with 8 chart colors and an accent: 17), and no fix helped. Now the palettes of one count are compared with each other, and the single palettes with each other. The spread search uses the same pairs, so chart colors spread on the full hue circle. The same cases now give 0, 1 and 4 warnings; the ones that stay are true (a blue brand and a purple info look the same with a color vision deficiency).
-- **A distance fix first makes the colors better.** It changes a color that the engine placed before a color that the user gave: "Let the engine vary the lightness" of that palette or count. Then it frees a fixed hue, and at last it lowers the minimum. Before, the fix of `info` and a given `accent` freed the hue of the accent.
-- This changes decision 6: a Spread value goes as far as possible from the palettes that are used together with its palette, not from all other palettes.
+- **No brown status colors.** Without a chroma or lightness rule, a palette gets the natural color of its hue, from the reference solids near that hue. Radix brown (hue 61, chroma 0.08) was the only reference between orange (45) and amber (81), so hues from 55 to 70 gave a brown: the warning of a yellow brand, and the negative of the set without red and green. Now a reference with less than 60 % of the chroma of its neighbors (within 45 degrees of hue, on both sides) is a muted color and does not count. The most muted goes first and the others are measured again, so muted colors side by side (brown with gold and bronze) do not hide each other. A color without a neighbor on each side is not muted: its low chroma can be the limit of the gamut (teal, sky in a small base). Only brown is muted in the Radix base (0.42; the next is sky at 0.84), and none in the Tailwind base. A brown input color still gives the brown scale.
+- **Distance only between palettes that are used together.** Before, each pair of palettes was compared, also a chart color with a status color or with the gray. With the color vision check and 13 or more palettes, some pair was always below the minimum (with `deficiencies`: the default colors, 7 warnings; with the set without red and green, 6; a teal brand, a pure gray, the set without red and green, 8 chart colors and an accent `#7c3aed`, 17), and no fix helped. Now the palettes of one count are compared with each other (a count of 1 is a count), and the single palettes with each other. The spread search uses the same pairs, so chart colors spread on the full hue circle. The same cases now give 0, 1 and 4 warnings; the ones that stay are true (a blue brand and a purple info look the same with a color vision deficiency).
+- **A distance fix first changes a color that the engine placed,** not a color that the user gave: "Let the engine vary the lightness" of that palette or count. A count gets the full range (0.45 to 0.85). A single palette gets 0.15 on each side of its lightness: with the full range, the warning of a yellow brand went to the dark end and was a brown again (`#814300`); now it is a dark gold (`#cea600`). The engine places the hue again too. Then the fix frees a fixed hue, and at last it lowers the minimum. Before, the fix of `info` and a given `accent` freed the hue of the accent. A fix can need more steps, as before; each sequence in review ended without warnings in 1 to 3 steps.
+- The lightness fix of a count doubles its spread values: `categorical(8)` with `deficiencies` goes from about 0.4 s to 1.0 s. The search itself is not slower: mixed configs calculate 40 to 50 % fewer pair distances.
+- This changes the Spread rule of the core model: a value goes as far as possible from the palettes that are used together with its palette, not from all other palettes. A single spread palette with no other single palette stays at the start of its range.
 
 ## Facts from phase 10
 

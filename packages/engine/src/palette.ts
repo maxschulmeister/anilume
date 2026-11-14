@@ -24,7 +24,7 @@ export interface RelateRule {
   readonly factor?: number;
 }
 
-/** Free inside a range. The engine places it as far as possible from the other palettes. */
+/** Free inside a range. The engine places it as far as possible from the palettes that are used together with its palette. */
 export interface SpreadRule {
   readonly rule: "spread";
   /**
@@ -270,12 +270,15 @@ function initialValues(variables: readonly Variable[]): number[] {
   });
 }
 
-/** A reference color with less than this part of the chroma that the other references give at its hue is a muted color. */
+/** A reference color with less than this part of the chroma that its neighbors give at its hue is a muted color. */
 const MUTED = 0.6;
+/** Two reference colors are neighbors when their hues differ by less than this. */
+const NEIGHBOR_HUE = 45;
 
 /**
  * Natural OKLCH chroma and lightness of the solid step at a hue: the inverse-distance mean of the reference solids by hue.
  * A muted reference color (Radix brown, between orange and amber) is a choice, not the natural color of its hue, so it does not count.
+ * A color is muted only when it has a neighbor on each side: without them, a low chroma can be the limit of the gamut at that hue.
  */
 function naturalSolids(fit: FittedBase) {
   const solids = (fit.modes.light ?? fit.modes.dark)!.scales.map((scale) => ({
@@ -288,11 +291,21 @@ function naturalSolids(fit: FittedBase) {
     const total = weights.reduce((a, b) => a + b, 0);
     return scales.reduce((sum, s, i) => sum + s[property] * weights[i]!, 0) / total;
   };
-  const colors = solids.filter((s) => s.kind === "color");
-  const vivid = colors.filter((s) => {
-    const others = colors.filter((other) => other !== s);
-    return others.length === 0 || s.c >= MUTED * mean(others, s.h, "c");
-  });
+  let vivid = solids.filter((s) => s.kind === "color");
+  // The most muted color goes first, then the others are measured again: muted colors side by side must not hide each other.
+  for (;;) {
+    let lowest = MUTED;
+    let muted: Reference | undefined;
+    for (const s of vivid) {
+      const sides = vivid.map((other) => hueDifference(other.h, s.h));
+      const neighbors = vivid.filter((other, i) => other !== s && Math.abs(sides[i]!) < NEIGHBOR_HUE);
+      if (!sides.some((d) => d < 0 && d > -NEIGHBOR_HUE) || !sides.some((d) => d > 0 && d < NEIGHBOR_HUE)) continue;
+      const part = s.c / mean(neighbors, s.h, "c");
+      if (part < lowest) [lowest, muted] = [part, s];
+    }
+    if (!muted) break;
+    vivid = vivid.filter((s) => s !== muted);
+  }
   const byKind = { color: vivid, gray: solids.filter((s) => s.kind === "gray") };
   return (hue: number, kind: ScaleKind, property: "l" | "c") => mean(byKind[kind], hue, property);
 }
@@ -369,7 +382,7 @@ function normalize(property: Property, value: number): number {
  * True when two palettes are used together, so that a user must tell them apart: the palettes of one count
  * (the colors of a chart), or two single palettes. A chart color and a status color are not such a pair.
  */
-const together = (a: Member, b: Member) => (a.count === 1 && b.count === 1) || a.source === b.source;
+const together = (a: Member, b: Member) => a.source === b.source || (a.config.count === undefined && b.config.count === undefined);
 
 /** The colors to compare for one solid: as shown in sRGB, and optionally as seen with each deficiency. */
 function views(solid: Solid, withDeficiencies: boolean): Color[] {
@@ -532,23 +545,36 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
   return { palettes, diagnostics: shareValues(diagnostics, checks, categories), contexts };
 }
 
-/** The one-step fix for two near palettes: free the hue of one that has a fixed hue and that no palette follows. */
+/** How far the lightness fix lets a single palette go from its lightness. */
+const LIGHTNESS_FIX = 0.15;
+
+/**
+ * The one-step fix for two near palettes. In this order: let the engine vary the lightness of a palette that it placed;
+ * free the hue of a palette that has a fixed hue and that no palette follows; lower the minimum.
+ */
 function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, related: Set<string>, d: number): Fix {
+  // A color that the engine placed can change before a color that the user gave. First its lightness,
+  // which also separates colors for color vision deficiencies. The palettes of a count get the full range.
+  // A single palette stays near its lightness: at the dark end of the range, a warm color is a brown.
+  const placed = pair.find((m) => m.config.lightness === undefined && properties.some((p) => m.config[p]?.rule === "spread"));
+  if (placed) {
+    const [low, high] = defaultRanges.lightness;
+    const { l } = solids.get(placed.name)!;
+    const near = [Math.max(low, l - LIGHTNESS_FIX), Math.min(high, l + LIGHTNESS_FIX)].map((value) => Math.round(value * 100) / 100);
+    const isCount = placed.config.count !== undefined;
+    if (isCount || near[0]! < near[1]!) {
+      return {
+        label: `Let the engine vary the lightness of "${placed.source}"`,
+        patches: [{ path: ["palettes", placed.source, "lightness"], value: isCount ? spread() : spread([near[0]!, near[1]!]) }],
+      };
+    }
+  }
   const lower = { label: `Lower the minimum distance to ${Math.floor(d)}`, patches: [{ path: ["distance", "minimum"], value: Math.floor(d) }] };
   // The distance to a gray hardly depends on hue, so a hue change only helps two color palettes.
   if (pair.some((m) => solids.get(m.name)!.c < GRAY_CHROMA)) return lower;
-  // A color that the engine placed can change before a color that the user gave. First its lightness:
-  // a change of lightness keeps the hue, and also separates colors for color vision deficiencies.
-  const placed = pair.find((m) => m.config.lightness === undefined && properties.some((p) => m.config[p]?.rule === "spread"));
-  if (placed) {
-    return {
-      label: `Let the engine vary the lightness of "${placed.source}"`,
-      patches: [{ path: ["palettes", placed.source, "lightness"], value: spread() }],
-    };
-  }
   const free = pair.find(
     (m) =>
-      m.count === 1 &&
+      m.config.count === undefined &&
       !related.has(m.source) &&
       solids.get(m.name)!.c >= GRAY_CHROMA &&
       (m.config.hue?.rule === "fix" || m.config.color !== undefined),

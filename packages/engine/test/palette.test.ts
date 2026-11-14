@@ -90,6 +90,23 @@ test("a muted reference color is not the natural color of its hue: between orang
   }
 });
 
+test("a reference color is muted only between more vivid neighbors on both sides, in any base", () => {
+  const scale = (name: string, chroma: number, hue: number) => ({
+    name,
+    kind: "color" as const,
+    light: [`oklch(0.95 0.02 ${hue})`, `oklch(0.6 ${chroma} ${hue})`, `oklch(0.3 0.1 ${hue})`],
+  });
+  const natural = (scales: ReturnType<typeof scale>[], hue: number) =>
+    solid(definePalette({ shape, categories, palettes: { x: { hue: fix(hue) } } }, { base: { ...small, scales: [...scales, small.scales[2]!] } }), "x").c;
+  const [orange, brown, amber] = [scale("orange", 0.2, 45), scale("brown", 0.08, 60), scale("amber", 0.2, 80)];
+  expect(natural([orange, brown, amber], 60)).toBeGreaterThan(0.15);
+  // Three muted colors side by side do not hide each other.
+  expect(natural([orange, scale("bronze", 0.06, 50), brown, scale("gold", 0.06, 75), amber], 60)).toBeGreaterThan(0.15);
+  // A color with a small gamut is not muted: it has no more vivid neighbor on each side.
+  expect(natural([scale("blue", 0.2, 250), scale("sky", 0.1, 218)], 218)).toBeCloseTo(0.1, 6);
+  expect(natural([scale("red", 0.2, 25), scale("teal", 0.11, 182), scale("blue", 0.2, 250)], 182)).toBeCloseTo(0.11, 6);
+});
+
 const red = { hue: fix(25), chroma: fix(0.2), lightness: fix(0.6) };
 
 test("the palettes of a count are compared with each other, not with a single palette or with another count", () => {
@@ -97,6 +114,11 @@ test("the palettes of a count are compared with each other, not with a single pa
   const reds = { ...red, count: 2, hue: spread([24, 26]) };
   const result = definePalette({ palettes: { red, a: reds, b: reds } });
   expect(near(result).map((d) => d.palettes)).toEqual([["a-1", "a-2"], ["b-1", "b-2"]]);
+});
+
+test("a count of 1 is a count: its palette is not compared with a single palette", () => {
+  const one = definePalette({ palettes: { red, set: { ...red, count: 1, hue: spread([24, 26]) } } });
+  expect(near(one)).toEqual([]);
 });
 
 test("the palettes of a count spread among themselves: a single palette does not move them, and they do not move it", () => {
@@ -107,7 +129,7 @@ test("the palettes of a count spread among themselves: a single palette does not
   expect(solid(definePalette({ palettes: { red, other, set } }), "other").h).toBeCloseTo(60, 0);
 });
 
-test("spread places a value inside its range, as far as possible from the other palettes", () => {
+test("spread places a value inside its range, as far as possible from the palettes that are used together with it", () => {
   const result = definePalette({ palettes: { red, other: { hue: spread([0, 60]), chroma: fix(0.2), lightness: fix(0.6) } } });
   // The hue farthest from 25 inside 0 to 60 is the far end.
   expect(solid(result, "other").h).toBeCloseTo(60, 0);
