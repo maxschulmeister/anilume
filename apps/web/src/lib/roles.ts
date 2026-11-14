@@ -142,6 +142,9 @@ export function pickStep(steps: readonly Step[], category: string, which: Which)
   return steps.reduce((best, step) => (Math.abs(step.position - target) < Math.abs(best.position - target) ? step : best));
 }
 
+/** The index of the main step (the first solid step) in a scale. -1 when the scale has no steps. */
+export const mainStepIndex = (steps: readonly Step[]): number => (steps.length === 0 ? -1 : steps.indexOf(pickStep(steps, "solid", "first")));
+
 /** WCAG 2 contrast ratio of two sRGB hex colors. */
 const wcag = (a: string, b: string) => contrast(new Color(a), new Color(b), "wcag");
 

@@ -29,6 +29,7 @@ function Legend() {
   const { config } = useApp();
   const parts = legend(config);
   const total = parts.reduce((sum, part) => sum + part.steps, 0);
+  if (total === 0) return null;
   return (
     <div aria-hidden="true" className="grid text-[0.6875rem] leading-3.5 text-muted-foreground" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
       {parts.map((part, i) => (

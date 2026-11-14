@@ -11,39 +11,41 @@ import { dependentsOf, nameProblem, properties, removePalette, renamePalette, se
 import type { ColorRow as Row } from "@/lib/groups";
 import { parseHex } from "@/lib/hex";
 import { colorSource } from "@/lib/labels";
-import { pickStep, renameRoles } from "@/lib/roles";
+import { mainStepIndex, renameRoles } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { ColorControl } from "./color-picker";
 import { Swatch } from "./swatch";
 
 const list = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
+/** The strip before the first result, and for a color without steps. */
+function Placeholder({ cells }: { cells: number }) {
+  return (
+    <div aria-hidden="true" className="flex h-8 gap-px">
+      {Array.from({ length: Math.max(cells, 1) }, (_, i) => (
+        <div key={i} className={cn("flex-1 bg-muted", swatchShape)} />
+      ))}
+    </div>
+  );
+}
+
+const swatchShape = "first:rounded-l-md last:rounded-r-md";
+
 /** One swatch for each step, in one bar. A color with a count shows the main step of each member. */
 function Strip({ row, steps }: { row: Row; steps: number }) {
   const { mode } = useApp();
-  const swatch = "first:rounded-l-md last:rounded-r-md";
-  const [first] = row.palettes;
-  if (!first) {
-    const cells = row.config.count ?? steps;
-    return (
-      <div aria-hidden="true" className="flex h-8 gap-px">
-        {Array.from({ length: cells }, (_, i) => (
-          <div key={i} className={cn("flex-1 bg-muted", swatch)} />
-        ))}
-      </div>
-    );
-  }
   const isCounted = row.config.count !== undefined;
-  const cells = isCounted
-    ? row.palettes.map((palette) => {
-        const scale = palette.scales[mode]?.srgb ?? [];
-        return { palette, index: Math.max(0, scale.indexOf(pickStep(scale, "solid", "first"))) };
-      })
-    : (first.scales[mode]?.srgb ?? []).map((_, index) => ({ palette: first, index }));
+  const cells = row.palettes.flatMap((palette) => {
+    const scale = palette.scales[mode]?.srgb ?? [];
+    if (!isCounted) return scale.map((_, index) => ({ palette, index }));
+    const index = mainStepIndex(scale);
+    return index < 0 ? [] : [{ palette, index }];
+  });
+  if (cells.length === 0) return <Placeholder cells={row.palettes.length > 0 ? 0 : (row.config.count ?? steps)} />;
   return (
     <div role="group" aria-label={`Steps of ${row.name}`} className="flex h-8">
       {cells.map(({ palette, index }) => (
-        <Swatch key={`${palette.name}-${index}`} source={row.name} palette={palette} index={index} canEdit={!isCounted} className={swatch} />
+        <Swatch key={`${palette.name}-${index}`} source={row.name} palette={palette} index={index} canEdit={!isCounted} className={swatchShape} />
       ))}
     </div>
   );
@@ -164,7 +166,7 @@ export function ColorRow({ row, steps, isOpen, onOpenChange, onRenamed }: ColorR
   const id = useId();
   const { name, config: palette } = row;
   const scale = row.palettes[0]?.scales[mode];
-  const solidIndex = scale ? scale.srgb.indexOf(pickStep(scale.srgb, "solid", "first")) : -1;
+  const solidIndex = scale ? mainStepIndex(scale.srgb) : -1;
   const solidHex = scale?.srgb[solidIndex]?.color;
   const source = colorSource(palette);
   const exactHex = palette.color !== undefined ? parseHex(palette.color) : undefined;
