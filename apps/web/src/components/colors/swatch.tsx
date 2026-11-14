@@ -12,6 +12,7 @@ import { setOverride } from "@/lib/edits";
 import { parseHex } from "@/lib/hex";
 import { isProblem, issueMessage, issueTitle, stepIssues } from "@/lib/issues";
 import { groupLabel } from "@/lib/labels";
+import { mainStepIndex } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { HexField } from "./color-picker";
 
@@ -50,7 +51,7 @@ export function Swatch({ source, palette, index, canEdit, className }: SwatchPro
   if (!scales || !step) return null;
   const number = index + 1;
   const shown = scales[gamut][index]!.color;
-  const issues: Diagnostic[] = result ? stepIssues(result.diagnostics, palette.name, mode, number) : [];
+  const issues: Diagnostic[] = result ? stepIssues(result.diagnostics, palette.name, mode, number, mainStepIndex(scales.srgb) === index) : [];
   const hasProblem = issues.some(isProblem);
   const isSetByHand = step.source === "override";
   const handColor = config.palettes[source]?.overrides?.[mode]?.[String(number)];
