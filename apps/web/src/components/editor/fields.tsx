@@ -66,17 +66,14 @@ interface NameFieldProps {
   readonly name: string;
   /** Why a new name is not possible, as an instruction. Undefined when the name is good. */
   readonly problemOf: (name: string) => string | undefined;
-  /** What the name is used for. */
-  readonly hint?: (name: string) => string;
   readonly onRename: (name: string) => void;
 }
 
 /** The name of a palette or a category. A new name applies when the field loses the focus, or with Enter. */
-export function NameField({ name, problemOf, hint, onRename }: NameFieldProps) {
+export function NameField({ name, problemOf, onRename }: NameFieldProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const problem = draft === null || draft === name ? undefined : problemOf(draft);
-  const text = problem ?? hint?.(draft ?? name);
   const commit = () => {
     if (draft !== null && draft !== name && !problem) onRename(draft);
     setDraft(null);
@@ -92,27 +89,42 @@ export function NameField({ name, problemOf, hint, onRename }: NameFieldProps) {
         autoComplete="off"
         value={draft ?? name}
         aria-invalid={problem ? true : undefined}
-        aria-describedby={text ? `${id}-hint` : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
       />
-      {text && (
-        <p id={`${id}-hint`} className={problem ? "text-xs text-negative-11" : "text-xs text-muted-foreground"}>
-          {text}
+      {problem && (
+        <p id={`${id}-problem`} className="text-xs text-negative-11">
+          {problem}
         </p>
       )}
     </div>
   );
 }
 
+interface SwitchFieldProps {
+  readonly label: string;
+  /** One line of help below the label. */
+  readonly help?: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
 /** A switch with its label. The full row is the target. */
-export function SwitchField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function SwitchField({ label, help, checked, onChange }: SwitchFieldProps) {
   const id = useId();
   return (
     <label htmlFor={id} className="flex min-h-8 cursor-pointer items-center justify-between gap-4">
-      <span className="text-sm">{label}</span>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <span className="flex flex-col">
+        <span className="text-sm">{label}</span>
+        {help && (
+          <span id={`${id}-help`} className="text-xs text-pretty text-muted-foreground">
+            {help}
+          </span>
+        )}
+      </span>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} aria-describedby={help ? `${id}-help` : undefined} />
     </label>
   );
 }
