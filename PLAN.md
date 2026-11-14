@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 9 are done, except the owner's real project (definition of done, item 4).
+Status: phases 0 to 9 are done. Phase 10 (a simple web app) is in work. The owner's real project is open (definition of done, item 4).
 
 ## Goal
 
@@ -117,6 +117,12 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 - Make the colors for one real project with the web app.
 - Let one agent make a palette with the library, without help.
+
+### Phase 10: a simple web app
+
+- The first web app showed the config as a form, in the words of the engine. A designer could not use it without a study of the engine.
+- Build the design in `apps/web/DESIGN.md`: the colors are the interface, one screen, no description paragraphs, the words of a designer, advanced parts closed by default.
+- Check: the acceptance list in `apps/web/DESIGN.md`.
 
 ## Definition of done
 
