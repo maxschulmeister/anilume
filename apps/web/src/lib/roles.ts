@@ -1,5 +1,6 @@
 import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type ShadcnRoles, type Step } from "@color/engine";
 import Color from "colorjs.io";
+import { MAX_CHART_COUNT } from "./edits.ts";
 
 // The preview and the shadcn/ui export need to know which palette does which job.
 // The mapping follows `toShadcn` of the engine, and the user can choose a palette for each role.
@@ -15,6 +16,9 @@ const semanticNames: Record<SemanticRole, readonly string[]> = {
   positive: ["positive", "success"],
   info: ["info", "information"],
 };
+
+/** Each name that the status roles know, for example "negative" and "danger". */
+export const statusNames: readonly string[] = Object.values(semanticNames).flat();
 
 /** The palette of each shadcn/ui role. A role is empty when `toShadcn` has no palette for it. */
 export interface RoleSelection {
@@ -33,7 +37,6 @@ export type Role = (typeof singleRoles)[number];
 /** shadcn/ui has --chart-1 to --chart-5. */
 export const CHART_COUNT = 5;
 
-const MAX_CHARTS = 10;
 const modes = ["light", "dark"] as const;
 
 /** The palettes that can fill a role. A palette whose shape has no steps has nothing to show. */
@@ -56,7 +59,7 @@ export function selectRoles(result: PaletteResult, choice: ShadcnRoles = {}): Ro
   const free = colors.filter((p) => p !== primary && p !== destructive);
   const counted = free.filter((p) => p.name !== p.source);
   const ordered = [...counted, ...free.filter((p) => p.name === p.source)];
-  return { primary, neutral, destructive, charts: ordered.slice(0, CHART_COUNT), moreCharts: ordered.slice(CHART_COUNT, Math.min(MAX_CHARTS, counted.length)) };
+  return { primary, neutral, destructive, charts: ordered.slice(0, CHART_COUNT), moreCharts: ordered.slice(CHART_COUNT, Math.min(MAX_CHART_COUNT, counted.length)) };
 }
 
 /** The roles for `toShadcn`. For an empty role, `toShadcn` gives its message. */

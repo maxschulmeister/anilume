@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 9 are done. Phase 10 (a simple web app) is in work. The owner's real project is open (definition of done, item 4).
+Status: phases 0 to 9 are done. Phase 10 (a simple web app) is built; the review of the owner is open. The owner's real project is open (definition of done, item 4).
 
 ## Goal
 
@@ -145,6 +145,25 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product.
+
+## Facts from phase 10
+
+The web app is one screen, as `apps/web/DESIGN.md` tells. The first design showed the config as a form.
+
+- **Structure.** The header has the name, the issues, undo and redo, the light and dark switch, the settings, "Copy link" and "Export". Your colors are on the left (30rem), the preview on the right. Below 1024 px, a switch shows "Colors" or "Preview"; below 768 px, undo, redo and "Copy link" go into a menu, and below 360 px the settings too.
+- **Your colors.** A legend names the groups of steps. Four groups: Colors, Gray, Status, Charts. A row has the name, the color control and a strip with one swatch for each step. A swatch opens a panel with the values, the contrast, the issues of the step and "Edit this step". The details of a color open below its strip. The tabs, the scales table, the presets, the side-by-side preview, the description paragraphs and the System/Light/Dark menu are gone.
+- **New logic in `src/lib`, with tests:** `groupColors` (groups.ts); `ruleChoice`, `colorSource`, `groupLabel`, `legend` (labels.ts); `splitIssues`, `issueTitle`, `issueMessage`, `fixLabel`, `stepIssues` (issues.ts); `textContrast`, `setTextContrast`, `chartCount`, `setChartCount` (edits.ts); `parseHex` (hex.ts).
+  - A palette is gray when it has no exact color and the engine makes it gray, so an exact gray brand stays in Colors. Before the first result, the chroma rule decides (fixed below 0.04, or a factor of 0.25 or less).
+  - The text contrast is the WCAG limit of the category `text` against the page: 4.5 is AA, 7 is AAA. A return to AA removes the categories when they are equal to the default, so the link stays short.
+  - The chart stepper changes the first palette with a count. The chart preset stays a preset (`categorical(n)`, with the lightness spread above 8); a changed palette keeps its rules and gets the new count. 0 removes each palette with a count.
+  - `fixLabel` makes the label of a fix from its patches, in the words of the app ("Reset step 11", "Lower the text contrast target to 4.5", "Make the hue of accent auto"). An unknown patch keeps the label of the engine. `issueMessage` removes the place from the message of the engine and changes its words.
+  - The preview chart shows up to 12 chart colors (was 10).
+- **Small changes in existing logic:** `addPalette` takes a name (the app uses "accent"); the name messages say "color" and "group".
+- **Light and dark.** The switch keeps `light` or `dark`; without a choice the mode follows the system. The strips, the preview and the app use the same mode. An old link with `tab` opens, and the router removes the parameter.
+- **Color picker.** `react-colorful` (about 2 kB): a color area, a hue slider and a hex field. The picker sets an exact color. A palette with a count has no color control, because an exact color would remove its count.
+- **Problems in practice.** The engine corrects most contrast problems itself, so a low brand color with AAA text gives notes ("Adjusted for contrast", 11 for the default config), not problems. Problems come from steps set by hand, from colors that are too similar, and from step order.
+- **Check.** A script in headless Chromium ran the acceptance list at 1440, 1024 and 390 px, in light and dark: each item passes; the tasks take 1 to 3 actions (brand color 2, pure gray 1, color-blind safe 1, 8 chart colors 3, second color 1, copy brand 9 2, dark mode 1, dark background 3, step by hand and reset 3, find and fix a problem 2, copy Tailwind 3). The same script passes on the production build. No horizontal scroll from 320 px in each state. Each text of the app has WCAG AA contrast in light and dark, also in the panels and dialogs. No console errors, no failed requests.
+- **Open.** Some texts of the example interface are below 4.5:1 with the default colors (status text on tinted surfaces 4.1 to 4.4, the "Remove member" button 3.4 in light). They are the colors of the user, as before; the engine limits are against the page only.
 
 ## Facts from phase 9
 

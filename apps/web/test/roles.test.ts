@@ -177,3 +177,8 @@ describe("chosen roles", () => {
     expect(renameRoles({ primary: "teal-2" }, "teal", "sea", false)).toEqual({ primary: "teal-2" });
   });
 });
+
+test("the preview chart has each chart color, up to the largest count", () => {
+  const twelve = definePalette({ ...defaultConfig, palettes: { ...defaultConfig.palettes, series: categorical(12) } });
+  expect(previewRoles(twelve)!.charts).toHaveLength(12);
+});
