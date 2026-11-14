@@ -1,9 +1,8 @@
-import type { Category } from "@color/engine";
+import { sampleShape, type Category } from "@color/engine";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { useApp } from "@/components/app-context";
 import { LADDER_STEPS } from "@/lib/defaults";
-import { categoriesOf, moveCategory, type RangePart } from "@/lib/edits";
-import { sharedSteps } from "@/lib/labels";
+import { categoriesOf, moveCategory, shapeOf, type RangePart } from "@/lib/edits";
 import { cn } from "@/lib/utils";
 
 /** The steps of the neutral palette of the app: the fitted ladder itself. */
@@ -18,7 +17,7 @@ const snap = (position: number) => Math.round(position / SNAP) * SNAP;
 
 /** Where each part is on the track, as cells to subtract from its position: a step fills the cell before its position. */
 const offset: Record<RangePart, number> = { start: 1, main: 0.5, end: 0 };
-const partLabels: Record<RangePart, string> = { start: "start", main: "main step", end: "end" };
+const partLabels: Record<RangePart, string> = { start: "start of the range", main: "main point", end: "end of the range" };
 
 interface HandleProps {
   readonly category: string;
@@ -70,7 +69,7 @@ function Handle({ category, part, value, track }: HandleProps) {
       aria-valuemin={1}
       aria-valuemax={LADDER_STEPS}
       aria-valuenow={value}
-      aria-valuetext={`Position ${value}`}
+      aria-valuetext={`Step ${value}`}
       // The ends sit outside the range and above the main point, so that the main point on the same step does not cover them.
       // The dot of the main point stays inside the range, where nothing covers it.
       className={cn(
@@ -105,7 +104,7 @@ function Lane({ name, category, steps, isSelected, onSelect }: LaneProps) {
   const track = useRef<HTMLDivElement>(null);
   const [start, end] = category.range;
   return (
-    <div role="group" aria-label={`Group ${name}`} className="contents">
+    <div role="group" aria-label={`Category ${name}`} className="contents">
       <button
         type="button"
         aria-pressed={isSelected}
@@ -141,17 +140,20 @@ function Lane({ name, category, steps, isSelected, onSelect }: LaneProps) {
 }
 
 /**
- * The positions of the scale as a control: one lane for each group of steps, with its range and its main step.
- * Drag the ends of a range or the main step, or move them with the arrow keys.
+ * The ladder as a control: one lane for each category, with its range and its main point.
+ * Drag the ends of a range or the main point, or move them with the arrow keys.
  */
 export function Ladder({ selected, onSelect }: { selected: string | null; onSelect: (name: string) => void }) {
   const { config } = useApp();
   const categories = categoriesOf(config);
-  const sampled = sharedSteps(config);
+  const shape = shapeOf(config);
+  const sampled = Object.keys(categories).some((name) => (shape[name] ?? 0) > 0)
+    ? sampleShape(Object.fromEntries(Object.entries(shape).filter(([name]) => categories[name])), categories)
+    : [];
 
   return (
     <div className="grid grid-cols-[6.75rem_1fr] items-center gap-x-2 gap-y-1">
-      <span className="text-xs text-muted-foreground">Position</span>
+      <span className="text-xs text-muted-foreground">Ladder step</span>
       <ol aria-hidden="true" className="mx-4 grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10">
         {rampClasses.map((ramp, i) => (
           <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 8 ? "text-neutral-12" : i === 8 ? "text-neutral-12 dark:text-neutral-1" : "text-neutral-1")}>

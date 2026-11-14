@@ -49,8 +49,7 @@ export function createScheduler(post: (request: EngineRequest) => void, onState:
     request(config: Config) {
       if (inFlight) waiting = config;
       else send(config);
-      // A new state makes a new render, so it comes only when the state changes.
-      if (!state.isPending) update({ isPending: true });
+      update({ isPending: true });
     },
     receive(response: EngineResponse) {
       if (!inFlight || response.id !== inFlight.id) return;
@@ -61,7 +60,7 @@ export function createScheduler(post: (request: EngineRequest) => void, onState:
       if (next) send(next);
       const isPending = next !== null;
       if (response.ok) update({ result: response.result, resultConfig: config, error: null, isPending });
-      else if (!isPending) update({ error: response.error, isPending });
+      else update(isPending ? { isPending } : { error: response.error, isPending });
     },
   };
 }

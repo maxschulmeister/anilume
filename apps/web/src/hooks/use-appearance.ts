@@ -1,13 +1,10 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { useMedia } from "@/hooks/use-media";
-import { isDark } from "@/lib/appearance";
+import { isDark, type Appearance } from "@/lib/appearance";
 import { loadAppearance, saveAppearance } from "@/lib/storage";
 
-/**
- * Light or dark mode for the app, the strips and the preview. The first value comes from the system;
- * a choice is kept. The page gets the class "dark" in dark mode.
- */
-export function useDarkMode() {
+/** The mode of the app: system, light or dark. The page gets the class "dark" in dark mode. */
+export function useAppearance() {
   const [appearance, setAppearance] = useState(loadAppearance);
   const systemIsDark = useMedia("(prefers-color-scheme: dark)");
   const dark = isDark(appearance, systemIsDark);
@@ -20,11 +17,10 @@ export function useDarkMode() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", background);
   }, [dark]);
 
-  const setDark = useCallback((next: boolean) => {
-    const appearance = next ? "dark" : "light";
-    saveAppearance(appearance);
-    setAppearance(appearance);
+  const change = useCallback((next: Appearance) => {
+    saveAppearance(next);
+    setAppearance(next);
   }, []);
 
-  return [dark, setDark] as const;
+  return [appearance, change] as const;
 }

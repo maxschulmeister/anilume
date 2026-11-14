@@ -18,7 +18,6 @@ import {
   type Solid,
 } from "@color/engine";
 import { LADDER_STEPS } from "./defaults.ts";
-import { semanticRoles, statusRole } from "./status.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
 // an edit removes a key when its value is the default, so the link stays short.
@@ -60,8 +59,8 @@ export function freeName(config: Config, base: string): string {
 }
 
 /** Adds a palette with a free hue: the engine puts it far from the other palettes. */
-export function addPalette(config: Config, base = "palette"): { config: Config; name: string } {
-  const name = freeName(config, base);
+export function addPalette(config: Config): { config: Config; name: string } {
+  const name = freeName(config, "palette");
   return { config: { ...config, palettes: { ...config.palettes, [name]: { hue: spread() } } }, name };
 }
 
@@ -80,7 +79,7 @@ export function removePalette(config: Config, name: string): Config {
 /** Why a new name is not possible, as an instruction. Undefined when the name is good. */
 export function nameProblem(config: Config, name: string, current?: string): string | undefined {
   if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
-  if (name !== current && config.palettes[name]) return "Use a name that no other color has.";
+  if (name !== current && config.palettes[name]) return "Use a name that no other palette has.";
   return undefined;
 }
 
@@ -121,6 +120,10 @@ export function toRules(config: Config, name: string, solid: Solid): Config {
   }));
 }
 
+export function setCount(config: Config, name: string, count: number): Config {
+  return updatePalette(config, name, (palette) => withKey(palette, "count", count > 1 ? Math.round(count) : undefined));
+}
+
 export function setAdjust(config: Config, name: string, adjust: boolean): Config {
   return updatePalette(config, name, (palette) => withKey(palette, "adjust", adjust || undefined));
 }
@@ -138,97 +141,65 @@ export function setOverride(config: Config, name: string, mode: Mode, step: numb
   });
 }
 
-// Group controls: the Gray and Status controls change the rows of their group, with the names that they have.
+// Presets
 
 export type NeutralPreset = keyof typeof neutral;
 export type SemanticsPreset = keyof typeof semantics;
 
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** The palette that a tinted or harmonic gray follows: "brand", or the first palette that can be followed and is not one of the grays. */
-export function tintSource(config: Config, grays: readonly string[]): string | undefined {
+/** The palette that a tinted or harmonic neutral follows: "brand", or the first palette that can be followed. */
+export function tintSource(config: Config): string | undefined {
   const candidates = Object.entries(config.palettes)
-    .filter(([name, palette]) => !grays.includes(name) && palette.count === undefined && palette.hue?.rule !== "relate")
+    .filter(([name, palette]) => name !== "neutral" && palette.count === undefined && palette.hue?.rule !== "relate")
     .map(([name]) => name);
   return candidates.includes("brand") ? "brand" : candidates[0];
 }
 
-function neutralPreset(config: Config, preset: NeutralPreset, grays: readonly string[]): PaletteConfig | undefined {
+function neutralPreset(config: Config, preset: NeutralPreset): PaletteConfig | undefined {
   if (preset === "pure") return neutral.pure();
-  const source = tintSource(config, grays);
+  const source = tintSource(config);
   return source === undefined ? undefined : neutral[preset](source);
-}
-
-/**
- * Sets each gray to a preset. Without grays, adds a gray with a free name.
- * A preset that needs a palette to follow does nothing when there is none.
- */
-export function applyNeutral(config: Config, preset: NeutralPreset, grays: readonly string[]): Config {
-  const palette = neutralPreset(config, preset, grays);
-  if (!palette) return config;
-  const names = grays.length > 0 ? grays : [freeName(config, "neutral")];
-  return { ...config, palettes: { ...config.palettes, ...Object.fromEntries(names.map((name) => [name, palette])) } };
-}
-
-/** The gray preset of the config: each gray is equal to it. Undefined without grays or when they are different. */
-export function neutralChoice(config: Config, grays: readonly string[]): NeutralPreset | undefined {
-  if (grays.length === 0) return undefined;
-  return (Object.keys(neutral) as NeutralPreset[]).find((preset) => {
-    const palette = neutralPreset(config, preset, grays);
-    return palette !== undefined && grays.every((name) => sameJson(config.palettes[name], palette));
-  });
 }
 
 const semanticsOptions: Record<SemanticsPreset, boolean> = { classic: false, withoutRedGreen: true };
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Sets the palette "neutral". A preset that needs a palette to follow does nothing when there is none. */
+export function applyNeutral(config: Config, preset: NeutralPreset): Config {
+  const palette = neutralPreset(config, preset);
+  return palette ? { ...config, palettes: { ...config.palettes, neutral: palette } } : config;
+}
+
 /**
- * Sets the status colors to a preset, by role: each status color gets the preset of its role and keeps its name.
- * A role without a color gets a color with the name of the preset.
+ * Sets the palettes negative, warning, positive and info.
  * The set without red and green also measures the distance for color vision deficiencies, as the engine recommends.
  */
-export function applySemantics(config: Config, preset: SemanticsPreset, names: readonly string[]): Config {
-  const palettes = semantics[preset]();
-  const changes = semanticRoles.flatMap((role) => {
-    const own = names.filter((name) => statusRole(name) === role);
-    return (own.length > 0 ? own : [freeName(config, role)]).map((name) => [name, palettes[role]] as const);
-  });
-  const next = { ...config, palettes: { ...config.palettes, ...Object.fromEntries(changes) } };
+export function applySemantics(config: Config, preset: SemanticsPreset): Config {
+  const next = { ...config, palettes: { ...config.palettes, ...semantics[preset]() } };
   return semanticsOptions[preset] ? setDistance(next, { deficiencies: true }) : next;
 }
 
-/** The status preset of the config: each role has a color, and each status color is equal to the preset of its role. */
-export function semanticsChoice(config: Config, names: readonly string[]): SemanticsPreset | undefined {
-  const roles = names.map(statusRole);
-  if (!semanticRoles.every((role) => roles.includes(role))) return undefined;
-  return (Object.keys(semantics) as SemanticsPreset[]).find((preset) => {
-    const palettes = semantics[preset]();
-    return names.every((name, i) => roles[i] !== undefined && sameJson(config.palettes[name], palettes[roles[i]]));
-  });
+/** Sets the palette "series" to a set of chart colors. */
+export function applyCategorical(config: Config, count: number): Config {
+  return { ...config, palettes: { ...config.palettes, series: categorical(count) } };
 }
 
-/** The number of chart colors: the count of the first palette with a count. 0 when there is none. */
-export function chartCount(config: Config): number {
-  return Object.values(config.palettes).find((palette) => palette.count !== undefined)?.count ?? 0;
+/** The presets that the config has now, to show them as selected. */
+export interface ActivePresets {
+  readonly neutral?: NeutralPreset;
+  readonly semantics?: SemanticsPreset;
+  readonly categorical?: number;
 }
 
-/** The largest number of chart colors in the app. The preview chart shows each. */
-export const MAX_CHART_COUNT = 12;
-
-/**
- * Sets the number of chart colors. 0 removes each palette with a count. Without chart colors, a count adds
- * the chart preset. The chart preset stays a preset (above 8 it also spreads the lightness); a changed palette keeps its rules.
- * A count above the maximum becomes the maximum: an old link can have more chart colors.
- */
-export function setChartCount(config: Config, value: number): Config {
-  if (!Number.isInteger(value) || value < 0) return config;
-  const count = Math.min(value, MAX_CHART_COUNT);
-  const counted = Object.entries(config.palettes).filter(([, palette]) => palette.count !== undefined);
-  if (count === 0) return { ...config, palettes: Object.fromEntries(Object.entries(config.palettes).filter(([, palette]) => palette.count === undefined)) };
-  const [first] = counted;
-  if (!first) return { ...config, palettes: { ...config.palettes, [freeName(config, "series")]: categorical(count) } };
-  const [name, palette] = first;
-  const isPreset = sameJson(palette, categorical(palette.count!));
-  return updatePalette(config, name, () => (isPreset ? categorical(count) : { ...palette, count }));
+export function activePresets(config: Config): ActivePresets {
+  const current = config.palettes.neutral;
+  const neutralName = (Object.keys(neutral) as NeutralPreset[]).find((preset) => current && sameJson(current, neutralPreset(config, preset)));
+  const semanticsName = (Object.keys(semantics) as SemanticsPreset[]).find((preset) =>
+    Object.entries(semantics[preset]()).every(([name, palette]) => sameJson(config.palettes[name], palette)),
+  );
+  const count = config.palettes.series?.count;
+  const isCategorical = count !== undefined && sameJson(config.palettes.series, categorical(count));
+  return compact<ActivePresets>({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
 }
 
 // Categories and steps
@@ -274,8 +245,8 @@ export function setSteps(config: Config, name: string, count: number): Config {
 
 export function categoryNameProblem(config: Config, name: string): string | undefined {
   if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
-  if (name === "page") return "Use a different name. The name “page” is the background.";
-  if (categoriesOf(config)[name]) return "Use a name that no other group has.";
+  if (name === "page") return "Use a different name. The name “page” is the page background.";
+  if (categoriesOf(config)[name]) return "Use a name that no other category has.";
   return undefined;
 }
 
@@ -346,32 +317,6 @@ export function updateLimit(config: Config, name: string, index: number, change:
 
 export function removeLimit(config: Config, name: string, index: number): Config {
   return updateLimits(config, name, (limits) => limits.filter((_, i) => i !== index));
-}
-
-/** The level of text contrast: WCAG AA (4.5) or AAA (7) for the group "text" against the page background. */
-export type TextContrast = "aa" | "aaa";
-const textLevels: Record<TextContrast, number> = { aa: 4.5, aaa: 7 };
-
-/** The WCAG limit of the text group against the page background. */
-const isTextTarget = (limit: Limit) => limit.against === "page" && (limit.model ?? "wcag") === "wcag";
-
-/** The text contrast of the config. "other": the target is not AA or AAA. "none": the config has no group "text". */
-export function textContrast(config: Config): TextContrast | "other" | "none" {
-  const text = categoriesOf(config).text;
-  if (!text) return "none";
-  const min = text.limits?.find(isTextTarget)?.min;
-  return min === textLevels.aa ? "aa" : min === textLevels.aaa ? "aaa" : "other";
-}
-
-/** Sets the contrast target of the text group against the page background. The other limits stay. */
-export function setTextContrast(config: Config, level: TextContrast): Config {
-  if (textContrast(config) === "none" || textContrast(config) === level) return config;
-  const min = textLevels[level];
-  const next = updateLimits(config, "text", (limits) =>
-    limits.some(isTextTarget) ? limits.map((limit) => (isTextTarget(limit) ? { ...limit, min } : limit)) : [{ against: "page", min }, ...limits],
-  );
-  // The default categories are not kept, so the link stays short.
-  return sameJson(next.categories, radixCategories) ? withKey(next, "categories", undefined) : next;
 }
 
 // Contexts and options

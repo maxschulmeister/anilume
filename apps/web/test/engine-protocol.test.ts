@@ -1,6 +1,6 @@
 import type { Config, PaletteResult } from "@color/engine";
 import { expect, test } from "vitest";
-import { createScheduler, handleRequest, initialEngineState, type EngineRequest, type EngineState } from "../src/lib/engine-protocol.ts";
+import { createScheduler, handleRequest, type EngineRequest, type EngineState } from "../src/lib/engine-protocol.ts";
 
 const config = (color: string): Config => ({ palettes: { brand: { color } } });
 const result: PaletteResult = { palettes: [], diagnostics: [], contexts: {} };
@@ -35,7 +35,7 @@ function setup() {
     (request) => posted.push(request),
     (state) => states.push(state),
   );
-  return { posted, states, scheduler, last: () => states.at(-1) ?? initialEngineState };
+  return { posted, states, scheduler, last: () => states.at(-1)! };
 }
 
 test("a request goes to the worker and the state is pending until the answer", () => {
@@ -88,17 +88,4 @@ test("an answer with an unknown id is ignored", () => {
   const count = states.length;
   scheduler.receive({ id: 99, ok: true, result });
   expect(states).toHaveLength(count);
-});
-
-test("a request while the state is pending makes no new state", () => {
-  const { scheduler, states } = setup();
-  scheduler.request(config("#111"));
-  scheduler.request(config("#222"));
-  // The first state is pending already.
-  expect(states).toEqual([]);
-  scheduler.receive({ id: 1, ok: true, result });
-  expect(states).toHaveLength(1);
-  scheduler.receive({ id: 2, ok: true, result });
-  scheduler.request(config("#333"));
-  expect(states.map((state) => state.isPending)).toEqual([true, false, true]);
 });

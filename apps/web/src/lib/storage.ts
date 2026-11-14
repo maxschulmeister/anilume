@@ -22,10 +22,11 @@ export function loadLastConfig(): Config | undefined {
   }
 }
 
-/** Keeps the mode that the user chose. Without a choice, the mode follows the system. */
-export function saveAppearance(appearance: "light" | "dark"): void {
+/** Keeps the mode of the app. The system mode is the default, so it is not kept. */
+export function saveAppearance(appearance: Appearance): void {
   try {
-    localStorage.setItem(APPEARANCE_KEY, appearance);
+    if (appearance === "system") localStorage.removeItem(APPEARANCE_KEY);
+    else localStorage.setItem(APPEARANCE_KEY, appearance);
   } catch {
     // No storage: the mode stays until the page loads again.
   }
