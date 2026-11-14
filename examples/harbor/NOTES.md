@@ -64,4 +64,4 @@ Final diagnostics (both formats): 1 `adjusted` warning (warning step 11, light),
 
 ## Update after phase 11
 
-The outputs in this folder were made again with the engine of phase 11. The engine now compares only palettes that are used together (the chart colors with each other, the single palettes with each other), so the chart colors changed. The notes above describe the engine as it was when the agent made this example.
+The outputs in this folder were made again with the engine of phase 11. The engine now compares only palettes that are used together (the chart colors with each other, the single palettes with each other), so the chart colors and the status colors changed (for example negative step 9: `#c62925` before, `#c62d00` now). The notes above describe the engine as it was when the agent made this example.
