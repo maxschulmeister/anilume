@@ -180,6 +180,10 @@ function inBounds(property: Property, values: readonly number[], what: string) {
 /** Checks the palettes and makes one member for each palette, or `count` members. */
 function expand(palettes: Config["palettes"]): Member[] {
   const members = Object.entries(palettes).flatMap(([name, config]) => {
+    // Names become CSS variable names, such as --brand-9.
+    if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(name)) {
+      throw new Error(`The palette name "${name}" must start with a letter and have only letters, digits and hyphens`);
+    }
     if (config.color !== undefined && properties.some((p) => config[p] !== undefined)) {
       throw new Error(`Palette "${name}" has a color and rules. Use one of them`);
     }

@@ -203,3 +203,9 @@ test("names, colors, rule kinds and values out of range are checked", () => {
   );
   expect(() => definePalette({ palettes: { a: { hue: spread([0, 720]) } } })).toThrow("must be between 0 and 360");
 });
+
+test("palette names must work as CSS variable names", () => {
+  expect(() => definePalette({ palettes: { "my brand": { color: "red" } } })).toThrow(
+    'The palette name "my brand" must start with a letter and have only letters, digits and hyphens',
+  );
+});
