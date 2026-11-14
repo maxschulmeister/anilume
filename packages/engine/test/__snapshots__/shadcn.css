@@ -1,6 +1,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root, .light, .light-theme {
+:root, .light {
   --background: #fcfcfd;
   --foreground: #1e2023;
   --card: #fcfcfd;
@@ -34,7 +34,7 @@
   --sidebar-ring: #88a5ef;
 }
 
-.dark, .dark-theme {
+.dark {
   --background: #111113;
   --foreground: #edeeef;
   --card: #111113;
@@ -70,7 +70,7 @@
 
 @supports (color: color(display-p3 1 1 1)) {
   @media (color-gamut: p3) {
-    :root, .light, .light-theme {
+    :root, .light {
       --background: color(display-p3 0.9873 0.9886 0.9913);
       --foreground: color(display-p3 0.1182 0.1239 0.1368);
       --card: color(display-p3 0.9873 0.9886 0.9913);
@@ -103,7 +103,7 @@
       --sidebar-border: color(display-p3 0.8467 0.854 0.8706);
       --sidebar-ring: color(display-p3 0.5569 0.6439 0.9155);
     }
-    .dark, .dark-theme {
+    .dark {
       --background: color(display-p3 0.066 0.0681 0.073);
       --foreground: color(display-p3 0.9309 0.9332 0.9382);
       --card: color(display-p3 0.066 0.0681 0.073);

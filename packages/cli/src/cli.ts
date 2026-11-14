@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { configSchema, definePalette, parseConfig, toCss, toJson, toShadcn, toTailwind } from "@color/engine";
 
@@ -40,7 +41,12 @@ function main(args: string[]): number {
     console.error(usage);
     return 1;
   }
-  const config = parseConfig(JSON.parse(readFileSync(file, "utf8")));
+  if (format !== "shadcn" && (values.primary || values.neutral || values.destructive || values.charts)) {
+    console.error("The role options --primary, --neutral, --destructive and --charts work only with --format shadcn.");
+    return 1;
+  }
+  // `bun run` starts in the repo root; INIT_CWD is the folder where the command was typed.
+  const config = parseConfig(JSON.parse(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), "utf8")));
   const result = definePalette(config);
   for (const d of result.diagnostics) console.error(`${d.severity}: ${d.message} Fix: ${d.fix.label}.`);
   const roles = {
@@ -51,7 +57,7 @@ function main(args: string[]): number {
   };
   const output =
     format === "json" ? toJson(config) : format === "tailwind" ? toTailwind(result) : format === "shadcn" ? toShadcn(result, roles) : toCss(result);
-  if (values.out) writeFileSync(values.out, output);
+  if (values.out) writeFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), values.out), output);
   else process.stdout.write(output);
   return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;
 }

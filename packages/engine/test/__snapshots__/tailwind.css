@@ -1,6 +1,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root, .light, .light-theme {
+:root, .light {
   --brand-1: #fdfdfe;
   --brand-a1: #00008002;
   --brand-2: #f7f9ff;
@@ -95,7 +95,7 @@
   --chart-5-a2: #b0007ad3;
 }
 
-.dark, .dark-theme {
+.dark {
   --brand-1: #10131f;
   --brand-a1: #0033ff0f;
   --brand-2: #131726;
@@ -192,7 +192,7 @@
 
 @supports (color: color(display-p3 1 1 1)) {
   @media (color-gamut: p3) {
-    :root, .light, .light-theme {
+    :root, .light {
       --brand-1: color(display-p3 0.9918 0.9921 0.9961);
       --brand-a1: color(display-p3 0 0.0366 0.5244 / 0.0082);
       --brand-2: color(display-p3 0.9701 0.9773 0.998);
@@ -286,7 +286,7 @@
       --chart-5-2: color(display-p3 0.6874 0.2239 0.5541);
       --chart-5-a2: color(display-p3 0.5972 0 0.4255 / 0.7761);
     }
-    .dark, .dark-theme {
+    .dark {
       --brand-1: color(display-p3 0.0662 0.0748 0.1181);
       --brand-a1: color(display-p3 0.0576 0.2137 0.9995 / 0.0551);
       --brand-2: color(display-p3 0.0787 0.09 0.1441);

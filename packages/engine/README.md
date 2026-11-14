@@ -27,6 +27,27 @@ toCss(result);      // also toTailwind, toShadcn; toJson(config) for the config
 - **JSON:** `parseConfig(json)` checks a config against `configSchema` (JSON Schema 2020-12).
 - **shadcn/ui:** `toShadcn(result, { primary, neutral, destructive, charts })`. Defaults: the first color palette, the first gray palette, a palette named destructive, negative, danger or error, and 5 other color palettes (for example `categorical(5)`). Your radius stays in your own stylesheet.
 
+## JSON config
+
+The same config as JSON, for the command line. Rules are plain objects; a preset is a shorthand for them.
+
+```json
+{
+  "palettes": {
+    "brand": { "color": "#3d63dd" },
+    "neutral": { "hue": { "rule": "relate", "palette": "brand" }, "chroma": { "rule": "fix", "value": 0.012 } },
+    "negative": { "hue": { "rule": "spread", "range": [15, 35] } },
+    "series": { "count": 5, "hue": { "rule": "spread" }, "shape": { "solid": 1, "text": 1 } }
+  }
+}
+```
+
+## Where the output goes
+
+- `toCss`: a stylesheet with the variables. Use them as `var(--brand-9)`. Dark mode applies on `.dark`.
+- `toTailwind`: put it after `@import "tailwindcss";`. It gives classes such as `bg-brand-9` and `text-neutral-12`, and a `dark:` variant for `.dark`.
+- `toShadcn`: replace the color variables (`:root`, `.dark` and the `@theme inline` colors) in the `globals.css` of a shadcn/ui project.
+
 ## Command line
 
 ```sh
@@ -35,4 +56,4 @@ bun run color color.json --format shadcn --destructive red --charts a,b,c,d,e   
 bun run color --schema > color.schema.json
 ```
 
-Diagnostics go to stderr. The exit code is 1 for an invalid config or an error (strict mode).
+Paths are relative to the folder where you type the command. Diagnostics go to stderr. The exit code is 1 for an invalid config or an error (strict mode).

@@ -8,7 +8,7 @@ type Entries = [name: string, value: string][];
 /** CSS variables for each mode and gamut. */
 type Variables = Partial<Record<Mode, Record<Gamut, Entries>>>;
 
-const selectors: Record<Mode, string> = { light: ":root, .light, .light-theme", dark: ".dark, .dark-theme" };
+const selectors: Record<Mode, string> = { light: ":root, .light", dark: ".dark" };
 const gamuts = ["srgb", "p3"] as const;
 const modesOf = (result: PaletteResult) => (["light", "dark"] as const).filter((mode) => result.palettes[0]?.scales[mode]);
 
@@ -92,10 +92,12 @@ function rolesOf(result: PaletteResult, roles: ShadcnRoles) {
   const neutral = find(roles.neutral, "neutral", "add a gray palette, for example neutral.tinted", () =>
     result.palettes.find((p) => p.kind === "gray"),
   );
-  // Charts need 5 distinct colors: the named ones, else the color palettes without a role.
+  // Charts need 5 distinct colors: the named ones, else the palettes of a count first, then the other color palettes.
+  const free = colors.filter((p) => p !== primary && p !== destructive);
   const charts = roles.charts
     ? roles.charts.map((name) => named(name, "chart"))
-    : colors.filter((p) => p !== primary && p !== destructive).slice(0, 5);
+    : [...free.filter((p) => p.name !== p.source), ...free.filter((p) => p.name === p.source)].slice(0, 5);
+  if (new Set(charts).size !== charts.length) throw new Error("The shadcn chart palettes must be 5 different palettes");
   if (charts.length !== 5) {
     throw new Error(`The shadcn theme needs 5 chart palettes and has ${charts.length}: add categorical(5), or name 5 in the roles`);
   }
@@ -106,7 +108,9 @@ function rolesOf(result: PaletteResult, roles: ShadcnRoles) {
 function pick(palette: Palette, mode: Mode, gamut: Gamut, category: string, which: number | "last"): Step {
   const steps = palette.scales[mode]![gamut].filter((step) => step.category === category);
   const step = which === "last" ? steps.at(-1) : steps[which];
-  if (!step) throw new Error(`The shadcn theme needs step ${which === "last" ? "last" : which + 1} of "${category}" in palette "${palette.name}"`);
+  if (!step) {
+    throw new Error(`The shadcn theme needs ${which === "last" ? "the last step" : `step ${which + 1}`} of "${category}" in palette "${palette.name}"`);
+  }
   return step;
 }
 

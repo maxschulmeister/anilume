@@ -73,3 +73,10 @@ test("rejects an unknown format", () => {
   expect(status).toBe(1);
   expect(stderr).toContain("Usage: color");
 });
+
+test("rejects duplicate chart palettes and role options for other formats", () => {
+  const config = write({ palettes: { brand: { color: "#3d63dd" }, gray: { color: "#8d8d8d" }, negative: { color: "#e5484d" } } });
+  const duplicate = run(config, "--format", "shadcn", "--charts", "brand,brand,brand,brand,brand");
+  expect([duplicate.status, duplicate.stderr]).toEqual([1, "error: The shadcn chart palettes must be 5 different palettes\n"]);
+  expect(run(config, "--format", "css", "--primary", "brand").status).toBe(1);
+});
