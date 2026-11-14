@@ -31,7 +31,7 @@ describe("palettes", () => {
     expect(edits.renamePalette(base, "brand", "9lives")).toBe(base);
     expect(edits.renamePalette(base, "brand", "neutral")).toBe(base);
     expect(edits.nameProblem(base, "9lives")).toMatch(/Start with a letter/);
-    expect(edits.nameProblem(base, "neutral", "brand")).toMatch(/no other palette/);
+    expect(edits.nameProblem(base, "neutral", "brand")).toMatch(/no other color/);
     expect(edits.nameProblem(base, "brand", "brand")).toBeUndefined();
   });
 
@@ -163,8 +163,8 @@ describe("categories", () => {
 
   test("a bad category name is refused with an instruction", () => {
     expect(edits.addCategory(base, "text")).toBe(base);
-    expect(edits.categoryNameProblem(base, "text")).toMatch(/no other category/);
-    expect(edits.categoryNameProblem(base, "page")).toMatch(/page background/);
+    expect(edits.categoryNameProblem(base, "text")).toMatch(/no other group/);
+    expect(edits.categoryNameProblem(base, "page")).toMatch(/is the background/);
     expect(edits.categoryNameProblem(base, "2nd")).toMatch(/Start with a letter/);
   });
 
@@ -230,4 +230,80 @@ describe("contexts and options", () => {
     expect(edits.setDistance(distance, { minimum: undefined }).distance).toEqual({ deficiencies: true });
     expect(edits.setDistance(edits.setDistance(distance, { minimum: undefined }), { deficiencies: false })).toEqual(base);
   });
+});
+
+describe("text contrast", () => {
+  test("the default text target is AA, and AAA is 7 against the background", () => {
+    expect(edits.textContrast(base)).toBe("aa");
+    const aaa = valid(edits.setTextContrast(base, "aaa"));
+    expect(edits.categoriesOf(aaa).text!.limits).toEqual([{ against: "page", min: 7 }]);
+    expect(edits.textContrast(aaa)).toBe("aaa");
+  });
+
+  test("a return to the default target gives the default config", () => {
+    expect(edits.setTextContrast(base, "aa")).toBe(base);
+    expect(edits.setTextContrast(edits.setTextContrast(base, "aaa"), "aa")).toEqual(base);
+  });
+
+  test("the other limits of the text group stay", () => {
+    const config = edits.updateLimit(edits.addLimit(base, "text"), "text", 1, { against: "component", min: 4.5 });
+    const aaa = valid(edits.setTextContrast(config, "aaa"));
+    expect(edits.categoriesOf(aaa).text!.limits).toEqual([
+      { against: "page", min: 7 },
+      { against: "component", min: 4.5 },
+    ]);
+  });
+
+  test("a different target selects no level, and a level adds a missing target", () => {
+    const other = edits.updateLimit(base, "text", 0, { min: 6 });
+    expect(edits.textContrast(other)).toBe("other");
+    expect(edits.textContrast(edits.updateLimit(base, "text", 0, { model: "apca", min: 60 }))).toBe("other");
+    const none = edits.removeLimit(base, "text", 0);
+    expect(edits.textContrast(none)).toBe("other");
+    expect(edits.categoriesOf(valid(edits.setTextContrast(none, "aa"))).text!.limits).toEqual([{ against: "page", min: 4.5 }]);
+  });
+
+  test("without a text group there is no text contrast", () => {
+    const renamed = edits.renameCategory(base, "text", "label");
+    expect(edits.textContrast(renamed)).toBe("none");
+    expect(edits.setTextContrast(renamed, "aaa")).toBe(renamed);
+  });
+});
+
+describe("chart colors", () => {
+  test("the count is the count of the first color with a count", () => {
+    expect(edits.chartCount(defaultConfig)).toBe(5);
+    expect(edits.chartCount(base)).toBe(0);
+  });
+
+  test("a new count keeps the chart preset", () => {
+    expect(valid(edits.setChartCount(defaultConfig, 8)).palettes.series).toEqual(categorical(8));
+    // Above 8, the preset also spreads the lightness.
+    expect(valid(edits.setChartCount(defaultConfig, 12)).palettes.series).toEqual(categorical(12));
+    expect(valid(edits.setChartCount(defaultConfig, 1)).palettes.series).toEqual(categorical(1));
+  });
+
+  test("a changed chart color keeps its rules and gets the count", () => {
+    const custom = edits.setAdjust(defaultConfig, "series", true);
+    expect(valid(edits.setChartCount(custom, 3)).palettes.series).toEqual({ ...categorical(5), adjust: true, count: 3 });
+    expect(valid(edits.setChartCount(custom, 1)).palettes.series!.count).toBe(1);
+  });
+
+  test("0 removes each color with a count, and a count adds the chart colors again", () => {
+    const config: Config = { palettes: { ...base.palettes, series: categorical(5), extra: { count: 2, hue: spread() } } };
+    const none = valid(edits.setChartCount(config, 0));
+    expect(Object.keys(none.palettes)).toEqual(["brand", "neutral"]);
+    expect(valid(edits.setChartCount(none, 4)).palettes.series).toEqual(categorical(4));
+    expect(edits.setChartCount(config, 13)).toBe(config);
+    expect(edits.setChartCount(config, 2.5)).toBe(config);
+  });
+
+  test("the chart colors get a free name", () => {
+    const taken: Config = { palettes: { ...base.palettes, series: { color: "#12a594" } } };
+    expect(Object.keys(edits.setChartCount(taken, 3).palettes)).toEqual(["brand", "neutral", "series", "series-2"]);
+  });
+});
+
+test("a new color can get a name for designers", () => {
+  expect(edits.addPalette(base, "accent").name).toBe("accent");
 });
