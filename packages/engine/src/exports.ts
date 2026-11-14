@@ -138,14 +138,17 @@ export function toShadcn(result: PaletteResult, roles: ShadcnRoles = {}): string
     const n = (category: string, which: number | "last") => pick(neutral, mode, gamut, category, which).color;
     const text = n("text", "last");
     const solid = pick(primary, mode, gamut, "solid", 0).color;
-    const ring = pick(primary, mode, gamut, "border", "last").color;
+    // The page is the background that the limits are measured against. The ring is the solid step,
+    // so a focus ring has at least 3:1 against the page when the solid step does.
+    const page = result.contexts[mode]!;
+    const ring = solid;
     const foreground = onSolid[mode](gamut);
     return [
-      ["--background", n("background", 0)],
+      ["--background", page],
       ["--foreground", text],
-      ["--card", n("background", 0)],
+      ["--card", page],
       ["--card-foreground", text],
-      ["--popover", n("background", 0)],
+      ["--popover", page],
       ["--popover-foreground", text],
       ["--primary", solid],
       ["--primary-foreground", foreground],
