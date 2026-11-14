@@ -61,3 +61,7 @@ Final diagnostics (both formats): 1 `adjusted` warning (warning step 11, light),
 11. **`parseConfig(json)` takes a parsed object, not a JSON string.** I passed a string from `readFileSync` in a scratch script and got `config: must be an object`. The README name `json` made me guess a string. Also, `result.palettes` is an array of palette objects, not a record by name. "per palette" in the README does not say which.
 12. **Engine import from a scratch script.** `@color/engine` cannot be imported from the repo root (it is not linked in the root `node_modules`), and its `exports` points to `src/index.ts`. To look at hue values I had to import `./packages/engine/src/index.ts` directly. The stack trace of problem 11 showed me a few lines of `packages/engine/src/config.ts`. I did not read the engine source on purpose.
 13. **No way to see the computed hues from the command line.** `--format json` writes only the config. To find the hues of the spread palettes I had to use the TypeScript API.
+
+## Update after phase 11
+
+The outputs in this folder were made again with the engine of phase 11. The engine now compares only palettes that are used together (the chart colors with each other, the single palettes with each other), so the chart colors changed. The notes above describe the engine as it was when the agent made this example.
