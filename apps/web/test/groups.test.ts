@@ -60,3 +60,13 @@ test("a gray is a color without a value that the engine makes gray", () => {
   expect(names(config)).toEqual({ colors: ["brand", "stone"], gray: ["slate"], status: ["negative", "warning", "positive", "info"], charts: [] });
   expect(names(config, false)).toEqual(names(config));
 });
+
+test("a pinned row stays in its group, also when its color moves it to another group", () => {
+  const exact: Config = { ...defaultConfig, palettes: { ...defaultConfig.palettes, neutral: { color: "#8b8d98" } } };
+  expect(names(exact).gray).toEqual([]);
+  const pinned = groupColors(exact, definePalette(exact), { neutral: "gray" });
+  expect(pinned.gray.map((row) => row.name)).toEqual(["neutral"]);
+  expect(pinned.colors.map((row) => row.name)).toEqual(["brand"]);
+  // A pin of a name that is not there changes nothing.
+  expect(groupColors(defaultConfig, null, { gone: "status" })).toEqual(groupColors(defaultConfig, null));
+});

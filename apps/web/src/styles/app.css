@@ -49,7 +49,7 @@
     @apply bg-background text-foreground;
   }
   /* One focus indicator for the controls that the component library does not style. */
-  :where(a, button, [role="slider"], [tabindex="0"], input[type="range"], input[type="color"], summary):focus-visible {
+  :where(a, button, [role="slider"], [tabindex="0"], input[type="range"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }

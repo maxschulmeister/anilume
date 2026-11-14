@@ -1,13 +1,14 @@
 import { toCss, toJson, toShadcn, toTailwind } from "@color/engine";
-import { ChevronRightIcon, DownloadIcon } from "lucide-react";
+import { DownloadIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useApp } from "@/components/app-context";
+import { Choice } from "@/components/choice";
 import { CopyButton } from "@/components/copy-button";
+import { DisclosureTrigger } from "@/components/disclosure";
 import { OptionField } from "@/components/editor/fields";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHART_COUNT, chooseChart, chooseRole, exportRoles, rolePalettes, selectRoles, singleRoles, type Role } from "@/lib/roles";
 
 const Code = ({ children }: { children: ReactNode }) => <code className="font-mono text-[0.8125rem] whitespace-nowrap text-foreground">{children}</code>;
@@ -45,10 +46,7 @@ function Roles() {
   const row = "grid grid-cols-2 gap-2 sm:grid-cols-5";
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group -mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-sm font-medium">
-        <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-        Roles
-      </CollapsibleTrigger>
+      <DisclosureTrigger>Roles</DisclosureTrigger>
       <CollapsibleContent>
         {/* A choice starts from the roles of the result. While the engine works on a newer config, the choice waits. */}
         <fieldset disabled={isStale} className="flex flex-col gap-2 pt-2">
@@ -101,13 +99,7 @@ function Output() {
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <ToggleGroup type="single" variant="outline" size="sm" spacing={0} aria-label="Format" value={id} onValueChange={(value) => value && setId(value as FormatId)}>
-        {formats.map((f) => (
-          <ToggleGroupItem key={f.id} value={f.id}>
-            {f.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <Choice<FormatId> label="Format" value={id} options={formats.map((f) => ({ value: f.id, label: f.label }))} onChange={setId} />
       <p className="text-sm text-pretty text-muted-foreground">{format.about}</p>
       {id === "shadcn" && <Roles />}
       {output === null ? null : "problem" in output ? (

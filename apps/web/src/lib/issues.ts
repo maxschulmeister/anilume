@@ -1,5 +1,5 @@
 import type { Diagnostic, Fix, Mode } from "@color/engine";
-import { groupLabel } from "./labels.ts";
+import { groupLabel, list } from "./labels.ts";
 
 // The diagnostics of the engine as issues for a designer: problems, notes, and labels in the words of the app.
 
@@ -19,13 +19,34 @@ export function splitIssues(diagnostics: readonly Diagnostic[]): { problems: Dia
   return { problems: diagnostics.filter(isProblem), notes: diagnostics.filter((d) => !isProblem(d)) };
 }
 
-/** The issues of one step: the step itself, or a step that moved with it. */
-export function stepIssues(diagnostics: readonly Diagnostic[], palette: string, mode: Mode, step: number): Diagnostic[] {
-  return diagnostics.filter((d) => d.palettes.includes(palette) && d.mode === mode && (d.step === step || d.moved?.includes(step)));
+/** One item of the list of problems. Colors too similar are one item for all pairs. */
+export interface IssueItem {
+  readonly code: Diagnostic["code"];
+  readonly diagnostics: readonly Diagnostic[];
+  /** Each different fix of the diagnostics. */
+  readonly fixes: readonly Fix[];
 }
 
-/** "3", "3 and 4", "3, 4 and 5". */
-const list = (items: readonly (string | number)[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+/** The items of the list of problems. The item of similar colors is at the place of the first pair. */
+export function issueItems(problems: readonly Diagnostic[]): IssueItem[] {
+  const pairs = problems.filter((d) => d.code === "distance");
+  const fixes = [...new Map(pairs.map((d) => [JSON.stringify(d.fix.patches), d.fix])).values()];
+  return problems.flatMap((d): IssueItem[] => {
+    if (d.code !== "distance") return [{ code: d.code, diagnostics: [d], fixes: [d.fix] }];
+    return d === pairs[0] ? [{ code: "distance", diagnostics: pairs, fixes }] : [];
+  });
+}
+
+/**
+ * The issues of one step: the step itself, or a step that moved with it.
+ * Colors too similar have no step: they are issues of the main step of each color, in each mode.
+ */
+export function stepIssues(diagnostics: readonly Diagnostic[], palette: string, mode: Mode, step: number, isMain: boolean): Diagnostic[] {
+  return diagnostics.filter(
+    (d) => d.palettes.includes(palette) && (d.code === "distance" ? isMain : d.mode === mode && (d.step === step || d.moved?.includes(step))),
+  );
+}
+
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const groupName = (category: string) => lower(groupLabel(category));
 
@@ -52,19 +73,24 @@ export function fixLabel(fix: Fix): string {
 const reasons: Record<string, string> = {
   "the input color stays": "The color is exact.",
   "the step is a manual override": "The step is set by hand.",
-  "no lightness reaches it": "No lightness reaches it.",
+  "no lightness reaches it": "No color reaches it.",
 };
 
-/** The message of the engine without the place (the app shows it apart), in the words of the app. */
+/**
+ * The message of the engine without the place (the app shows it apart), in the words of the app.
+ * A group of steps in quotes gets its name in the app. A color name in quotes stays as it is.
+ */
 export function issueMessage(diagnostic: Diagnostic): string {
   let text = diagnostic.message.replace(/^"[^"]+" step \d+ \([^)]*\) /, "");
   const contrast = /^has (.+): ([^:]+)\.$/.exec(text);
   if (contrast) text = `Contrast ${contrast[1]!.replace(/([\d.]+) for /g, "$1, target ")}. ${reasons[contrast[2]!] ?? `${contrast[2]}.`}`;
-  // A color name in quotes stays as it is.
-  text = (text.charAt(0).toUpperCase() + text.slice(1))
+  return (text.charAt(0).toUpperCase() + text.slice(1))
     .replaceAll("the page background", "the background")
     .replaceAll("its limits", "its contrast targets")
+    .replaceAll("APCA Lc ", "APCA ")
+    .replace(/the override of step (\d+)/g, "step $1, the step set by hand")
+    .replace(/against "([^"]+)"/g, (_, category: string) => `against ${groupName(category)}`)
+    .replace(/\(of "([^"]+)"\)/g, (_, category: string) => `(a target of ${groupName(category)})`)
     .replace(/"([^"]+)"/g, "$1")
     .replace(/: distance /, ": difference ");
-  return text;
 }
