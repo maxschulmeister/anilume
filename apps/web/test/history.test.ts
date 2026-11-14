@@ -1,0 +1,59 @@
+import type { Config } from "@color/engine";
+import { expect, test } from "vitest";
+import { historyReducer, initialHistory, type History } from "../src/lib/history.ts";
+
+const config = (color: string): Config => ({ palettes: { brand: { color } } });
+const edit = (state: History, color: string, time: number, key?: string) =>
+  historyReducer(state, { type: "edit", config: config(color), time, ...(key ? { key } : {}) });
+
+test("undo and redo move through the edits", () => {
+  let state = edit(edit(initialHistory(config("#111")), "#222", 0), "#333", 5000);
+  expect(state.past).toHaveLength(2);
+  state = historyReducer(state, { type: "undo" });
+  expect(state.present).toEqual(config("#222"));
+  state = historyReducer(state, { type: "redo" });
+  expect(state.present).toEqual(config("#333"));
+  expect(state.future).toEqual([]);
+});
+
+test("an edit after an undo drops the redo steps", () => {
+  let state = historyReducer(edit(initialHistory(config("#111")), "#222", 0), { type: "undo" });
+  state = edit(state, "#444", 0);
+  expect(state.future).toEqual([]);
+  expect(state.past).toEqual([config("#111")]);
+});
+
+test("an edit that changes nothing is not a step", () => {
+  const start = initialHistory(config("#111"));
+  expect(edit(start, "#111", 0)).toBe(start);
+});
+
+test("undo and redo with nothing to do keep the state", () => {
+  const start = initialHistory(config("#111"));
+  expect(historyReducer(start, { type: "undo" })).toBe(start);
+  expect(historyReducer(start, { type: "redo" })).toBe(start);
+});
+
+test("fast edits with the same key are one undo step", () => {
+  let state = initialHistory(config("#111"));
+  state = edit(state, "#222", 0, "drag");
+  state = edit(state, "#333", 200, "drag");
+  state = edit(state, "#444", 400, "drag");
+  expect(state.past).toEqual([config("#111")]);
+  expect(historyReducer(state, { type: "undo" }).present).toEqual(config("#111"));
+});
+
+test("a slow edit or an edit with another key is a new step", () => {
+  let state = edit(initialHistory(config("#111")), "#222", 0, "drag");
+  state = edit(state, "#333", 2000, "drag");
+  state = edit(state, "#444", 2100, "other");
+  state = edit(state, "#555", 2200);
+  expect(state.past).toHaveLength(4);
+});
+
+test("the history keeps the last 100 steps", () => {
+  let state = initialHistory(config("#0"));
+  for (let i = 1; i <= 150; i++) state = edit(state, `#${i}`, i * 5000);
+  expect(state.past).toHaveLength(100);
+  expect(state.past[0]).toEqual(config("#50"));
+});
