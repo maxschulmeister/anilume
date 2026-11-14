@@ -1,4 +1,5 @@
-import type { Gamut, Mode, Palette, PaletteResult, Step } from "@color/engine";
+import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type Step } from "@color/engine";
+import Color from "colorjs.io";
 
 // The preview needs to know which palette does which job, and which step of it to use.
 // The mapping follows `toShadcn` of the engine, but it never fails: a missing category
@@ -25,63 +26,48 @@ export interface PreviewRoles {
 
 const MAX_CHARTS = 10;
 
-/** Which palette fills each role in the preview. Null when there is no palette. */
+/** Which palette fills each role in the preview, by the rules of `toShadcn`. Null when there is no palette. */
 export function previewRoles(result: PaletteResult): PreviewRoles | null {
   const { palettes } = result;
   const first = palettes[0];
   if (!first) return null;
+  const colors = palettes.filter((p) => p.kind === "color");
   const semantic = Object.fromEntries(
     semanticRoles.flatMap((role) => {
-      const palette = palettes.find((p) => semanticNames[role].includes(p.name));
+      const palette = colors.find((p) => semanticNames[role].includes(p.source));
       return palette ? [[role, palette]] : [];
     }),
   ) as Partial<Record<SemanticRole, Palette>>;
-  const taken = new Set(Object.values(semantic));
-  const colors = palettes.filter((p) => p.kind === "color" && !taken.has(p));
-  const single = colors.filter((p) => p.name === p.source);
-  const sets = colors.filter((p) => p.name !== p.source);
-  const primary = single[0] ?? colors[0] ?? first;
+  const destructive = semantic.negative;
+  const primary = colors.find((p) => p.name === p.source && p !== destructive) ?? colors[0] ?? first;
   const neutral = palettes.find((p) => p.kind === "gray") ?? primary;
-  // Chart colors: the palettes of a count, else the other color palettes.
-  const others = single.filter((p) => p !== primary);
-  const charts = (sets.length > 0 ? sets : others.length > 0 ? others : [primary]).slice(0, MAX_CHARTS);
+  // Chart colors: the palettes of a count first, then the other color palettes. The first 5 are the shadcn charts.
+  const free = colors.filter((p) => p !== primary && p !== destructive);
+  const counted = free.filter((p) => p.name !== p.source);
+  const ordered = [...counted, ...free.filter((p) => p.name === p.source)];
+  const charts = ordered.length > 0 ? ordered.slice(0, Math.min(MAX_CHARTS, Math.max(5, counted.length))) : [primary];
   return { neutral, primary, semantic, charts, pages: result.contexts };
 }
 
 type Which = "first" | "second" | "last";
 
-/** Where each category is on the Radix ladder, for shapes that do not have it. */
-const fallbackPosition: Record<string, Record<Which, number>> = {
-  background: { first: 1, second: 2, last: 2 },
-  component: { first: 3, second: 4, last: 5 },
-  border: { first: 6, second: 7, last: 8 },
-  solid: { first: 9, second: 10, last: 10 },
-  text: { first: 11, second: 12, last: 12 },
-};
+/** Where a category is on the Radix ladder, for shapes that do not have it. */
+function fallbackPosition(category: string, which: Which): number {
+  const [low, high] = radixCategories[category]!.range;
+  return which === "first" ? low : which === "second" ? Math.min(low + 1, high) : high;
+}
 
 /** A step of a category. Without that category: the step nearest to its Radix position. */
-export function pickStep(steps: readonly Step[], category: keyof typeof fallbackPosition, which: Which): Step {
+export function pickStep(steps: readonly Step[], category: string, which: Which): Step {
   const own = steps.filter((step) => step.category === category);
   const found = which === "first" ? own[0] : which === "second" ? (own[1] ?? own[0]) : own.at(-1);
   if (found) return found;
-  const target = fallbackPosition[category]![which];
+  const target = fallbackPosition(category, which);
   return steps.reduce((best, step) => (Math.abs(step.position - target) < Math.abs(best.position - target) ? step : best));
 }
 
-/** WCAG 2 relative luminance of an sRGB hex color. */
-function luminance(hex: string): number {
-  const channel = (index: number) => {
-    const value = parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
-}
-
 /** WCAG 2 contrast ratio of two sRGB hex colors. */
-export function wcagContrast(a: string, b: string): number {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
-  return (high + 0.05) / (low + 0.05);
-}
+const wcag = (a: string, b: string) => contrast(new Color(a), new Color(b), "wcag");
 
 export type Tokens = Record<`--${string}`, string>;
 
@@ -99,7 +85,7 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
   const ink = (of: Gamut) => pickStep(roles.neutral.scales.light?.[of] ?? steps(roles.neutral, of), "text", "last").color;
   const onSolid = (palette: Palette) => {
     const solid = pickStep(steps(palette, "srgb"), "solid", "first").color;
-    return wcagContrast(white.srgb, solid) >= wcagContrast(ink("srgb"), solid) ? white[gamut] : ink(gamut);
+    return wcag(white.srgb, solid) >= wcag(ink("srgb"), solid) ? white[gamut] : ink(gamut);
   };
 
   const text = n("text", "last");

@@ -22,7 +22,7 @@ function groups(diagnostics: readonly Diagnostic[]): [title: string, items: Diag
   return [...map];
 }
 
-function Item({ diagnostic, onFix }: { diagnostic: Diagnostic; onFix: () => void }) {
+function Item({ diagnostic, onFix, isStale }: { diagnostic: Diagnostic; onFix: () => void; isStale: boolean }) {
   const isError = diagnostic.severity === "error";
   const Icon = isError ? OctagonAlertIcon : TriangleAlertIcon;
   return (
@@ -36,7 +36,7 @@ function Item({ diagnostic, onFix }: { diagnostic: Diagnostic; onFix: () => void
         {diagnostic.step !== undefined && <Badge variant="secondary">Step {diagnostic.step}</Badge>}
       </div>
       <p className="max-w-prose text-sm text-pretty">{diagnostic.message}</p>
-      <Button variant="outline" size="sm" className="h-auto min-h-7 self-start py-1 text-left whitespace-normal" onClick={onFix}>
+      <Button variant="outline" size="sm" className="h-auto min-h-7 self-start py-1 text-left whitespace-normal" disabled={isStale} onClick={onFix}>
         {diagnostic.fix.label}
       </Button>
     </li>
@@ -45,11 +45,13 @@ function Item({ diagnostic, onFix }: { diagnostic: Diagnostic; onFix: () => void
 
 /** The diagnostics of the result. Each has a button that applies its fix to the config. */
 export function Warnings() {
-  const { result, update } = useApp();
+  const { result, resultConfig, config, update } = useApp();
   const heading = useRef<HTMLHeadingElement>(null);
   const [applied, setApplied] = useState("");
   if (!result) return null;
   const { diagnostics } = result;
+  // A fix belongs to the config of the result. While the engine works on a newer config, the fixes wait.
+  const isStale = resultConfig !== config;
 
   const apply = (diagnostic: Diagnostic) => {
     update((config) => applyFix(config, diagnostic.fix));
@@ -79,7 +81,7 @@ export function Warnings() {
           <h3 className="text-sm font-medium">{title}</h3>
           <ul className="flex flex-col gap-2">
             {items.map((diagnostic, i) => (
-              <Item key={i} diagnostic={diagnostic} onFix={() => apply(diagnostic)} />
+              <Item key={i} diagnostic={diagnostic} isStale={isStale} onFix={() => apply(diagnostic)} />
             ))}
           </ul>
         </section>

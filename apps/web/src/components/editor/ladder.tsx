@@ -75,7 +75,7 @@ function Handle({ category, part, value, track }: HandleProps) {
       {part === "main" ? (
         <span className="size-3 rounded-full bg-primary ring-2 ring-background transition-transform group-hover/handle:scale-125" />
       ) : (
-        <span className="h-3.5 w-1 rounded-full bg-brand-9/70 transition-colors group-hover/handle:bg-brand-9" />
+        <span className="h-3.5 w-1 rounded-full bg-brand-9 transition-transform group-hover/handle:scale-y-125" />
       )}
     </div>
   );
@@ -145,7 +145,7 @@ export function Ladder({ selected, onSelect }: { selected: string | null; onSele
       <span className="text-xs text-muted-foreground">Ladder step</span>
       <ol aria-hidden="true" className="grid grid-cols-12 overflow-hidden rounded-md outline -outline-offset-1 outline-black/10">
         {rampClasses.map((ramp, i) => (
-          <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 8 ? "text-neutral-12" : "text-neutral-1")}>
+          <li key={ramp} className={cn("flex h-6 items-center justify-center text-[0.6875rem] tabular-nums", ramp, i < 9 ? "text-neutral-12" : "text-neutral-1")}>
             {i + 1}
           </li>
         ))}

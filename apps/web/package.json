@@ -16,6 +16,7 @@
     "@tanstack/react-router": "^1.170.46",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "colorjs.io": "^0.7.1",
     "fflate": "^0.8.3",
     "lucide-react": "^1.72.0",
     "radix-ui": "^1.8.1",

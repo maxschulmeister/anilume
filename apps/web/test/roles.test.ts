@@ -1,7 +1,7 @@
 import { categorical, definePalette, neutral, semantics, toShadcn, type PaletteResult } from "@color/engine";
 import { expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { pickStep, previewRoles, themeTokens, wcagContrast } from "../src/lib/roles.ts";
+import { pickStep, previewRoles, themeTokens } from "../src/lib/roles.ts";
 
 const result = definePalette(defaultConfig);
 
@@ -20,13 +20,19 @@ test("the roles of the default config", () => {
 });
 
 test("the preview shows the same colors as the shadcn export", () => {
-  const css = toShadcn(result);
-  const roles = previewRoles(result)!;
-  for (const [mode, selector] of [["light", ":root, .light"], ["dark", ".dark"]] as const) {
-    const tokens: Record<string, string> = themeTokens(roles, mode, "srgb");
-    for (const [name, value] of Object.entries(exported(css, selector))) {
-      if (name.startsWith("--chart") || name.startsWith("--sidebar-primary") || name === "--sidebar-ring") continue;
-      expect(tokens[name], `${name} in ${mode}`).toBe(value);
+  // Also without "brand": then the export takes another palette as the primary, and the preview must follow.
+  const { brand: _, ...withoutBrand } = defaultConfig.palettes;
+  const noBrand = definePalette({ ...defaultConfig, palettes: { ...withoutBrand, neutral: neutral.pure() } });
+  for (const each of [result, noBrand]) {
+    const css = toShadcn(each);
+    const roles = previewRoles(each)!;
+    for (const [mode, selector] of [["light", ":root, .light"], ["dark", ".dark"]] as const) {
+      const tokens: Record<string, string> = themeTokens(roles, mode, "srgb");
+      roles.charts.slice(0, 5).forEach((palette, i) => (tokens[`--chart-${i + 1}`] = tokens[`--pv-chart-${i + 1}`]!));
+      for (const [name, value] of Object.entries(exported(css, selector))) {
+        if (name.startsWith("--sidebar-primary") || name === "--sidebar-ring") continue;
+        expect(tokens[name], `${name} in ${mode}`).toBe(value);
+      }
     }
   }
 });
@@ -49,11 +55,11 @@ test("one palette is enough for a preview", () => {
 
 test("without chart palettes, the other color palettes are the chart colors", () => {
   const some = definePalette({ palettes: { brand: { color: "#3d63dd" }, neutral: neutral.pure(), teal: { color: "#12a594" }, ...semantics.classic() } });
-  expect(previewRoles(some)!.charts.map((p) => p.name)).toEqual(["teal"]);
+  expect(previewRoles(some)!.charts.map((p) => p.name)).toEqual(["teal", "warning", "positive", "info"]);
 });
 
 test("no palette gives no roles", () => {
-  expect(previewRoles({ palettes: [], diagnostics: [] } satisfies PaletteResult)).toBeNull();
+  expect(previewRoles({ palettes: [], diagnostics: [], contexts: {} } satisfies PaletteResult)).toBeNull();
 });
 
 test("a shape without a category uses the nearest step", () => {
@@ -65,10 +71,4 @@ test("a shape without a category uses the nearest step", () => {
   expect(pickStep(steps, "background", "first").category).toBe("solid");
   expect(pickStep(steps, "text", "last").category).toBe("text");
   expect(() => themeTokens(previewRoles(charts)!, "light", "srgb")).not.toThrow();
-});
-
-test("the WCAG contrast of black and white is 21", () => {
-  expect(wcagContrast("#000000", "#ffffff")).toBeCloseTo(21);
-  expect(wcagContrast("#ffffff", "#000000")).toBeCloseTo(21);
-  expect(wcagContrast("#777777", "#777777")).toBe(1);
 });

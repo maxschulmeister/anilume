@@ -31,7 +31,6 @@ export function Header({ isPending, canUndo, canRedo, onUndo, onRedo, onReset }:
   return (
     <header className="sticky top-0 z-20 flex h-(--header-height) items-center gap-2 border-b bg-background px-4">
       <h1 className="text-base font-semibold tracking-tight">Color</h1>
-      <p className="hidden text-sm text-muted-foreground xl:block">A config goes in, a full set of colors comes out.</p>
       {/* The region is always there, so that a screen reader tells each change. */}
       <p role="status" className="ml-2 flex items-center gap-1.5 text-sm text-muted-foreground">
         {isPending && (

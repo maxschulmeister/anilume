@@ -4,7 +4,7 @@ import { historyReducer, initialHistory, type History } from "../src/lib/history
 
 const config = (color: string): Config => ({ palettes: { brand: { color } } });
 const edit = (state: History, color: string, time: number, key?: string) =>
-  historyReducer(state, { type: "edit", config: config(color), time, ...(key ? { key } : {}) });
+  historyReducer(state, { type: "edit", change: () => config(color), time, ...(key ? { key } : {}) });
 
 test("undo and redo move through the edits", () => {
   let state = edit(edit(initialHistory(config("#111")), "#222", 0), "#333", 5000);
@@ -56,4 +56,11 @@ test("the history keeps the last 100 steps", () => {
   for (let i = 1; i <= 150; i++) state = edit(state, `#${i}`, i * 5000);
   expect(state.past).toHaveLength(100);
   expect(state.past[0]).toEqual(config("#50"));
+});
+
+test("an edit changes the newest config, so two edits in one event both stay", () => {
+  const add = (name: string) => (current: Config): Config => ({ palettes: { ...current.palettes, [name]: { color: "#123456" } } });
+  let state = historyReducer(initialHistory(config("#111")), { type: "edit", change: add("one"), time: 0 });
+  state = historyReducer(state, { type: "edit", change: add("two"), time: 0 });
+  expect(Object.keys(state.present.palettes)).toEqual(["brand", "one", "two"]);
 });

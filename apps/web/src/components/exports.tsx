@@ -21,7 +21,8 @@ function download(text: string, file: string, type: string) {
   link.href = url;
   link.download = file;
   link.click();
-  URL.revokeObjectURL(url);
+  // Some browsers cancel the download when the URL goes away at once.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** The result in each export format, to copy or to download. */

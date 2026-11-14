@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { createScheduler, handleRequest, type EngineRequest, type EngineState } from "../src/lib/engine-protocol.ts";
 
 const config = (color: string): Config => ({ palettes: { brand: { color } } });
-const result: PaletteResult = { palettes: [], diagnostics: [] };
+const result: PaletteResult = { palettes: [], diagnostics: [], contexts: {} };
 
 test("the worker answers a request with the result and its id", () => {
   const response = handleRequest({ id: 7, config: config("#3d63dd") });

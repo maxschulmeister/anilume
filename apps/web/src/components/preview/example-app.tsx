@@ -1,5 +1,5 @@
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { memo, useId, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,7 +70,7 @@ const deployments: readonly { service: string; region: string; duration: string;
 ];
 
 /** An example interface that uses the colors of the scope around it: the shadcn/ui variables and the semantic variables. */
-export function ExampleApp({ roles }: { roles: PreviewRoles }) {
+export const ExampleApp = memo(function ExampleApp({ roles }: { roles: PreviewRoles }) {
   const id = useId();
   const has = (role: SemanticRole) => roles.semantic[role] !== undefined;
   const shown = notices.filter((notice) => has(notice.role));
@@ -217,4 +217,4 @@ export function ExampleApp({ roles }: { roles: PreviewRoles }) {
       </div>
     </div>
   );
-}
+});

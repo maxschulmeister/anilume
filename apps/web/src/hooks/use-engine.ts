@@ -11,9 +11,11 @@ export function useEngine(config: Config): EngineState {
     const worker = new Worker(new URL("../lib/engine.worker.ts", import.meta.url), { type: "module" });
     const current = createScheduler((request) => worker.postMessage(request), setState);
     worker.addEventListener("message", (event: MessageEvent<EngineResponse>) => current.receive(event.data));
-    worker.addEventListener("error", () =>
-      setState((previous) => ({ ...previous, isPending: false, error: "The color engine stopped. Load the page again." })),
-    );
+    worker.addEventListener("error", () => {
+      // The worker is gone: send no more configs, so the page does not wait for a result.
+      scheduler.current = null;
+      setState((previous) => ({ ...previous, isPending: false, error: "The color engine stopped. Load the page again" }));
+    });
     scheduler.current = current;
     return () => {
       worker.terminate();

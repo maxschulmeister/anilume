@@ -18,8 +18,6 @@
 
 :root {
   --radius: 0.625rem;
-  /* The focus ring uses the solid step: it needs more contrast than the border step of the shadcn export. */
-  --ring: var(--brand-9);
   --header-height: 3.25rem;
 }
 

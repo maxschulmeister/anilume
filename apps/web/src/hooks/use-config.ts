@@ -1,5 +1,5 @@
 import type { Config } from "@color/engine";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { defaultConfig } from "@/lib/defaults";
 import { historyReducer, initialHistory } from "@/lib/history";
 import { loadLastConfig, saveLastConfig } from "@/lib/storage";
@@ -25,17 +25,22 @@ export function useConfig(link: string | undefined, setLink: (text: string | und
   const [history, dispatch] = useReducer(historyReducer, first.config, initialHistory);
   const config = history.present;
 
-  const text = useMemo(() => (JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config)), [config]);
+  // A drag gives many edits each second. The link and the storage wait until the edits stop,
+  // because browsers limit how often a page can change its link.
   useEffect(() => {
-    if (text !== link) setLink(text);
-  }, [text, link, setLink]);
-  useEffect(() => saveLastConfig(config), [config]);
+    const timer = setTimeout(() => {
+      const text = JSON.stringify(config) === defaultJson ? undefined : encodeConfig(config);
+      if (text !== link) setLink(text);
+      saveLastConfig(config);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [config, link, setLink]);
 
   /** Changes the config. Edits with the same key that follow each other fast are one undo step. */
   const update = useCallback(
     (change: (config: Config) => Config, key?: string) =>
-      dispatch({ type: "edit", config: change(config), time: Date.now(), ...(key === undefined ? {} : { key }) }),
-    [config],
+      dispatch({ type: "edit", change, time: Date.now(), ...(key === undefined ? {} : { key }) }),
+    [],
   );
 
   return {

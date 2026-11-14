@@ -1,7 +1,8 @@
-import type { Config, Mode, Palette, Step } from "@color/engine";
+import type { Mode, Palette, PaletteResult, Step } from "@color/engine";
+import { memo } from "react";
 import { useApp } from "@/components/app-context";
 import { useGamut } from "@/hooks/use-media";
-import { defaultBackgrounds, modes } from "@/lib/defaults";
+import { modes } from "@/lib/defaults";
 
 const sourceLabels: Record<Step["source"], string | null> = { ladder: null, adjusted: "moved", override: "override" };
 
@@ -70,7 +71,7 @@ function ModeRows({ palette, mode, background }: { palette: Palette; mode: Mode;
   );
 }
 
-function ScaleTable({ palette, config }: { palette: Palette; config: Config }) {
+const ScaleTable = memo(function ScaleTable({ palette, contexts }: { palette: Palette; contexts: PaletteResult["contexts"] }) {
   const steps = palette.scales.light?.srgb ?? palette.scales.dark?.srgb ?? [];
   const { l, c, h } = palette.solid;
   return (
@@ -111,19 +112,19 @@ function ScaleTable({ palette, config }: { palette: Palette; config: Config }) {
           </thead>
           <tbody>
             {modes.map((mode) => (
-              <ModeRows key={mode} palette={palette} mode={mode} background={config.contexts?.[mode] ?? defaultBackgrounds[mode]} />
+              <ModeRows key={mode} palette={palette} mode={mode} background={contexts[mode]!} />
             ))}
           </tbody>
         </table>
       </div>
     </div>
   );
-}
+});
 
 /** Each palette as a table: its steps in each mode, and the contrast of each step. */
 export function Scales() {
-  const { result, resultConfig } = useApp();
-  if (!result || !resultConfig) return null;
+  const { result } = useApp();
+  if (!result) return null;
   const sources = [...new Set(result.palettes.map((palette) => palette.source))];
 
   return (
@@ -137,7 +138,7 @@ export function Scales() {
           {result.palettes
             .filter((palette) => palette.source === source)
             .map((palette) => (
-              <ScaleTable key={palette.name} palette={palette} config={resultConfig} />
+              <ScaleTable key={palette.name} palette={palette} contexts={result.contexts} />
             ))}
         </div>
       ))}
