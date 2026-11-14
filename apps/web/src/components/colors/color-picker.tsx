@@ -1,0 +1,89 @@
+import { useId, useState } from "react";
+import { HexColorPicker } from "react-colorful";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { parseHex } from "@/lib/hex";
+import { cn } from "@/lib/utils";
+
+interface ColorPickerProps {
+  /** The color as "#rrggbb". */
+  readonly value: string;
+  readonly onChange: (hex: string) => void;
+  readonly className?: string;
+}
+
+/** A color area, a hue slider and a hex field. */
+export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
+  const id = useId();
+  // The text while the field has the focus. Null: the field shows the value.
+  const [draft, setDraft] = useState<string | null>(null);
+  const isInvalid = draft !== null && draft.trim() !== "" && parseHex(draft) === undefined;
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      <HexColorPicker color={value} onChange={onChange} className="color-picker" />
+      <div className="flex items-center gap-2">
+        <Label htmlFor={id} className="w-8 shrink-0 text-xs text-muted-foreground">
+          Hex
+        </Label>
+        <Input
+          id={id}
+          className="font-mono"
+          spellCheck={false}
+          autoComplete="off"
+          value={draft ?? value}
+          aria-invalid={isInvalid || undefined}
+          aria-describedby={isInvalid ? `${id}-hint` : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            const hex = parseHex(event.target.value);
+            if (hex) onChange(hex);
+          }}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+        />
+      </div>
+      {isInvalid && (
+        <p id={`${id}-hint`} className="text-xs text-negative-11">
+          Enter a hex value, for example #3d63dd.
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface ColorControlProps {
+  /** The name of the control, for example "brand color". */
+  readonly label: string;
+  /** What the button shows: a hex value, "Auto" or "Follows brand". */
+  readonly text: string;
+  /** The color of the small swatch. Undefined: an empty swatch. */
+  readonly swatch: string | undefined;
+  /** The color for the picker, as "#rrggbb". */
+  readonly value: string;
+  readonly onChange: (hex: string) => void;
+  readonly align?: "start" | "end";
+  readonly className?: string;
+}
+
+/** A small swatch with a value. A click opens the color picker. */
+export function ColorControl({ label, text, swatch, value, onChange, align = "end", className }: ColorControlProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" aria-label={`${label}: ${text}`} className={cn("gap-2 pl-1.5", className)}>
+          <span
+            aria-hidden="true"
+            className="size-4 shrink-0 rounded-sm outline -outline-offset-1 outline-black/15 dark:outline-white/15"
+            style={{ background: swatch ?? "transparent" }}
+          />
+          <span className={cn("tabular-nums", text.startsWith("#") && "font-mono text-xs uppercase")}>{text}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align={align} className="w-60 p-3">
+        <ColorPicker value={value} onChange={onChange} />
+      </PopoverContent>
+    </Popover>
+  );
+}
