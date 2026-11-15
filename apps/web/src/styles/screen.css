@@ -653,6 +653,7 @@ select:disabled {
 /*
  * A contrast label that does not fit in its step does not show: the ::before item fills the first line,
  * so a label that is too wide wraps to a second line, below the step. The text stays in the title.
+ * A label can go 1 px past the step: it looks whole.
  */
 .grp > i {
   flex: 1;
@@ -670,7 +671,7 @@ select:disabled {
   height: 100%;
 }
 .grp > i > span {
-  margin-bottom: 4px;
+  margin: 0 -1px 4px 0;
   font: 500 11px/12px var(--font-mono);
   opacity: 0.85;
   white-space: nowrap;
