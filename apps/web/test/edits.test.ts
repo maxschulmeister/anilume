@@ -23,7 +23,7 @@ describe("palettes", () => {
     expect(edits.renamePalette(base, "brand", "9lives")).toBe(base);
     expect(edits.renamePalette(base, "brand", "neutral")).toBe(base);
     expect(edits.nameProblem(base, "9lives")).toMatch(/Start with a letter/);
-    expect(edits.nameProblem(base, "neutral", "brand")).toMatch(/no other palette/);
+    expect(edits.nameProblem(base, "neutral", "brand")).toMatch(/no other color/);
     expect(edits.nameProblem(base, "brand", "brand")).toBeUndefined();
   });
 

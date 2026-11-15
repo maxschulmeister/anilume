@@ -52,10 +52,25 @@ export function updatePalette(config: Config, name: string, change: (palette: Pa
   return { ...config, palettes: { ...config.palettes, [name]: change(palette) } };
 }
 
-/** A name that no palette has: the base, or the base with the first free number. */
-export function freeName(config: Config, base: string): string {
-  if (!config.palettes[base]) return base;
-  for (let n = 2; ; n++) if (!config.palettes[`${base}-${n}`]) return `${base}-${n}`;
+/** The names of a palette in the result: its name, or for a count the name and a number ("info-1", "info-2"). */
+const resultNames = (name: string, count: number | undefined) => (count === undefined ? [name] : Array.from({ length: count }, (_, i) => `${name}-${i + 1}`));
+
+/** The names that are taken: each palette name and each name in the result. `except`: a palette to leave out. */
+function takenNames(config: Config, except?: string): Set<string> {
+  const others = Object.entries(config.palettes).filter(([name]) => name !== except);
+  return new Set(others.flatMap(([name, palette]) => [name, ...resultNames(name, palette.count)]));
+}
+
+/** True when a palette can have this name and count: no other palette has the name or one of its names in the result. */
+const isFree = (config: Config, name: string, count: number | undefined, except?: string) => {
+  const taken = takenNames(config, except);
+  return [name, ...resultNames(name, count)].every((n) => !taken.has(n));
+};
+
+/** A name that no color has: the base, or the base with the first free number. `count`: the count of the new palette. */
+export function freeName(config: Config, base: string, count?: number): string {
+  if (isFree(config, base, count)) return base;
+  for (let n = 2; ; n++) if (isFree(config, `${base}-${n}`, count)) return `${base}-${n}`;
 }
 
 /** The palettes that follow this palette with a relate rule. */
@@ -73,7 +88,8 @@ export function removePalette(config: Config, name: string): Config {
 /** Why a new name is not possible, as an instruction. Undefined when the name is good. */
 export function nameProblem(config: Config, name: string, current?: string): string | undefined {
   if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
-  if (name !== current && config.palettes[name]) return "Use a name that no other palette has.";
+  const count = current === undefined ? undefined : config.palettes[current]?.count;
+  if (name !== current && !isFree(config, name, count, current)) return "Use a name that no other color has.";
   return undefined;
 }
 
@@ -322,13 +338,24 @@ export function removeExclude(config: Config, name: string, index: number): Conf
   return setRule(config, name, "hue", spread(current.range, exclude.length > 0 ? { exclude } : {}));
 }
 
-/** A color that other colors follow cannot have more than one color: the engine cannot follow a count. */
-export const canHaveColors = (config: Config, name: string) => !isFollowing(config, name);
+/**
+ * Why a row cannot have this number of colors. Undefined when it can.
+ * A color that other colors follow has one color: the engine cannot follow a count.
+ * The colors of a count have the name and a number, so these names must be free.
+ */
+export function colorsProblem(config: Config, name: string, count: number): string | undefined {
+  if (count <= 1) return undefined;
+  if (isFollowing(config, name)) return "Other colors follow this color. A color that others follow has one color.";
+  const taken = takenNames(config, name);
+  const used = resultNames(name, count).find((n) => taken.has(n));
+  return used === undefined ? undefined : `Another color has the name “${used}”. Change one of the names.`;
+}
 
 /** Sets the number of colors of a row. More than one needs a free value: a color without one gets a free hue. */
 export function setColors(config: Config, name: string, count: number, solid: Solid | undefined): Config {
   if (!Number.isInteger(count) || count < 1) return config;
   if (count === 1) return setCount(config, name, 1);
+  if (colorsProblem(config, name, count)) return config;
   const start = config.palettes[name]?.color !== undefined && solid ? toRules(config, name, solid) : config;
   const palette = start.palettes[name];
   if (!palette) return config;
@@ -364,7 +391,7 @@ export function addPreset(config: Config, preset: Preset): { config: Config; nam
         : preset === "distinct"
           ? categorical(5)
           : status[preset];
-  const name = freeName(config, preset === "blank" ? "color" : preset);
+  const name = freeName(config, preset === "blank" ? "color" : preset, palette.count);
   return { config: insertPalette(config, name, palette), name };
 }
 
@@ -372,7 +399,7 @@ export function addPreset(config: Config, preset: Preset): { config: Config; nam
 export function duplicatePalette(config: Config, name: string): { config: Config; name: string } {
   const palette = config.palettes[name];
   if (!palette) return { config, name };
-  const copy = freeName(config, name);
+  const copy = freeName(config, name, palette.count);
   return { config: insertPalette(config, copy, palette, name), name: copy };
 }
 

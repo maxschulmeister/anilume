@@ -11,7 +11,7 @@ import {
   addCategory,
   addHueRange,
   addPreset,
-  canHaveColors,
+  colorsProblem,
   freeCategoryName,
   duplicatePalette,
   nameProblem,
@@ -288,6 +288,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
   const marker = palette.color !== undefined || hue?.rule === "fix" || hue?.rule === "relate" ? members[0]?.solid.h : undefined;
   const dots = marker === undefined ? lines.flatMap((line, i) => (members[i] && line.hex ? [{ hue: members[i].solid.h, color: line.hex }] : [])) : [];
   const count = palette.count ?? 1;
+  const moreProblem = colorsProblem(config, source, count + 1);
 
   const field = (property: "hue" | "chroma" | "lightness", label: string) => {
     const rule = palette[property];
@@ -386,8 +387,8 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
               <button
                 type="button"
                 aria-label="One color more"
-                title={canHaveColors(config, source) ? undefined : "Other colors follow this color. A color that others follow has one color."}
-                disabled={count >= MAX_COLORS || !canHaveColors(config, source)}
+                title={moreProblem}
+                disabled={count >= MAX_COLORS || moreProblem !== undefined}
                 onClick={() => update((c) => setColors(c, source, count + 1, solid))}
               >
                 <Icon name="plus" size={11} />

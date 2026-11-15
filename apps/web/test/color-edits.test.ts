@@ -77,14 +77,24 @@ describe("the constraints of a color", () => {
   });
 
   test("more colors: a color without a free value gets a free hue; back to 1 removes the count", () => {
-    const two = valid(edits.setColors(base, "brand", 2, brandSolid));
+    const alone: Config = { palettes: { brand: base.palettes.brand! } };
+    const two = valid(edits.setColors(alone, "brand", 2, brandSolid));
     expect(two.palettes.brand).toEqual({ count: 2, hue: spread(), chroma: fix(0.191), lightness: fix(0.543) });
     const series: Config = { palettes: { distinct: categorical(5) } };
     expect(edits.setColors(series, "distinct", 6, undefined).palettes.distinct).toEqual({ ...categorical(5), count: 6 });
     expect(edits.setColors(series, "distinct", 1, undefined).palettes.distinct).toEqual({ hue: spread(), shape: { solid: 1, text: 1 } });
-    expect(() => definePalette(two)).toThrow(/Relate to a palette with a count|count/);
-    expect(edits.canHaveColors(base, "brand")).toBe(false);
-    expect(edits.canHaveColors(base, "neutral")).toBe(true);
+    // The engine cannot follow a count: a color that others follow keeps one color.
+    expect(edits.colorsProblem(base, "brand", 2)).toMatch(/Other colors follow this color/);
+    expect(edits.setColors(base, "brand", 2, brandSolid)).toBe(base);
+    expect(edits.colorsProblem(base, "neutral", 2)).toBeUndefined();
+  });
+
+  test("more colors are not possible when a name of the new colors is taken", () => {
+    // The colors of a count have the name and a number: "info-1", "info-2".
+    const { config } = edits.duplicatePalette(defaultConfig, "info");
+    expect(edits.colorsProblem(config, "info", 2)).toBe("Another color has the name “info-2”. Change one of the names.");
+    expect(edits.setColors(config, "info", 2, undefined)).toBe(config);
+    expect(edits.colorsProblem(defaultConfig, "info", 2)).toBeUndefined();
   });
 });
 
@@ -95,7 +105,8 @@ describe("add, duplicate and remove a color", () => {
     expect(add("neutral")).toMatchObject({ name: "neutral-2", config: { palettes: { "neutral-2": neutral.tinted("brand") } } });
     expect(add("negative")).toMatchObject({ name: "negative-2", config: { palettes: { "negative-2": semantics.classic().negative } } });
     expect(add("info").config.palettes["info-2"]).toEqual(semantics.classic().info);
-    expect(add("distinct")).toMatchObject({ name: "distinct-2", config: { palettes: { "distinct-2": categorical(5) } } });
+    // "distinct-1" to "distinct-5" are the names of the default distinct colors.
+    expect(add("distinct")).toMatchObject({ name: "distinct-6", config: { palettes: { "distinct-6": categorical(5) } } });
     const { config, name } = add("warning");
     expect(Object.keys(config.palettes).at(-1)).toBe(name);
     valid(config);
@@ -108,6 +119,18 @@ describe("add, duplicate and remove a color", () => {
 
   test("a neutral without a color to follow is a pure gray", () => {
     expect(edits.addPreset({ palettes: {} }, "neutral").config.palettes.neutral).toEqual(neutral.pure());
+  });
+
+  test("a new name is not a name of the colors of a count", () => {
+    let { config, name } = edits.addPreset(defaultConfig, "blank");
+    config = edits.setColors(config, name, 3, undefined);
+    // "color" has the colors "color-1" to "color-3".
+    expect(edits.addPreset(config, "blank").name).toBe("color-4");
+    expect(edits.nameProblem(config, "color-2")).toBe("Use a name that no other color has.");
+    expect(edits.nameProblem(config, "distinct-5", "brand")).toBe("Use a name that no other color has.");
+    // A rename of a count also renames its colors: "brand-1" and "brand-2" are taken.
+    const two = edits.setColors(defaultConfig, "neutral", 2, undefined);
+    expect(edits.nameProblem({ ...two, palettes: { ...two.palettes, "gray-2": { hue: spread() } } }, "gray", "neutral")).toBe("Use a name that no other color has.");
   });
 
   test("a duplicate comes after its color, with a free name", () => {
