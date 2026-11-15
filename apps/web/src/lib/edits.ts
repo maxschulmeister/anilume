@@ -290,7 +290,8 @@ export function setPaletteSteps(config: Config, name: string, category: string, 
   if (count !== undefined && (!Number.isInteger(count) || count < 0)) return config;
   const shared = shapeOf(config);
   return updatePalette(config, name, (palette) => {
-    const shape = { ...shared, ...palette.shape, [category]: count ?? shared[category] ?? 0 };
+    // In an own shape, a category that is not there has no steps. Without an own shape, the color has the shared numbers.
+    const shape = { ...(palette.shape ?? shared), [category]: count ?? shared[category] ?? 0 };
     const isShared = Object.keys({ ...shared, ...shape }).every((key) => (shape[key] ?? 0) === (shared[key] ?? 0));
     return withKey(palette, "shape", isShared ? undefined : shape);
   });

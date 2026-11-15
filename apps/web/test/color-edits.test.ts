@@ -28,6 +28,15 @@ describe("steps of one color", () => {
     expect(edits.setPaletteSteps(own, "neutral", "text", 2)).toEqual(base);
   });
 
+  test("a color with its own shape has no steps in a category that its shape does not name", () => {
+    const config: Config = { palettes: { ...base.palettes, distinct: categorical(5) } };
+    expect(edits.setPaletteSteps(config, "distinct", "text", 2).palettes.distinct!.shape).toEqual({ solid: 1, text: 2 });
+    // A new category is not in the own shape: it has no steps, also after the next edit of this color.
+    const added = edits.addCategory(config, "accent");
+    expect(edits.ownSteps(added, "distinct", "accent")).toBe(0);
+    expect(edits.setPaletteSteps(added, "distinct", "text", 2).palettes.distinct!.shape).toEqual({ solid: 1, text: 2 });
+  });
+
   test("a new shared number also changes the colors that follow it, not the colors with their own number", () => {
     const config: Config = { palettes: { ...base.palettes, distinct: categorical(5), accent: { hue: spread(), shape: { ...radix12, text: 1 } } } };
     const next = valid(edits.setSteps(config, "solid", 3));
