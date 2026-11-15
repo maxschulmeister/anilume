@@ -8,7 +8,7 @@ import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
 import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
 import { MAX_STEPS } from "@/lib/defaults";
-import { MIN_WIDTH, widthOf } from "@/lib/hue";
+import { hasWidth } from "@/lib/hue";
 import {
   addCategory,
   addHueRange,
@@ -210,8 +210,7 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
   const a = Number(from);
   const b = Number(to);
   // As on the strip, a range keeps a width of 5° or more and leaves as much free.
-  const width = widthOf([a, b]);
-  const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && width >= MIN_WIDTH && width <= 360 - MIN_WIDTH;
+  const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && hasWidth([a, b]);
   const add = () => {
     if (!valid) return;
     onAdd(kind, [a, b]);

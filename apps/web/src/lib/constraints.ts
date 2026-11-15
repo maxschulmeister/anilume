@@ -1,5 +1,6 @@
 import { fix, relate, spread, type Config, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
 import { NAME } from "./edits.ts";
+import { hasWidth, MIN_WIDTH } from "./hue.ts";
 import { round, solidKey } from "./oklch.ts";
 
 // The constraints of a color as text: the fields of the color in work and the summary under its name.
@@ -58,6 +59,7 @@ export function parseRule(property: Property, text: string, config: Config, name
     const [from, to] = [Number(match[1]), Number(match[2])];
     if (from > limits[property] || to > limits[property]) return bad(outside);
     if (property !== "hue" && !(from < to)) return bad("Put the lower value first.");
+    if (property === "hue" && !hasWidth([from, to])) return bad(`Make the range from ${MIN_WIDTH}° to ${360 - MIN_WIDTH}° wide.`);
     return { ok: true, rule: spread([toValue(property, from), toValue(property, to)], exclude) };
   }
   if (property === "hue") {

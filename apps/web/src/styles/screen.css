@@ -935,12 +935,12 @@ select:disabled {
   transform: none;
 }
 /* Remove an excluded range: shows on hover and on focus. */
-/* It is at the top corner after the range, so that it does not cover the range or the marks of its ends. */
+/* It is above the strip, after the range, so that it does not cover the range or the hit areas of its ends. */
 .strip .rmx {
   position: absolute;
-  top: -8px;
-  width: 14px;
-  height: 14px;
+  top: -14px;
+  width: 12px;
+  height: 12px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -955,7 +955,7 @@ select:disabled {
 .strip .rmx::before {
   content: "";
   position: absolute;
-  inset: -5px -5px 0 0;
+  inset: -4px -6px 0 -6px;
 }
 .strip .rng:hover .rmx,
 .strip .rng:focus-within .rmx {

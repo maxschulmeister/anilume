@@ -24,19 +24,15 @@ export function ValueField({
   isName?: boolean;
 }) {
   const id = useId();
-  /** The text that the user typed and that is not applied. */
-  const [draft, setDraft] = useState<string>();
-  const [message, setMessage] = useState<string>();
-  const text = draft ?? value;
-  const reset = () => {
-    setDraft(undefined);
-    setMessage(undefined);
-  };
+  /** The text that the user typed and that is not applied, and its message. It ends when another control changes the value. */
+  const [typed, setTyped] = useState<{ readonly text: string; readonly over: string; readonly message?: string }>();
+  const draft = typed?.over === value ? typed : undefined;
+  const text = draft?.text ?? value;
+  const message = draft?.message;
   const apply = () => {
-    if (draft === undefined || draft === value) return reset();
-    const problem = commit(draft);
-    setMessage(problem);
-    if (problem === undefined) setDraft(undefined);
+    if (!draft || draft.text === value) return setTyped(undefined);
+    const problem = commit(draft.text);
+    setTyped(problem === undefined ? undefined : { ...draft, message: problem });
   };
   const input = (
     <input
@@ -49,14 +45,14 @@ export function ValueField({
       aria-invalid={message !== undefined}
       aria-describedby={message ? `${id}-error` : undefined}
       onFocus={(event) => event.target.select()}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => setTyped({ ...draft, text: event.target.value, over: value })}
       onBlur={apply}
       onKeyDown={(event) => {
         if (event.key === "Enter") apply();
         // Escape resets a typed text. With nothing to reset, Escape goes on and closes the band.
-        if (event.key === "Escape" && (draft !== undefined || message !== undefined)) {
+        if (event.key === "Escape" && draft) {
           event.preventDefault();
-          reset();
+          setTyped(undefined);
         }
       }}
     />
@@ -79,7 +75,7 @@ export function ValueField({
     );
   return (
     <div className="vf">
-      <div className={`in${quiet && draft === undefined ? " quiet" : ""}`} data-invalid={message !== undefined}>
+      <div className={`in${quiet && !draft ? " quiet" : ""}`} data-invalid={message !== undefined}>
         <label htmlFor={id}>{label}</label>
         {input}
       </div>

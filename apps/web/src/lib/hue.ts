@@ -23,6 +23,9 @@ export function keyStep(key: string, shift: boolean): number | undefined {
   return sign === 0 ? undefined : sign * (shift ? 10 : 1);
 }
 
+/** A range has the smallest width or more, and leaves as much of the circle free. */
+export const hasWidth = (range: HueRange) => widthOf(range) >= MIN_WIDTH && widthOf(range) <= 360 - MIN_WIDTH;
+
 /** The parts of a range on the strip: a range that wraps past 360 has two parts. */
 export const partsOf = ([from, to]: HueRange): HueRange[] =>
   from <= to ? [[from, to]] : ([[from, 360], [0, to]] as HueRange[]).filter(([a, b]) => b > a);

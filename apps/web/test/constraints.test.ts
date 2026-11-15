@@ -46,6 +46,13 @@ describe("the text of a field gives a rule", () => {
     expect(parse("chroma", "20–40%")).toEqual({ ok: true, rule: spread([0.08, 0.16]) });
   });
 
+  test("a hue range has a width from 5° to 355°, as on the strip", () => {
+    for (const text of ["100–101", "100–100", "0–360", "358–2"]) expect(parse("hue", text)).toMatchObject({ ok: false, message: "Make the range from 5° to 355° wide." });
+    expect(parse("hue", "358–3")).toEqual({ ok: true, rule: spread([358, 3]) });
+    // Saturation and lightness have no smallest width.
+    expect(parse("chroma", "20–21")).toMatchObject({ ok: true });
+  });
+
   test("a color to follow", () => {
     expect(parse("hue", "brand")).toEqual({ ok: true, rule: relate("brand") });
     expect(parse("hue", "brand + 30")).toEqual({ ok: true, rule: relate("brand", { offset: 30 }) });
