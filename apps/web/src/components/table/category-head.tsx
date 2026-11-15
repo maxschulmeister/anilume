@@ -64,7 +64,9 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
   const { name } = column;
   const category = categoriesOf(config)[name];
   const [message, setMessage] = useState<string>();
-  useEffect(() => setMessage(undefined), [open]);
+  useEffect(() => {
+    setMessage(undefined);
+  }, [open]);
   if (!category) return null;
   const move = (part: "start" | "main" | "end") => (text: string) => {
     const value = ladderValue(text);
