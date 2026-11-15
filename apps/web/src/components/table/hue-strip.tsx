@@ -146,7 +146,7 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
         <div
           className={`hd ${part}`}
           {...slider(label, end)}
-          style={{ "--at": at(end), "--half": at(widthOf(current) / 2) } as CSSProperties}
+          style={{ "--at": at(end), "--half": at(widthOf(current) / 2), "--gap": at((360 - widthOf(current)) / 2) } as CSSProperties}
           onPointerDown={begin(target, part)}
           onKeyDown={onKey(target, part, current)}
         />

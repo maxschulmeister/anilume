@@ -917,21 +917,24 @@ select:disabled {
   transition: transform 80ms;
 }
 /*
- * --at: the end of the range. --half: half of its width. The hit area is 24 px wide: it goes 8 px into the range
- * (--in; less in a narrow range, so that the two hit areas meet in the middle) and the rest goes out.
- * It goes not more than 8 px out of the strip, where the next control starts; there it goes more into the range.
+ * --at: the end of the range. --half: half of its width. --gap: half of the part of the circle that it leaves free.
+ * The hit area is 24 px wide: it goes 8 px into the range and the rest goes out. The two hit areas of a range
+ * do not overlap: in a narrow range they meet in the middle (--in), and when the ends are near on the other side
+ * (a range of almost the full circle) they meet in the middle of the free part (--out). Then they go more into the range.
+ * A hit area goes not more than 8 px out of the strip, where the next control starts; there it goes more into the range.
  * Only a range that is narrow and at the end of the strip has a hit area of less than 24 px.
  */
 .strip .hd {
   --in: min(8px, var(--half));
+  --out: min(calc(24px - var(--in)), var(--gap));
 }
 .strip .hd.from {
-  --left: max(-8px, calc(var(--at) - 24px + var(--in)));
+  --left: max(-8px, calc(var(--at) - var(--out)));
   left: var(--left);
   width: min(24px, calc(var(--at) + var(--half) - var(--left)));
 }
 .strip .hd.to {
-  --right: min(calc(100% + 8px), calc(var(--at) + 24px - var(--in)));
+  --right: min(calc(100% + 8px), calc(var(--at) + var(--out)));
   --left: max(calc(var(--at) - var(--half)), calc(var(--right) - 24px));
   left: var(--left);
   width: calc(var(--right) - var(--left));
