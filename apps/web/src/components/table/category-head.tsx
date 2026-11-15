@@ -80,7 +80,8 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
   };
   return (
     <div className="ch">
-      <div className="count" role="group" aria-label={`Steps in ${name}`}>
+      {/* tabIndex -1: a tap on the count gives it the focus, so − and + show also without a hover. */}
+      <div className="count" role="group" aria-label={`Steps in ${name}`} tabIndex={-1}>
         <span aria-live="polite">{column.count}</span>
         <button type="button" aria-label={`One step less in ${name}`} disabled={column.count <= 0} onClick={() => update((c) => setSteps(c, name, column.count - 1))}>
           <Icon name="minus" size={11} />

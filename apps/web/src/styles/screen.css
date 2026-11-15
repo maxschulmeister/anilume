@@ -1444,6 +1444,10 @@ select:disabled {
     position: relative;
     z-index: 2;
   }
+  /* The name is on a line of its own: it stays when the count is open. */
+  .ch > .count:focus-within + .cname {
+    visibility: visible;
+  }
   /* The color in work */
   .row.det.steps > .dl {
     grid-area: 1 / 1;
@@ -1470,5 +1474,62 @@ select:disabled {
   }
   .row.det.acts .btn + .btn {
     margin-left: 0;
+  }
+}
+
+/*
+ * Touch. A control that shows on hover shows without it. Text fields use 16 px text, so that iOS does not zoom
+ * the page on focus. Hit areas are 24 px or more and do not overlap.
+ */
+@media (hover: none) {
+  .line .rm {
+    visibility: visible;
+  }
+  .strip .rmx {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) {
+  .in input,
+  .field input[type="text"],
+  .nm-in,
+  .pop select,
+  .pv-in {
+    font-size: 16px;
+  }
+  .nm-in {
+    height: 24px;
+    line-height: 20px;
+  }
+  .cname,
+  .switch-l {
+    min-height: 24px;
+  }
+  /* The × of an excluded range has a hit area of 24 × 24 px above the strip; the strip makes room for it. */
+  .strip .rmx {
+    top: -20px;
+  }
+  .strip .rmx::before {
+    inset: -6px;
+  }
+  .row.det.hue .strip {
+    margin-top: 20px;
+  }
+  /* In a narrow column the open − and + leave too little of the name: the name hides until the count closes. */
+  .count:focus-within + .cname {
+    visibility: hidden;
+  }
+  .grip::before {
+    inset: -4px -10px;
+  }
+  /* The steps of a page background: two rows of 6, so that each step is wide enough. */
+  .picker .chips {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    height: auto;
+  }
+  .picker .chips button {
+    height: 24px;
   }
 }
