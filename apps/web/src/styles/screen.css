@@ -1204,15 +1204,30 @@ select:disabled {
   box-shadow: inset 0 0 0 2px var(--fg);
 }
 
-/* The right panel */
+/*
+ * The right panel. --want is the width that the user wants; the panel leaves 640 px for the table (src/lib/layout.ts).
+ * Below 1000 px the table or the panel fills the window, and the panel has no grip.
+ */
 .panel {
   flex: none;
   position: relative;
   border-left: 1px solid var(--line);
+  width: min(var(--want), 100% - 640px);
   min-width: 360px;
-  max-width: 70%;
   display: flex;
   flex-direction: column;
+}
+@media (max-width: 999.98px) {
+  .panel {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    border-left: 0;
+  }
+  .panel .grip,
+  .body[data-panel] > .editor {
+    display: none;
+  }
 }
 .grip {
   position: absolute;

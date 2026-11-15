@@ -7,8 +7,7 @@ import { useCopy } from "@/hooks/use-copy";
 import { defaultBackgrounds } from "@/lib/defaults";
 import { isColorBlindSafe, setBackground, setColorBlindSafe } from "@/lib/edits";
 import { parseHex } from "@/lib/hex";
-
-export type PanelView = "preview" | "export" | null;
+import type { PanelView } from "@/lib/layout";
 
 interface AppBarProps {
   readonly canUndo: boolean;
@@ -18,7 +17,7 @@ interface AppBarProps {
   readonly shareLink: () => string;
   readonly onMode: (mode: Mode) => void;
   readonly panel: PanelView;
-  readonly onPanel: (panel: PanelView) => void;
+  readonly onPanel: (pressed: "preview" | "export") => void;
 }
 
 /** A page background: a color field that opens the steps of the palettes and a hex field. */
@@ -145,11 +144,11 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
           <Icon name={isCopied ? "check" : "link"} size={14} />
           <span aria-live="polite">{isCopied ? "Copied" : hasFailed ? "Copy failed" : "Copy link"}</span>
         </button>
-        <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} aria-pressed={panel === "preview"} onClick={() => onPanel(panel === "preview" ? null : "preview")}>
+        <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} aria-pressed={panel === "preview"} onClick={() => onPanel("preview")}>
           <Icon name="panel" size={14} />
           Preview
         </button>
-        <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} aria-pressed={panel === "export"} onClick={() => onPanel(panel === "export" ? "preview" : "export")}>
+        <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} aria-pressed={panel === "export"} onClick={() => onPanel("export")}>
           Export
         </button>
       </div>

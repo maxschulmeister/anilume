@@ -1,7 +1,7 @@
 import type { Config, Mode, ShadcnRoles } from "@color/engine";
 import { Tooltip } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppBar, type PanelView } from "@/components/app-bar";
+import { AppBar } from "@/components/app-bar";
 import { AppContext, type AppState } from "@/components/app-context";
 import { Export } from "@/components/panel/export";
 import { Panel } from "@/components/panel/panel";
@@ -11,7 +11,8 @@ import { ColorTable } from "@/components/table/table";
 import { useAppearance } from "@/hooks/use-appearance";
 import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
-import { useGamut } from "@/hooks/use-media";
+import { useGamut, useMedia } from "@/hooks/use-media";
+import { nextPanel, SPLIT, type PanelView } from "@/lib/layout";
 
 interface AppProps {
   /** The config and the roles in the link. */
@@ -46,7 +47,10 @@ export function App({ link, onLinkChange }: AppProps) {
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);
-  const [panel, setPanel] = useState<PanelView>("preview");
+  // Below 1000 px the table or the panel fills the window. The table shows first.
+  const isSplit = useMedia(`(min-width: ${SPLIT}px)`);
+  const [panel, setPanel] = useState<PanelView>(() => (isSplit ? "preview" : null));
+  const onPanel = useCallback((pressed: "preview" | "export") => setPanel((current) => nextPanel(current, pressed, isSplit)), [isSplit]);
   const panelWidth = useRef(560);
 
   // The color in work goes away when an undo removes it.
@@ -83,9 +87,9 @@ export function App({ link, onLinkChange }: AppProps) {
             shareLink={shareLink}
             onMode={setAppearance}
             panel={panel}
-            onPanel={setPanel}
+            onPanel={onPanel}
           />
-          <div className="body">
+          <div className="body" data-panel={panel ?? undefined}>
             <main
               className="editor"
               aria-label="Colors"
