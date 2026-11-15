@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { historyReducer, initialHistory, type History } from "../src/lib/history.ts";
 
 const config = (color: string): Config => ({ palettes: { brand: { color } } });
-const edit = (state: History<Config>, color: string, time: number, key?: string) =>
-  historyReducer(state, { type: "edit", change: () => config(color), time, ...(key ? { key } : {}) });
+const edit = (state: History<Config>, color: string, time: number, key?: string, isGesture?: boolean) =>
+  historyReducer(state, { type: "edit", change: () => config(color), time, ...(key ? { key } : {}), ...(isGesture ? { isGesture } : {}) });
 
 test("undo and redo move through the edits", () => {
   let state = edit(edit(initialHistory(config("#111")), "#222", 0), "#333", 5000);
@@ -49,6 +49,14 @@ test("a slow edit or an edit with another key is a new step", () => {
   state = edit(state, "#444", 2100, "other");
   state = edit(state, "#555", 2200);
   expect(state.past).toHaveLength(4);
+});
+
+test("the edits of one gesture are one undo step, also after a pause; the next gesture is a new step", () => {
+  let state = edit(initialHistory(config("#111")), "#222", 0, "drag-1", true);
+  state = edit(state, "#333", 5000, "drag-1", true);
+  expect(state.past).toEqual([config("#111")]);
+  state = edit(state, "#444", 5100, "drag-2", true);
+  expect(state.past).toEqual([config("#111"), config("#333")]);
 });
 
 test("the history keeps the last 100 steps", () => {

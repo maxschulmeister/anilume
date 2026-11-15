@@ -39,7 +39,10 @@ export function App({ link, onLinkChange }: AppProps) {
   const [, setAppearance, dark] = useAppearance();
   const mode: Mode = dark ? "dark" : "light";
   const gamut = useGamut();
-  const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
+  const update = useCallback(
+    (change: (config: Config) => Config, key?: string, isGesture?: boolean) => edit((work) => ({ ...work, config: change(work.config) }), key, isGesture),
+    [edit],
+  );
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);

@@ -12,8 +12,11 @@ export interface History<T> {
 }
 
 export type HistoryAction<T> =
-  /** A key joins this edit with the edit before it, when that has the same key and is recent. */
-  | { readonly type: "edit"; readonly change: (state: T) => T; readonly key?: string; readonly time: number }
+  /**
+   * A key joins this edit with the edit before it, when that has the same key and is recent.
+   * The edits of a gesture (one drag, with its own key) join also after a pause.
+   */
+  | { readonly type: "edit"; readonly change: (state: T) => T; readonly key?: string; readonly isGesture?: boolean; readonly time: number }
   | { readonly type: "undo" }
   | { readonly type: "redo" };
 
@@ -27,7 +30,7 @@ export function historyReducer<T>(state: History<T>, action: HistoryAction<T>): 
       const present = action.change(state.present);
       if (same(state.present, present)) return state;
       const joins =
-        action.key !== undefined && state.last?.key === action.key && action.time - state.last.time < COALESCE_MS && state.past.length > 0;
+        action.key !== undefined && state.last?.key === action.key && (action.isGesture || action.time - state.last.time < COALESCE_MS) && state.past.length > 0;
       return {
         past: joins ? state.past : [...state.past, state.present].slice(-MAX_PAST),
         present,
