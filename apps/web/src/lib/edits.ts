@@ -330,6 +330,14 @@ export function addHueRange(config: Config, name: string, kind: "include" | "exc
   return setRule(start, name, "hue", next);
 }
 
+/** Changes one excluded hue range. */
+export function setExclude(config: Config, name: string, index: number, range: HueRange): Config {
+  const current = config.palettes[name]?.hue;
+  if (current?.rule !== "spread" || !current.exclude?.[index]) return config;
+  const exclude = current.exclude.map((r, i) => (i === index ? range : r));
+  return setRule(config, name, "hue", spread(current.range, { exclude }));
+}
+
 /** Removes one excluded hue range. */
 export function removeExclude(config: Config, name: string, index: number): Config {
   const current = config.palettes[name]?.hue;
