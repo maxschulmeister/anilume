@@ -494,7 +494,7 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
         <div />
         <div className="cats">
           {columns.map((column) => (
-            <CategoryHead key={column.name} column={column} open={openCategory === column.name} onOpenChange={(open) => setOpenCategory(open ? column.name : null)} />
+            <CategoryHead key={column.name} column={column} open={openCategory === column.name} onOpenChange={(open) => setOpenCategory(open ? column.name : null)} onRenamed={setOpenCategory} />
           ))}
         </div>
         <IconButton

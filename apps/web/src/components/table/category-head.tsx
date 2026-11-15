@@ -61,7 +61,7 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
 }
 
 /** A category in the header: its shared number of steps (a hover shows − and +) and its name, which opens its settings. */
-export function CategoryHead({ column, open, onOpenChange }: { column: Column; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column: Column; open: boolean; onOpenChange: (open: boolean) => void; onRenamed: (name: string) => void }) {
   const { config, update, edit } = useApp();
   const { name } = column;
   const category = categoriesOf(config)[name];
@@ -104,6 +104,8 @@ export function CategoryHead({ column, open, onOpenChange }: { column: Column; o
                 const problem = categoryNameProblem(config, to);
                 if (problem) return problem;
                 edit((w) => ({ ...w, config: renameCategory(w.config, name, to) }));
+                // The popover stays open on the new name.
+                onRenamed(to);
                 return undefined;
               }}
             />

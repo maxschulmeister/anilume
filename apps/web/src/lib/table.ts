@@ -129,7 +129,7 @@ export function linesOf(config: Config, result: PaletteResult | null, mode: Mode
 export interface Problem {
   readonly key: string;
   readonly message: string;
-  /** The step to mark. */
+  /** The step to mark in the shown mode. */
   readonly step?: number;
   readonly fixes: readonly { readonly label: string; readonly fix: Fix }[];
 }
@@ -177,7 +177,8 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
   }
   for (const [key, d] of seen) {
     const both = result.diagnostics.some((o) => o !== d && o.code === d.code && o.step === d.step && o.palettes.join() === d.palettes.join() && o.mode !== d.mode);
-    const where = d.mode && d.mode !== mode && !both ? `${modeName[d.mode]}, step` : "Step";
+    const isOther = d.mode !== undefined && d.mode !== mode && !both;
+    const where = isOther ? `${modeName[d.mode!]}, step` : "Step";
     let problem: { -readonly [K in keyof Problem]: Problem[K] } & { line: string };
     if (d.code === "distance") {
       const [first, second] = [...d.palettes].sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -231,7 +232,7 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
         });
         if (patches.length === limits.length) fixes.push({ label: accept, fix: { label: accept, patches } });
       }
-      problem = { line, key, message, ...(d.step !== undefined ? { step: d.step } : {}), fixes };
+      problem = { line, key, message, ...(d.step !== undefined && !isOther ? { step: d.step } : {}), fixes };
     }
     const { line, ...rest } = problem;
     (out[line] ??= []).push(rest);

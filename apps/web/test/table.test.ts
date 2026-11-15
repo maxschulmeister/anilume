@@ -93,9 +93,10 @@ describe("the problems", () => {
     }
   });
 
-  test("a problem of the other mode says its mode", () => {
+  test("a problem of the other mode says its mode and marks no step of the shown mode", () => {
     const [problem] = problemsOf(override, definePalette(override), "dark").brand!;
     expect(problem!.message).toBe("Light mode, step 11: 3.2:1, needs 4.5:1");
+    expect(problem!.step).toBeUndefined();
   });
 
   test("two colors that look the same: the problem shows under the second color", () => {
