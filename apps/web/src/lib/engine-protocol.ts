@@ -49,7 +49,7 @@ export function createScheduler(post: (request: EngineRequest) => void, onState:
     request(config: Config) {
       if (inFlight) waiting = config;
       else send(config);
-      update({ isPending: true });
+      if (!state.isPending) update({ isPending: true });
     },
     receive(response: EngineResponse) {
       if (!inFlight || response.id !== inFlight.id) return;
