@@ -100,7 +100,7 @@ export function ColorField({ hex, exact, readOnly, label, onColor }: { hex: stri
   const swatch = <span className="sw" style={{ background: hex }} />;
   if (readOnly)
     return (
-      <div className="field quiet" aria-label={label}>
+      <div className="field quiet ro" aria-label={label}>
         {swatch}
         <code>{hex}</code>
       </div>
