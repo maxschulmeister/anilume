@@ -255,7 +255,8 @@ test("palette names must work as CSS variable names", () => {
 });
 
 // Hue exclusion: "no red, no blue". A spread hue avoids the excluded ranges.
-const inside = (h: number, [from, to]: readonly [number, number]) => (from <= to ? h >= from && h <= to : h >= from || h <= to);
+// The ends of an excluded range can be used, so "inside" does not count them.
+const inside = (h: number, [from, to]: readonly [number, number]) => (from <= to ? h > from && h < to : h > from || h < to);
 
 test("a spread hue does not go into an excluded range", () => {
   const exclude = [[15, 45], [230, 270]] as const;
@@ -270,7 +271,7 @@ test("an excluded range can wrap past 360, and it works inside a given range", (
   for (const { solid } of wrapped.palettes) expect(inside(solid.h, [330, 30])).toBe(false);
   const ranged = definePalette({ palettes: { series: { count: 3, hue: spread([0, 180], { exclude: [[60, 100]] }), shape: { solid: 1, text: 1 } } } });
   for (const { solid } of ranged.palettes) {
-    expect(inside(solid.h, [0, 180])).toBe(true);
+    expect(solid.h >= 0 && solid.h <= 180).toBe(true);
     expect(inside(solid.h, [60, 100])).toBe(false);
   }
 });
@@ -279,8 +280,23 @@ test("the colors of a count use the whole hue that is left: the excluded parts d
   // With 120–240 excluded, 4 colors go into the 240 degrees that are left, about 60 degrees apart.
   const result = definePalette({ palettes: { s: { count: 4, hue: spread(undefined, { exclude: [[120, 240]] }), chroma: fix(0.15), lightness: fix(0.7) } } });
   const hues = result.palettes.map((p) => p.solid.h).sort((a, b) => a - b);
+  for (const h of hues) expect(inside(h, [120, 240])).toBe(false);
   const gaps = hues.map((h, i) => ((hues[(i + 1) % hues.length]! - h + 360) % 360)).sort((a, b) => a - b);
-  expect(gaps[0]!).toBeGreaterThan(40);
+  expect(gaps[0]!).toBeGreaterThan(60);
+});
+
+test("on the full circle, the hue that is left is one arc across 0 degrees", () => {
+  // With 15–45 excluded, the arc goes from 45 over 360 to 15: two colors go about half of it apart.
+  const result = definePalette({ palettes: { s: { count: 2, hue: spread(undefined, { exclude: [[15, 45]] }), chroma: fix(0.15), lightness: fix(0.7) } } });
+  const [a, b] = result.palettes.map((p) => p.solid.h);
+  const apart = Math.min(Math.abs(a! - b!), 360 - Math.abs(a! - b!));
+  expect(apart).toBeGreaterThan(150);
+});
+
+test("an exclusion that removes nothing does not change the result", () => {
+  const series = (rule: ReturnType<typeof spread>) => definePalette({ palettes: { s: { count: 4, hue: rule, chroma: fix(0.15), lightness: fix(0.7) } } });
+  const hues = (result: ReturnType<typeof definePalette>) => result.palettes.map((p) => p.solid.h);
+  expect(hues(series(spread(undefined, { exclude: [[0, 0]] })))).toEqual(hues(series(spread())));
 });
 
 test("exclusion is checked", () => {

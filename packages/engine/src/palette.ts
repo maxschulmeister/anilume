@@ -180,11 +180,20 @@ interface Variable {
   readonly parts?: readonly (readonly [number, number])[];
 }
 
-/** The parts of a hue range [from, to] (to can be above 360) that are not in an excluded range. */
+/** A hue range as [from, to] with `to` above `from`: a range that wraps ends above 360. */
+function hueSpan(range: readonly [number, number] | undefined): [number, number] {
+  const [from, given] = range ?? defaultRanges.hue;
+  return [from, given < from ? given + 360 : given];
+}
+
+/**
+ * The parts of a hue range [from, to] (to can be above 360) that are not in an excluded range.
+ * On the full circle, the part at the end and the part at the start are one arc, so they become one part.
+ */
 function partsLeft(from: number, to: number, exclude: readonly (readonly [number, number])[]): [number, number][] {
   let parts: [number, number][] = [[from, to]];
-  for (const [a, b] of exclude) {
-    const end = b < a ? b + 360 : b;
+  for (const range of exclude) {
+    const [a, end] = hueSpan(range);
     // The same excluded range one turn lower and one turn higher, because the range can go past 360.
     for (const shift of [-360, 0, 360]) {
       const [x, y] = [a + shift, end + shift];
@@ -192,6 +201,10 @@ function partsLeft(from: number, to: number, exclude: readonly (readonly [number
         y <= p || x >= q ? [[p, q]] : ([[p, Math.min(q, x)], [Math.max(p, y), q]] as [number, number][]).filter(([m, n]) => n > m),
       );
     }
+  }
+  const [first, last] = [parts[0], parts[parts.length - 1]];
+  if (to - from >= 360 && parts.length > 1 && first![0] === from && last![1] === to) {
+    parts = [...parts.slice(1, -1), [last![0], first![1] + 360]];
   }
   return parts;
 }
@@ -295,12 +308,6 @@ function expand(palettes: Config["palettes"]): Member[] {
 
 const key = (member: string, property: Property) => `${member} ${property}`;
 
-/** A hue range as [from, to] with `to` above `from`: a range that wraps ends above 360. */
-function hueSpan(range: readonly [number, number] | undefined): [number, number] {
-  const [from, given] = range ?? defaultRanges.hue;
-  return [from, given < from ? given + 360 : given];
-}
-
 function variablesOf(members: readonly Member[]): Variable[] {
   return members.flatMap((member) =>
     properties.flatMap((property): Variable[] => {
@@ -314,7 +321,10 @@ function variablesOf(members: readonly Member[]): Variable[] {
       const [from, to] = hueSpan(rule.range);
       if (!rule.exclude?.length) return [{ key: k, member, from, to, circle: to - from >= 360 }];
       const parts = partsLeft(from, to, rule.exclude);
-      return [{ key: k, member, from: 0, to: parts.reduce((sum, [a, b]) => sum + b - a, 0), circle: false, parts }];
+      const length = parts.reduce((sum, [a, b]) => sum + b - a, 0);
+      // An exclusion that removes nothing leaves the normal range.
+      if (length >= to - from) return [{ key: k, member, from, to, circle: to - from >= 360 }];
+      return [{ key: k, member, from: 0, to: length, circle: false, parts }];
     }),
   );
 }
