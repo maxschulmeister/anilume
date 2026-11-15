@@ -3,7 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
 import { ThemeScope } from "@/components/panel/theme-scope";
-import { MenuCheck } from "@/components/parts";
+import { Icon, MenuCheck } from "@/components/parts";
 import { CHART_COUNT, chooseChart, chooseRole, previewRoles, rolePalettes, selectRoles, type Role, type SemanticRole } from "@/lib/roles";
 import { hexOf } from "@/lib/table";
 
@@ -51,6 +51,7 @@ function Tile({ token, role }: { token: string; role?: Role | number }) {
       <DropdownMenu.Trigger asChild disabled={isStale || (typeof role === "number" && role > selection.charts.length)}>
         <button type="button" className="pv-tok" aria-label={`${token}: ${current ?? "no palette"}. Choose the palette`}>
           {body}
+          <Icon name="chevron" size={10} />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

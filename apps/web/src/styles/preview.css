@@ -76,8 +76,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A tile that opens a menu has a chevron after its name. */
 button.pv-tok {
+  position: relative;
   cursor: pointer;
+}
+button.pv-tok span {
+  padding-right: 11px;
+}
+button.pv-tok svg {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  color: var(--muted-foreground);
 }
 button.pv-tok:hover i,
 button.pv-tok[aria-expanded="true"] i {
