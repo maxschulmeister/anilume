@@ -7,7 +7,7 @@ export function Tip({ label, keys, children, side = "bottom" }: { label: ReactNo
     <TooltipPrimitive.Root>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content side={side} sideOffset={6} className="tip">
+        <TooltipPrimitive.Content side={side} sideOffset={6} collisionPadding={8} className="tip">
           {label}
           {keys && <kbd>{keys}</kbd>}
         </TooltipPrimitive.Content>

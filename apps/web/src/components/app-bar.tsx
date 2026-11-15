@@ -47,7 +47,7 @@ function BackgroundField({ mode }: { mode: Mode }) {
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content className="pop picker" sideOffset={6} align="start" aria-label={label}>
+        <Popover.Content className="pop picker" collisionPadding={8} sideOffset={6} align="start" aria-label={label}>
           <h3>{label}</h3>
           <div className="in">
             <label htmlFor={`page-${mode}`}>Hex</label>

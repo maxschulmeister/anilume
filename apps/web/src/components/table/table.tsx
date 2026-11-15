@@ -181,7 +181,7 @@ function StepsSelect({ source, column }: { source: string; column: Column }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" sideOffset={4} align="start">
+        <DropdownMenu.Content className="menu" collisionPadding={8} sideOffset={4} align="start">
           <DropdownMenu.RadioGroup value={isOwn ? String(value) : "shared"} onValueChange={(next) => set(next === "shared" ? undefined : Number(next))}>
             <DropdownMenu.RadioItem value="shared">
               <MenuCheck />
@@ -228,6 +228,7 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
       <Popover.Portal>
         <Popover.Content
           className="pop"
+          collisionPadding={8}
           sideOffset={6}
           align="end"
           aria-label="Add a hue range"
@@ -494,6 +495,7 @@ function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           className="menu"
+          collisionPadding={8}
           style={{ width: 240 }}
           sideOffset={6}
           align="start"

@@ -1237,6 +1237,7 @@ select:disabled {
 }
 .tip {
   z-index: 60;
+  max-width: calc(100vw - 16px);
   padding: 4px 8px;
   border-radius: var(--radius-lg);
   background: var(--fg);

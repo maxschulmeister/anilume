@@ -98,7 +98,7 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
           </Popover.Trigger>
         </Tip>
         <Popover.Portal>
-          <Popover.Content className="pop" style={{ width: 288 }} sideOffset={8} align="start" aria-label={`Category ${name}`}>
+          <Popover.Content className="pop" collisionPadding={8} style={{ width: 288 }} sideOffset={8} align="start" aria-label={`Category ${name}`}>
             <ValueField
               label="Name"
               value={name}
