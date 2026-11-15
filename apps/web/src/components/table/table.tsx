@@ -1,6 +1,6 @@
 import { applyFix } from "@color/engine";
 import { DropdownMenu, Popover } from "radix-ui";
-import { Fragment, memo, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, IconButton, MenuCheck } from "@/components/parts";
 import { CategoryHead } from "@/components/table/category-head";
