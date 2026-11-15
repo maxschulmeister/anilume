@@ -368,7 +368,8 @@ select:disabled {
 .ch {
   display: flex;
   align-items: center;
-  gap: 6px;
+  /* 3 px: the name "background" fits in its column at 1440 px. */
+  gap: 3px;
   min-width: 0;
   position: relative;
 }
@@ -593,7 +594,7 @@ select:disabled {
   font-style: normal;
 }
 .grp > i > span {
-  font: 500 10px/12px var(--font-mono);
+  font: 500 11px/12px var(--font-mono);
   opacity: 0.85;
   white-space: nowrap;
 }
