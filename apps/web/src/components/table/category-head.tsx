@@ -55,7 +55,7 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
           ))}
         </select>
         <button type="button" className="ib" aria-label="Remove the contrast target" onClick={() => update((c) => removeLimit(c, name, 0))}>
-          <Icon name="x" size={13} />
+          <Icon name="trash" size={13} />
         </button>
       </div>
     </>
@@ -132,7 +132,7 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
                 update((c) => removeCategory(c, name));
               }}
             >
-              <Icon name="x" size={14} />
+              <Icon name="trash" size={14} />
               Remove category
             </button>
           </Popover.Content>

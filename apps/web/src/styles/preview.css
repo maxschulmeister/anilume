@@ -187,7 +187,7 @@ label.pv-row {
   height: 12px;
   border-radius: 2px;
   background: var(--background);
-  transition: left 120ms;
+  transition: transform 120ms;
 }
 /* As in shadcn/ui: in dark mode the thumb of a switch that is off is the text color. */
 .pv.dark .pv-switch::after {
@@ -195,7 +195,7 @@ label.pv-row {
 }
 .pv-switch[aria-checked="true"]::after,
 .pv.dark .pv-switch[aria-checked="true"]::after {
-  left: 14px;
+  transform: translateX(12px);
   background: var(--primary-foreground);
 }
 .pv-al {

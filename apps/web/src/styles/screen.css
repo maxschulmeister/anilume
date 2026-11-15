@@ -10,6 +10,8 @@
   --fg3: var(--neutral-10);
   --line: var(--neutral-a4);
   --line2: var(--neutral-a6);
+  /* The edge of a field or a switch under the pointer. */
+  --line3: var(--neutral-a8);
   --soft: var(--neutral-a3);
   --soft2: var(--neutral-a4);
   --band: var(--neutral-a2);
@@ -287,7 +289,7 @@ select:disabled {
 }
 .switch:hover,
 .switch-l:hover .switch {
-  background: var(--neutral-a8);
+  background: var(--line3);
 }
 .switch[aria-checked="true"] {
   background: var(--fg);
@@ -478,10 +480,6 @@ select:disabled {
 .nm-field .err {
   top: 20px;
 }
-.nm-in:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
 /* Room for the focus ring of the name. */
 .nm-field + small {
   margin-top: 3px;
@@ -504,13 +502,6 @@ select:disabled {
 .field.exact {
   background: var(--ctl);
   box-shadow: inset 0 0 0 1px var(--line2);
-}
-.field.exact:hover {
-  box-shadow: inset 0 0 0 1px var(--neutral-a8);
-}
-.field:has(input[type="text"]:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
 }
 .field.quiet:not(.ro):hover,
 .field.quiet:focus-within {
@@ -716,8 +707,10 @@ select:disabled {
   min-width: 0;
   position: relative;
 }
-.in:hover {
-  box-shadow: inset 0 0 0 1px var(--neutral-a8);
+.in:hover,
+.field.exact:hover,
+.pop select:hover {
+  box-shadow: inset 0 0 0 1px var(--line3);
 }
 .in > label {
   align-self: stretch;
@@ -746,7 +739,10 @@ select:disabled {
   color: var(--fg2);
   font-weight: 400;
 }
-.in:has(input:focus-visible) {
+/* The focus ring of a text field is on its box. */
+.in:has(input:focus-visible),
+.field:has(input[type="text"]:focus-visible),
+.nm-in:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
@@ -904,13 +900,15 @@ select:disabled {
 .strip .hd::after {
   content: "";
   position: absolute;
-  top: 7px;
-  bottom: 7px;
+  top: 3px;
+  bottom: 3px;
   width: 4px;
   border-radius: var(--radius-sm);
   background: var(--fg);
   box-shadow: 0 0 0 1.5px var(--background);
-  transition: top 80ms, bottom 80ms;
+  /* The mark is short until a hover, the focus or a drag. */
+  transform: scaleY(0.64);
+  transition: transform 80ms;
 }
 /* --in: how far the hit area goes into the range. The mark is on the end. */
 .strip .hd.from::after {
@@ -922,8 +920,7 @@ select:disabled {
 .strip .hd:hover::after,
 .strip .hd:focus-visible::after,
 .strip[data-dragging] .hd::after {
-  top: 3px;
-  bottom: 3px;
+  transform: none;
 }
 /* Remove an excluded range: shows on hover and on focus. */
 .strip .rmx {
@@ -1071,9 +1068,6 @@ select:disabled {
   font-size: 12px;
   line-height: 16px;
   color: var(--negative-11);
-}
-.pop select:hover {
-  box-shadow: inset 0 0 0 1px var(--neutral-a8);
 }
 .pop select {
   height: 28px;
