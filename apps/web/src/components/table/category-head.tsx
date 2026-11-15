@@ -89,7 +89,7 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
         <Tip label={`${name}: steps ${column.range[0]}–${column.range[1]}`}>
           <Popover.Trigger asChild>
             <button type="button" className="cname">
-              {name.charAt(0).toUpperCase() + name.slice(1)}
+              {name}
             </button>
           </Popover.Trigger>
         </Tip>
@@ -110,7 +110,7 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
               }}
             />
             {message && <p className="msg">{message}</p>}
-            <h3>Lightness, from step 1 to 12</h3>
+            <h3>Lightness range</h3>
             <div className="pr">
               <ValueField label="From" value={String(category.range[0])} commit={move("start")} />
               <ValueField label="To" value={String(category.range[1])} commit={move("end")} />

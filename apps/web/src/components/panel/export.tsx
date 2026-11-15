@@ -6,10 +6,10 @@ import { useCopy } from "@/hooks/use-copy";
 import { exportRoles, selectRoles } from "@/lib/roles";
 
 const formats = [
-  { id: "css", label: "CSS", file: "colors.css", type: "text/css", about: "The steps of each palette as CSS variables, for example --brand-9. Light mode is on :root, dark mode on .dark." },
-  { id: "tailwind", label: "Tailwind", file: "tailwind-colors.css", type: "text/css", about: "The CSS variables and a Tailwind CSS v4 theme, for classes such as bg-brand-9." },
-  { id: "shadcn", label: "shadcn/ui", file: "shadcn-theme.css", type: "text/css", about: "The color variables of a shadcn/ui theme. To choose the palette of a role, click its tile in the preview." },
-  { id: "json", label: "JSON", file: "color.json", type: "application/json", about: "The config. The library and the command-line tool make the same colors from it." },
+  { id: "css", label: "CSS", file: "colors.css", type: "text/css" },
+  { id: "tailwind", label: "Tailwind", file: "tailwind-colors.css", type: "text/css" },
+  { id: "shadcn", label: "shadcn/ui", file: "shadcn-theme.css", type: "text/css" },
+  { id: "json", label: "JSON", file: "color.json", type: "application/json" },
 ] as const;
 
 type FormatId = (typeof formats)[number]["id"];
@@ -68,7 +68,6 @@ export function Export() {
           </>
         )}
       </div>
-      <p>{format.about}</p>
       {!output ? (
         <p>Calculating the colors…</p>
       ) : "problem" in output ? (

@@ -103,8 +103,7 @@ export function Preview() {
     <ThemeScope roles={roles} mode={mode} className="pv">
       <section aria-label="Preview">
         <div className="pv-card wide">
-          <h4>Your theme</h4>
-          <p>The shadcn/ui variables of your palettes.</p>
+          <h4>shadcn/ui variables</h4>
           <div className="pv-toks">
             {tiles.map((tile) => (
               <Tile key={tile.token} {...tile} />

@@ -243,7 +243,6 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
               <input id="range-to" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
             </div>
           </div>
-          <p className="hint">Degrees from 0 to 360. A range can go past 360, for example from 330 to 30.</p>
           <button
             type="button"
             className="btn primary"

@@ -946,11 +946,6 @@
 .pop .pr > .in {
   flex: 1;
 }
-.pop .hint {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--fg2);
-}
 .pop .msg {
   font-size: 12px;
   line-height: 16px;

@@ -139,7 +139,6 @@ export interface Problem {
 }
 
 const modeName: Record<Mode, string> = { light: "Light mode", dark: "Dark mode" };
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const isLower = (patch: Patch) => patch.path[0] === "categories" && patch.path.at(-1) === "min";
 const ratio = (value: number) => `${(Math.floor(value * 10) / 10).toFixed(1)}:1`;
 
@@ -208,7 +207,7 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
       problem = {
         line: second!,
         key,
-        message: `${capital(second!)} looks like ${first}.`,
+        message: `Looks like ${first}.`,
         ...(solid !== undefined && solid >= 0 ? { step: solid + 1 } : {}),
         fixes: [{ label: fixLabel(d.fix, config), fix: d.fix }],
       };
