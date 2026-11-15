@@ -1,4 +1,4 @@
-import { categorical, neutral, semantics, type Config } from "@color/engine";
+import { categorical, neutral, semantics, spread, type Config } from "@color/engine";
 
 /** The config that the app shows when the link has none. */
 export const defaultConfig: Config = {
@@ -6,7 +6,9 @@ export const defaultConfig: Config = {
     brand: { color: "#3d63dd" },
     neutral: neutral.tinted("brand"),
     ...semantics.classic(),
-    series: categorical(5),
+    // Distinct colors for charts: no red and no blue, so that they do not look like negative, info or the brand.
+    // The ranges are wide: the end of an excluded range can be used, and OKLCH hues near 10 and 270 still look red and blue.
+    distinct: { ...categorical(5), hue: spread(undefined, { exclude: [[350, 40], [215, 300]] }) },
   },
 };
 
@@ -16,4 +18,5 @@ export const defaultBackgrounds = { light: "#ffffff", dark: "#111111" } as const
 /** The number of steps on the ladder of the Radix base. */
 export const LADDER_STEPS = 12;
 
-export const modes = ["light", "dark"] as const;
+/** The most steps that a category can have in the app. */
+export const MAX_STEPS = 6;

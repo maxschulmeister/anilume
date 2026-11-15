@@ -3,7 +3,7 @@ import { useMedia } from "@/hooks/use-media";
 import { isDark, type Appearance } from "@/lib/appearance";
 import { loadAppearance, saveAppearance } from "@/lib/storage";
 
-/** The mode of the app: system, light or dark. The page gets the class "dark" in dark mode. */
+/** The mode of the app: system, light or dark, and whether the page is dark now. The page gets the class "dark" in dark mode. */
 export function useAppearance() {
   const [appearance, setAppearance] = useState(loadAppearance);
   const systemIsDark = useMedia("(prefers-color-scheme: dark)");
@@ -22,5 +22,5 @@ export function useAppearance() {
     setAppearance(next);
   }, []);
 
-  return [appearance, change] as const;
+  return [appearance, change, dark] as const;
 }

@@ -1,5 +1,4 @@
 import {
-  categorical,
   fix,
   neutral,
   radix12,
@@ -17,7 +16,8 @@ import {
   type Shape,
   type Solid,
 } from "@color/engine";
-import { LADDER_STEPS } from "./defaults.ts";
+import { defaultConfig, LADDER_STEPS } from "./defaults.ts";
+import { round, solidKey, solidOf } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
 // an edit removes a key when its value is the default, so the link stays short.
@@ -42,8 +42,6 @@ function withKey<T extends object, K extends keyof T>(object: T, key: K, value: 
   return (value === undefined || isEmpty ? rest : { ...object, [key]: value }) as T;
 }
 
-const round = (value: number, digits: number) => Number(value.toFixed(digits));
-
 // Palettes
 
 export function updatePalette(config: Config, name: string, change: (palette: PaletteConfig) => PaletteConfig): Config {
@@ -52,16 +50,25 @@ export function updatePalette(config: Config, name: string, change: (palette: Pa
   return { ...config, palettes: { ...config.palettes, [name]: change(palette) } };
 }
 
-/** A name that no palette has: the base, or the base with the first free number. */
-export function freeName(config: Config, base: string): string {
-  if (!config.palettes[base]) return base;
-  for (let n = 2; ; n++) if (!config.palettes[`${base}-${n}`]) return `${base}-${n}`;
+/** The names of a palette in the result: its name, or for a count the name and a number ("info-1", "info-2"). */
+const resultNames = (name: string, count: number | undefined) => (count === undefined ? [name] : Array.from({ length: count }, (_, i) => `${name}-${i + 1}`));
+
+/** The names that are taken: each palette name and each name in the result. `except`: a palette to leave out. */
+function takenNames(config: Config, except?: string): Set<string> {
+  const others = Object.entries(config.palettes).filter(([name]) => name !== except);
+  return new Set(others.flatMap(([name, palette]) => [name, ...resultNames(name, palette.count)]));
 }
 
-/** Adds a palette with a free hue: the engine puts it far from the other palettes. */
-export function addPalette(config: Config): { config: Config; name: string } {
-  const name = freeName(config, "palette");
-  return { config: { ...config, palettes: { ...config.palettes, [name]: { hue: spread() } } }, name };
+/** True when a palette can have this name and count: no other palette has the name or one of its names in the result. */
+const isFree = (config: Config, name: string, count: number | undefined, except?: string) => {
+  const taken = takenNames(config, except);
+  return [name, ...resultNames(name, count)].every((n) => !taken.has(n));
+};
+
+/** A name that no color has: the base, or the base with the first free number. `count`: the count of the new palette. */
+export function freeName(config: Config, base: string, count?: number): string {
+  if (isFree(config, base, count)) return base;
+  for (let n = 2; ; n++) if (isFree(config, `${base}-${n}`, count)) return `${base}-${n}`;
 }
 
 /** The palettes that follow this palette with a relate rule. */
@@ -79,7 +86,8 @@ export function removePalette(config: Config, name: string): Config {
 /** Why a new name is not possible, as an instruction. Undefined when the name is good. */
 export function nameProblem(config: Config, name: string, current?: string): string | undefined {
   if (!NAME.test(name)) return "Start with a letter. Use only letters, digits and hyphens.";
-  if (name !== current && config.palettes[name]) return "Use a name that no other palette has.";
+  const count = current === undefined ? undefined : config.palettes[current]?.count;
+  if (name !== current && !isFree(config, name, count, current)) return "Use a name that no other color has.";
   return undefined;
 }
 
@@ -110,8 +118,11 @@ export function toColor(config: Config, name: string, color: string): Config {
   return updatePalette(config, name, ({ hue: _h, chroma: _c, lightness: _l, count: _n, ...rest }) => ({ ...rest, color }));
 }
 
-/** Changes a palette with one color to rules that fix the same solid step. */
-export function toRules(config: Config, name: string, solid: Solid): Config {
+/** Changes a palette with one color to rules that fix the same solid step. A palette with rules stays as it is. */
+export function toRules(config: Config, name: string): Config {
+  const color = config.palettes[name]?.color;
+  if (color === undefined) return config;
+  const solid = solidOf(color);
   return updatePalette(config, name, ({ color: _color, ...rest }) => ({
     ...rest,
     hue: fix(round(solid.h, 1)),
@@ -124,26 +135,8 @@ export function setCount(config: Config, name: string, count: number): Config {
   return updatePalette(config, name, (palette) => withKey(palette, "count", count > 1 ? Math.round(count) : undefined));
 }
 
-export function setAdjust(config: Config, name: string, adjust: boolean): Config {
-  return updatePalette(config, name, (palette) => withKey(palette, "adjust", adjust || undefined));
-}
-
-/** Removes the shape of one palette, so that it uses the shared steps. */
-export function shareShape(config: Config, name: string): Config {
-  return updatePalette(config, name, (palette) => withKey(palette, "shape", undefined));
-}
-
-/** Sets the color of one step in one mode. Undefined removes the override. */
-export function setOverride(config: Config, name: string, mode: Mode, step: number, color: string | undefined): Config {
-  return updatePalette(config, name, (palette) => {
-    const steps = withKey(palette.overrides?.[mode] ?? {}, String(step), color);
-    return withKey(palette, "overrides", withKey(palette.overrides ?? {}, mode, steps));
-  });
-}
-
 // Presets
 
-export type NeutralPreset = keyof typeof neutral;
 export type SemanticsPreset = keyof typeof semantics;
 
 /** The palette that a tinted or harmonic neutral follows: "brand", or the first palette that can be followed. */
@@ -154,53 +147,7 @@ export function tintSource(config: Config): string | undefined {
   return candidates.includes("brand") ? "brand" : candidates[0];
 }
 
-function neutralPreset(config: Config, preset: NeutralPreset): PaletteConfig | undefined {
-  if (preset === "pure") return neutral.pure();
-  const source = tintSource(config);
-  return source === undefined ? undefined : neutral[preset](source);
-}
-
-const semanticsOptions: Record<SemanticsPreset, boolean> = { classic: false, withoutRedGreen: true };
-
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Sets the palette "neutral". A preset that needs a palette to follow does nothing when there is none. */
-export function applyNeutral(config: Config, preset: NeutralPreset): Config {
-  const palette = neutralPreset(config, preset);
-  return palette ? { ...config, palettes: { ...config.palettes, neutral: palette } } : config;
-}
-
-/**
- * Sets the palettes negative, warning, positive and info.
- * The set without red and green also measures the distance for color vision deficiencies, as the engine recommends.
- */
-export function applySemantics(config: Config, preset: SemanticsPreset): Config {
-  const next = { ...config, palettes: { ...config.palettes, ...semantics[preset]() } };
-  return semanticsOptions[preset] ? setDistance(next, { deficiencies: true }) : next;
-}
-
-/** Sets the palette "series" to a set of chart colors. */
-export function applyCategorical(config: Config, count: number): Config {
-  return { ...config, palettes: { ...config.palettes, series: categorical(count) } };
-}
-
-/** The presets that the config has now, to show them as selected. */
-export interface ActivePresets {
-  readonly neutral?: NeutralPreset;
-  readonly semantics?: SemanticsPreset;
-  readonly categorical?: number;
-}
-
-export function activePresets(config: Config): ActivePresets {
-  const current = config.palettes.neutral;
-  const neutralName = (Object.keys(neutral) as NeutralPreset[]).find((preset) => current && sameJson(current, neutralPreset(config, preset)));
-  const semanticsName = (Object.keys(semantics) as SemanticsPreset[]).find((preset) =>
-    Object.entries(semantics[preset]()).every(([name, palette]) => sameJson(config.palettes[name], palette)),
-  );
-  const count = config.palettes.series?.count;
-  const isCategorical = count !== undefined && sameJson(config.palettes.series, categorical(count));
-  return compact<ActivePresets>({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
-}
 
 // Categories and steps
 
@@ -237,10 +184,17 @@ export function moveCategory(config: Config, name: string, part: RangePart, posi
   });
 }
 
-/** Sets how many steps a category has in the shared shape. */
+/** Sets how many steps a category has in the shared shape. A color whose number is the shared number follows it. */
 export function setSteps(config: Config, name: string, count: number): Config {
   if (!Number.isInteger(count) || count < 0) return config;
-  return { ...config, shape: { ...shapeOf(config), [name]: count } };
+  const old = shapeOf(config)[name] ?? 0;
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([key, palette]) => [
+      key,
+      palette.shape && (palette.shape[name] ?? 0) === old ? { ...palette, shape: { ...palette.shape, [name]: count } } : palette,
+    ]),
+  );
+  return { ...config, palettes, shape: { ...shapeOf(config), [name]: count } };
 }
 
 export function categoryNameProblem(config: Config, name: string): string | undefined {
@@ -326,13 +280,197 @@ export function setBackground(config: Config, mode: Mode, color: string | undefi
   return withKey(config, "contexts", withKey(config.contexts ?? {}, mode, color));
 }
 
-export function setStrict(config: Config, strict: boolean): Config {
-  return withKey(config, "strict", strict || undefined);
-}
-
 export function setDistance(config: Config, change: { deficiencies?: boolean; minimum?: number | undefined }): Config {
   let distance = config.distance ?? {};
   if ("deficiencies" in change) distance = withKey(distance, "deficiencies", change.deficiencies || undefined);
   if ("minimum" in change) distance = withKey(distance, "minimum", change.minimum);
   return withKey(config, "distance", distance);
+}
+
+// The main screen: every row is a color with constraints.
+
+const isFollowing = (config: Config, name: string) => dependentsOf(config, name).length > 0;
+
+/** The own number of steps of a color in one category. Undefined: the color follows the shared number. */
+export function ownSteps(config: Config, name: string, category: string): number | undefined {
+  const own = config.palettes[name]?.shape;
+  if (!own) return undefined;
+  const value = own[category] ?? 0;
+  return value === (shapeOf(config)[category] ?? 0) ? undefined : value;
+}
+
+/**
+ * Sets the number of steps of one color in one category. Undefined, or the shared number: the color follows the shared number.
+ * A color whose numbers are all the shared numbers has no shape of its own.
+ */
+export function setPaletteSteps(config: Config, name: string, category: string, count: number | undefined): Config {
+  if (count !== undefined && (!Number.isInteger(count) || count < 0)) return config;
+  const shared = shapeOf(config);
+  return updatePalette(config, name, (palette) => {
+    // In an own shape, a category that is not there has no steps. Without an own shape, the color has the shared numbers.
+    const shape = { ...(palette.shape ?? shared), [category]: count ?? shared[category] ?? 0 };
+    const isShared = Object.keys({ ...shared, ...shape }).every((key) => (shape[key] ?? 0) === (shared[key] ?? 0));
+    return withKey(palette, "shape", isShared ? undefined : shape);
+  });
+}
+
+/** Sets a constraint of a color. A color with one exact value first gets rules for the same solid step. */
+export function setConstraint(config: Config, name: string, property: Property, rule: Rule | undefined): Config {
+  return setRule(toRules(config, name), name, property, rule);
+}
+
+type HueRange = readonly [number, number];
+
+/** Adds a hue range to include (it replaces the range) or to exclude (it adds to the excluded ranges). */
+export function addHueRange(config: Config, name: string, kind: "include" | "exclude", range: HueRange): Config {
+  const start = toRules(config, name);
+  const current = start.palettes[name]?.hue;
+  const now = current?.rule === "spread" ? current : spread();
+  const next = kind === "include" ? spread(range, now.exclude ? { exclude: now.exclude } : {}) : spread(now.range, { exclude: [...(now.exclude ?? []), range] });
+  return setRule(start, name, "hue", next);
+}
+
+/** Removes one excluded hue range. */
+export function removeExclude(config: Config, name: string, index: number): Config {
+  const current = config.palettes[name]?.hue;
+  if (current?.rule !== "spread" || !current.exclude) return config;
+  const exclude = current.exclude.filter((_, i) => i !== index);
+  return setRule(config, name, "hue", spread(current.range, exclude.length > 0 ? { exclude } : {}));
+}
+
+/**
+ * Why a row cannot have this number of colors. Undefined when it can.
+ * A color that other colors follow has one color: the engine cannot follow a count.
+ * The colors of a count have the name and a number, so these names must be free.
+ */
+export function colorsProblem(config: Config, name: string, count: number): string | undefined {
+  if (count <= 1) return undefined;
+  if (isFollowing(config, name)) return "Other colors follow this color. A color that others follow has one color.";
+  const taken = takenNames(config, name);
+  const used = resultNames(name, count).find((n) => taken.has(n));
+  return used === undefined ? undefined : `Another color has the name “${used}”. Change one of the names.`;
+}
+
+/** Sets the number of colors of a row. More than one needs a free value: a color without one gets a free hue. */
+export function setColors(config: Config, name: string, count: number): Config {
+  if (!Number.isInteger(count) || count < 1) return config;
+  if (count === 1) return setCount(config, name, 1);
+  if (colorsProblem(config, name, count)) return config;
+  const start = toRules(config, name);
+  const palette = start.palettes[name];
+  if (!palette) return config;
+  const free = properties.some((p) => palette[p]?.rule === "spread") ? start : setRule(start, name, "hue", spread());
+  return setCount(free, name, count);
+}
+
+/** The starting values of a new color. */
+export const presets = ["blank", "neutral", "negative", "warning", "positive", "info", "distinct"] as const;
+export type Preset = (typeof presets)[number];
+
+const statusNames = ["negative", "warning", "positive", "info"] as const;
+
+/** A copy of the palettes with a new palette after `after`, or at the end. */
+function insertPalette(config: Config, name: string, palette: PaletteConfig, after?: string): Config {
+  const entries = Object.entries(config.palettes);
+  const at = after === undefined ? entries.length : entries.findIndex(([key]) => key === after) + 1;
+  entries.splice(at, 0, [name, palette]);
+  return { ...config, palettes: Object.fromEntries(entries) };
+}
+
+/**
+ * A shape of the default categories in the categories of the config. A category that has another name now
+ * is the category at the same place on the lightness scale (the main step of the default category).
+ * A step with no category at that place goes away; with no steps left, the color uses the shared steps.
+ */
+function inCategories(config: Config, shape: Shape): Shape | undefined {
+  const categories = categoriesOf(config);
+  const placed: Record<string, number> = {};
+  for (const [name, count] of Object.entries(shape)) {
+    const main = radixCategories[name]?.main;
+    const target = categories[name] ? name : Object.entries(categories).find(([, c]) => main !== undefined && c.range[0] <= main && main <= c.range[1])?.[0];
+    if (target) placed[target] = (placed[target] ?? 0) + count;
+  }
+  return Object.keys(placed).length > 0 ? placed : undefined;
+}
+
+/** Adds a color with starting values at the end of the list. Returns the config and the name of the new color. */
+export function addPreset(config: Config, preset: Preset): { config: Config; name: string } {
+  const source = tintSource(config);
+  const status = semantics[isColorBlindSafe(config) ? "withoutRedGreen" : "classic"]();
+  const palette: PaletteConfig =
+    preset === "blank"
+      ? { hue: spread() }
+      : preset === "neutral"
+        ? source
+          ? neutral.tinted(source)
+          : neutral.pure()
+        : preset === "distinct"
+          ? withKey(defaultConfig.palettes.distinct!, "shape", inCategories(config, defaultConfig.palettes.distinct!.shape!))
+          : status[preset];
+  const name = freeName(config, preset === "blank" ? "color" : preset, palette.count);
+  return { config: insertPalette(config, name, palette), name };
+}
+
+/** A copy of a color after it, with a free name. */
+export function duplicatePalette(config: Config, name: string): { config: Config; name: string } {
+  const palette = config.palettes[name];
+  if (!palette) return { config, name };
+  const copy = freeName(config, name, palette.count);
+  return { config: insertPalette(config, copy, palette, name), name: copy };
+}
+
+/**
+ * Removes a color. A color that follows it gets the values that it follows now, as exact values,
+ * so that it keeps its color. Returns the names of those colors.
+ */
+export function removeKeepingFollowers(config: Config, name: string, result: { palettes: readonly { source: string; solid: Solid }[] } | null): { config: Config; detached: string[] } {
+  const solid = result?.palettes.find((palette) => palette.source === name)?.solid;
+  const detached: string[] = [];
+  let next = removePalette(config, name);
+  for (const [other, palette] of Object.entries(next.palettes)) {
+    const follows = properties.filter((property) => palette[property]?.rule === "relate" && (palette[property] as { palette: string }).palette === name);
+    if (follows.length === 0) continue;
+    detached.push(other);
+    next = updatePalette(next, other, (current) => {
+      const changed: Record<string, unknown> = { ...current };
+      for (const property of follows) {
+        const rule = current[property] as Extract<Rule, { rule: "relate" }>;
+        const value = (solid ? solid[solidKey[property]] : 0) * (rule.factor ?? 1) + (rule.offset ?? 0);
+        changed[property] = fix(property === "hue" ? round(((value % 360) + 360) % 360, 1) : round(value, 3));
+      }
+      return changed as PaletteConfig;
+    });
+  }
+  return { config: next, detached };
+}
+
+/** The classic status ranges and the ranges without red and green, by status. */
+const statusRanges = (set: SemanticsPreset) =>
+  statusNames.map((status) => (semantics[set]()[status].hue as Extract<Rule, { rule: "spread" }>).range!);
+
+/** True when the theme is color-blind safe: the distance between colors includes color blindness. */
+export const isColorBlindSafe = (config: Config) => config.distance?.deficiencies === true;
+
+/**
+ * One switch for the whole theme. On: each status color (found by its hue range) gets the range without red and green,
+ * and the distance between colors includes color blindness. Off gives back the classic ranges.
+ */
+export function setColorBlindSafe(config: Config, on: boolean): Config {
+  const [from, to] = on ? [statusRanges("classic"), statusRanges("withoutRedGreen")] : [statusRanges("withoutRedGreen"), statusRanges("classic")];
+  const palettes = Object.fromEntries(
+    Object.entries(config.palettes).map(([name, palette]) => {
+      const hue = palette.hue;
+      const index = hue?.rule === "spread" && hue.range ? from.findIndex((range) => sameJson(range, hue.range)) : -1;
+      if (index < 0 || hue?.rule !== "spread") return [name, palette];
+      return [name, { ...palette, hue: spread(to[index], hue.exclude ? { exclude: hue.exclude } : {}) }];
+    }),
+  );
+  return setDistance({ ...config, palettes }, { deficiencies: on });
+}
+
+/** A category name that no category has. */
+export function freeCategoryName(config: Config, base = "category"): string {
+  const categories = categoriesOf(config);
+  if (!categories[base]) return base;
+  for (let n = 2; ; n++) if (!categories[`${base}-${n}`]) return `${base}-${n}`;
 }

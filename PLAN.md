@@ -1,6 +1,6 @@
 # Plan: a color framework that replaces Radix Colors
 
-Status: phases 0 to 9 and 11 are done. Phase 10 (a simple web app) is reverted: the owner rejected it. The web app is the app of phase 9 again, with the engine of phase 11. Next: prototypes of the main screen, for the owner to select one. Open: the owner's real project (definition of done, item 4).
+Status: phases 0 to 9 and 11 to 13 are done. Phase 10 (a simple web app) is reverted: the owner rejected it. Phase 13 replaced the web app with the main screen that the owner approved in Figma: every row is a color. Open: the owner's real project (definition of done, item 4).
 
 ## Goal
 
@@ -135,6 +135,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The owner: users exclude hue ranges from automatic colors ("no red and no blue"). The range of a spread hue is the include part; this phase adds the exclude part.
 - Check: tests for exclusion, wrap past 360 and validation; the benchmark does not change.
 
+### Phase 13: the main screen, every row is a color
+
+- The owner approved a final design in Figma (round 5 on the branch `prototype-main-screen`): "Colors are all the same, just with different constraints." Each row is a color with a hue, a saturation, a lightness, a number of colors and steps for each category. Kinds, the lock, strict mode, the Difference setting, saved presets and the tabs are gone.
+- Check: tests for each edit and for the mapping from the engine result to the table; screenshots of the six states of the design in light and dark; the column edges are the same in each row, in the band and in the header.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -156,6 +161,18 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+
+## Facts from phase 13
+
+- **The screen.** An app bar (page backgrounds, Light and Dark, Color-blind safe, undo, redo, Copy link, Preview, Export), the table of colors at the left and a panel at the right (560 px; its left edge drags; Preview shows or hides it; Export shows the code in its place). The Light and Dark control is the mode of the app; the table and the preview show the same mode. There is no "System" choice any more: without a stored choice the app follows the system, as before.
+- **Columns.** A column for each category, in the order of the start of its range. Its width is its range on the ladder (a CSS grid of `minmax(0, Nfr)` with 8 px gaps; N is the number of ladder cells). Each row, the band and the header use the same grid, so the edges are equal to the pixel. At 1440 px with the panel the edges are those of the Figma file (262, 351.3, 359.3, 493.3, 501.3, 635.3, 643.3, 732.7, 740.7, 830). The steps of a palette divide its column; a palette with fewer steps than the shared number puts each step in the slot of the nearest shared step (the main step for one step). Logic in `src/lib/table.ts` (`columnsOf`, `linesOf`, `problemsOf`), with tests.
+- **Constraints as text** (`src/lib/constraints.ts`): a value ("267"), a range ("70–80"), a color to follow ("brand + 30", "brand × 0.5") or Auto (empty). Saturation is a percent of chroma 0.4, lightness a percent. The summary under a name: "Exact", "Follows brand", "Hue 15–35°", "× 5 · not red, blue" (the name of an excluded range comes from its middle).
+- **Edits** (`src/lib/edits.ts`): own steps of a color (`setPaletteSteps`; a number equal to the shared number follows it, also when the shared number changes), `setConstraint`, `addHueRange` (include replaces the range, exclude adds), `removeExclude`, `setColors` (more than one color needs a free value: a color without one gets a free hue; a color that others follow keeps one color, because the engine cannot follow a count), `addPreset` (Blank, Neutral, Negative, Warning, Positive, Info, Distinct), `duplicatePalette`, `removeKeepingFollowers`, `setColorBlindSafe` (status colors are found by their hue range, so a renamed status color changes too).
+- **Problems.** `contrast`, `order` and `distance` diagnostics show under their row; `adjusted` notes do not (the colors already pass). The engine gives one fix for each diagnostic. Its label comes from its patches: an override removal is "Adjust step", `adjust: true` or a new hue or lightness rule is "Adjust color", a lower limit is "Accept 3.1:1", a lower minimum is "Accept the difference". The app adds the Accept fix when the engine fix is not one: it lowers the target to the contrast of the step (the smaller of both modes, because a target is the same in both), or the minimum to the distance. A problem in both modes shows once; a problem of the other mode says its mode.
+- **Default colors.** `series` is now `distinct`: 5 colors without red and blue (`exclude: [[350, 40], [215, 300]]`). The ranges are wide because the ends of an excluded range can be used, and OKLCH hues near 10 and 270 still look red and blue; narrower ranges gave a crimson or a color next to the brand. The default config has no diagnostics with these ranges.
+- **Removed.** The old editor, the tabs, the scales and warnings views, the shadcn/ui components, and the edits that only they used (presets of the old editor, adjust, overrides, strict, shared shape).
+- **Review fixes.** A color with its own shape has no steps in a category that its shape does not name (a new category too); an edit of its steps does not add the shared numbers. The names of the colors of a count (`info-1`, `info-2`) are taken names: a new name skips them, and "one color more" is off when a new name is taken. A fix label comes from the values of its patches; a fix that removes an override and lowers a target says both ("Adjust step and accept 3.9:1"); a WCAG and an APCA target each have their own value. Accept the difference uses the new `distance` number of the engine diagnostic. An exact color gets its rules from its own color, also before the first result. The summary of a color with a free hue shows a saturation or lightness that is not Auto. The band of fewer than 3 categories puts each control on its own row. The count chip, the color picker and the exact color field show the focus. The app theme has no `series` palette, and the dependencies of the removed shadcn/ui components are gone.
+- **Not in the engine** (the design needs it, the app does not invent it): "Adjust palette" (all steps change) has no engine fix; the engine gives one fix for each problem, so most problems show two buttons, not three. The ends of an excluded range can be used, so an excluded range must be a little wider than the hues to avoid.
 
 ## Facts from phase 12
 
