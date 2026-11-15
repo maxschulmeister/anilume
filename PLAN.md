@@ -130,6 +130,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - A muted reference color is not the natural color of its hue. Only palettes that are used together are compared. A distance fix first varies lightness.
 - Check: tests for each rule; the benchmark does not change.
 
+### Phase 12: hues that a color must not have
+
+- The owner: users exclude hue ranges from automatic colors ("no red and no blue"). The range of a spread hue is the include part; this phase adds the exclude part.
+- Check: tests for exclusion, wrap past 360 and validation; the benchmark does not change.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -151,6 +156,12 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+
+## Facts from phase 12
+
+- A spread hue rule has `exclude`: a list of hue ranges that the hue does not go into ("no red, no blue"). A range can wrap past 360; it works with or without `range`. Only a hue can exclude; a rule that excludes all of its hues is an error.
+- The search maps its value onto the parts of the range that are left, end to end, so an excluded part takes no space and the colors of a count share the hue that is left.
+- Without `exclude`, the results do not change: the benchmark is still 1.472 / 1.476.
 
 ## Facts from phase 11
 
@@ -302,9 +313,3 @@ Four improvements to the web app, which phase 7 left open.
 - In the Radix light scales, the lightness spread across hues is 0.001 to 0.022 for ten of the 12 steps, and 0.115 for steps 9 and 10. Tailwind 3.4 has 0.007 to 0.058. Tailwind v4 was not measured.
 - The Radix hue drift along a scale is up to 34° (orange). The Radix generator removes it.
 - Nearest existing tools: Harmonizer (Evil Martians), Adobe Leonardo, Material Color Utilities. None was found that joins role pairs, a fitted reference base, palette rules and exports.
-
-## Facts from phase 12
-
-- A spread hue rule has `exclude`: a list of hue ranges that the hue does not go into ("no red, no blue"). A range can wrap past 360; it works with or without `range`. Only a hue can exclude; a rule that excludes all of its hues is an error.
-- The search maps its value onto the parts of the range that are left, end to end, so an excluded part takes no space and the colors of a count share the hue that is left.
-- Without `exclude`, the results do not change: the benchmark is still 1.472 / 1.476.
