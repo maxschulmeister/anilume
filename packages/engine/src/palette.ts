@@ -32,6 +32,8 @@ export interface SpreadRule {
    * A hue range can wrap past 360, for example [330, 30].
    */
   readonly range?: readonly [number, number];
+  /** Hue only: ranges that the hue does not go into, for example [[15, 45], [230, 270]] for no red and no blue. They can wrap too. */
+  readonly exclude?: readonly (readonly [number, number])[];
 }
 
 export type Rule = FixRule | RelateRule | SpreadRule;
@@ -42,7 +44,11 @@ export const relate = (palette: string, options: { offset?: number; factor?: num
   palette,
   ...options,
 });
-export const spread = (range?: readonly [number, number]): SpreadRule => (range ? { rule: "spread", range } : { rule: "spread" });
+export const spread = (range?: readonly [number, number], options: { exclude?: readonly (readonly [number, number])[] } = {}): SpreadRule => ({
+  rule: "spread",
+  ...(range ? { range } : {}),
+  ...(options.exclude ? { exclude: options.exclude } : {}),
+});
 
 /**
  * A palette: a rule for each property of its solid step, in OKLCH.
@@ -167,7 +173,39 @@ interface Variable {
   /** Larger than `from`. A hue range that wraps ends above 360. */
   readonly to: number;
   readonly circle: boolean;
+  /**
+   * With excluded hues: the parts of the range that are left, end to end. Then the value goes from 0 to their
+   * total length, and `valueOf` gives the hue. So the excluded parts take no space in the search.
+   */
+  readonly parts?: readonly (readonly [number, number])[];
 }
+
+/** The parts of a hue range [from, to] (to can be above 360) that are not in an excluded range. */
+function partsLeft(from: number, to: number, exclude: readonly (readonly [number, number])[]): [number, number][] {
+  let parts: [number, number][] = [[from, to]];
+  for (const [a, b] of exclude) {
+    const end = b < a ? b + 360 : b;
+    // The same excluded range one turn lower and one turn higher, because the range can go past 360.
+    for (const shift of [-360, 0, 360]) {
+      const [x, y] = [a + shift, end + shift];
+      parts = parts.flatMap(([p, q]): [number, number][] =>
+        y <= p || x >= q ? [[p, q]] : ([[p, Math.min(q, x)], [Math.max(p, y), q]] as [number, number][]).filter(([m, n]) => n > m),
+      );
+    }
+  }
+  return parts;
+}
+
+/** The hue of a search value: the value is a position along the parts that are left. */
+const valueOf = (variable: Variable, value: number): number => {
+  if (!variable.parts) return value;
+  let rest = value;
+  for (const [from, to] of variable.parts) {
+    if (rest <= to - from) return from + rest;
+    rest -= to - from;
+  }
+  return variable.parts[variable.parts.length - 1]![1];
+};
 
 const finite = (value: number, what: string) => {
   if (!Number.isFinite(value)) throw new Error(`${what} must be a finite number`);
@@ -217,6 +255,15 @@ function expand(palettes: Config["palettes"]): Member[] {
         }
         inBounds(property, rule.range, `${what}: the range`);
       }
+      if (rule.rule === "spread" && rule.exclude) {
+        if (property !== "hue") throw new Error(`${what}: only a hue can exclude ranges`);
+        for (const range of rule.exclude) {
+          range.forEach((v) => finite(v, `${what}: an excluded range`));
+          inBounds(property, range, `${what}: an excluded range`);
+        }
+        const [from, to] = hueSpan(rule.range);
+        if (partsLeft(from, to, rule.exclude).length === 0) throw new Error(`${what} excludes all of its hues`);
+      }
     }
     const count = config.count ?? 1;
     if (!Number.isInteger(count) || count < 1) throw new Error(`The count of palette "${name}" must be a whole number of 1 or more`);
@@ -248,14 +295,26 @@ function expand(palettes: Config["palettes"]): Member[] {
 
 const key = (member: string, property: Property) => `${member} ${property}`;
 
+/** A hue range as [from, to] with `to` above `from`: a range that wraps ends above 360. */
+function hueSpan(range: readonly [number, number] | undefined): [number, number] {
+  const [from, given] = range ?? defaultRanges.hue;
+  return [from, given < from ? given + 360 : given];
+}
+
 function variablesOf(members: readonly Member[]): Variable[] {
   return members.flatMap((member) =>
-    properties.flatMap((property) => {
+    properties.flatMap((property): Variable[] => {
       const rule = member.config[property];
       if (rule?.rule !== "spread") return [];
-      const [from, given] = rule.range ?? defaultRanges[property];
-      const to = property === "hue" && given < from ? given + 360 : given;
-      return [{ key: key(member.name, property), member, from, to, circle: property === "hue" && to - from >= 360 }];
+      const k = key(member.name, property);
+      if (property !== "hue") {
+        const [from, to] = rule.range ?? defaultRanges[property];
+        return [{ key: k, member, from, to, circle: false }];
+      }
+      const [from, to] = hueSpan(rule.range);
+      if (!rule.exclude?.length) return [{ key: k, member, from, to, circle: to - from >= 360 }];
+      const parts = partsLeft(from, to, rule.exclude);
+      return [{ key: k, member, from: 0, to: parts.reduce((sum, [a, b]) => sum + b - a, 0), circle: false, parts }];
     }),
   );
 }
@@ -351,7 +410,10 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
         return { value: natural(hue.value, kind, "l"), moving: hue.moving || chroma.moving };
       }
       if (rule.rule === "fix") return { value: normalize(property, rule.value), moving: false };
-      if (rule.rule === "spread") return { value: normalize(property, values[variableIndex.get(key(member.name, property))!]!), moving: true };
+      if (rule.rule === "spread") {
+        const index = variableIndex.get(key(member.name, property))!;
+        return { value: normalize(property, valueOf(variables[index]!, values[index]!)), moving: true };
+      }
       const targets = bySource.get(rule.palette);
       if (!targets) throw new Error(`Palette "${member.source}" relates to an unknown palette "${rule.palette}"`);
       if (targets.length > 1) throw new Error(`Palette "${member.source}" relates to "${rule.palette}", which has a count`);

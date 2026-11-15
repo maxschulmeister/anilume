@@ -71,7 +71,15 @@ export const configSchema = {
           type: "object",
           required: ["rule"],
           additionalProperties: false,
-          properties: { rule: { const: "spread" }, range: { $ref: "#/$defs/range" } },
+          properties: {
+            rule: { const: "spread" },
+            range: { $ref: "#/$defs/range" },
+            exclude: {
+              description: "Hue only: ranges that the hue does not go into, for example [[15, 45], [230, 270]]. A range can wrap past 360.",
+              type: "array",
+              items: { $ref: "#/$defs/range" },
+            },
+          },
         },
       ],
     },

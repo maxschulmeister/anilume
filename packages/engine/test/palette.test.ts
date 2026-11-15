@@ -253,3 +253,40 @@ test("palette names must work as CSS variable names", () => {
     'The palette name "my brand" must start with a letter and have only letters, digits and hyphens',
   );
 });
+
+// Hue exclusion: "no red, no blue". A spread hue avoids the excluded ranges.
+const inside = (h: number, [from, to]: readonly [number, number]) => (from <= to ? h >= from && h <= to : h >= from || h <= to);
+
+test("a spread hue does not go into an excluded range", () => {
+  const exclude = [[15, 45], [230, 270]] as const;
+  const result = definePalette({ palettes: { series: { count: 5, hue: spread(undefined, { exclude }), shape: { solid: 1, text: 1 } } } });
+  const hues = result.palettes.map((p) => p.solid.h);
+  expect(hues).toHaveLength(5);
+  for (const h of hues) for (const range of exclude) expect(inside(h, range), `hue ${h} in ${range.join("–")}`).toBe(false);
+});
+
+test("an excluded range can wrap past 360, and it works inside a given range", () => {
+  const wrapped = definePalette({ palettes: { series: { count: 4, hue: spread(undefined, { exclude: [[330, 30]] }), shape: { solid: 1, text: 1 } } } });
+  for (const { solid } of wrapped.palettes) expect(inside(solid.h, [330, 30])).toBe(false);
+  const ranged = definePalette({ palettes: { series: { count: 3, hue: spread([0, 180], { exclude: [[60, 100]] }), shape: { solid: 1, text: 1 } } } });
+  for (const { solid } of ranged.palettes) {
+    expect(inside(solid.h, [0, 180])).toBe(true);
+    expect(inside(solid.h, [60, 100])).toBe(false);
+  }
+});
+
+test("the colors of a count use the whole hue that is left: the excluded parts do not take space", () => {
+  // With 120–240 excluded, 4 colors go into the 240 degrees that are left, about 60 degrees apart.
+  const result = definePalette({ palettes: { s: { count: 4, hue: spread(undefined, { exclude: [[120, 240]] }), chroma: fix(0.15), lightness: fix(0.7) } } });
+  const hues = result.palettes.map((p) => p.solid.h).sort((a, b) => a - b);
+  const gaps = hues.map((h, i) => ((hues[(i + 1) % hues.length]! - h + 360) % 360)).sort((a, b) => a - b);
+  expect(gaps[0]!).toBeGreaterThan(40);
+});
+
+test("exclusion is checked", () => {
+  const palette = (rule: object) => definePalette({ palettes: { a: { hue: fix(10), chroma: fix(0.1), lightness: fix(0.6), ...rule } } as never });
+  expect(() => palette({ chroma: { rule: "spread", range: [0.05, 0.2], exclude: [[0.1, 0.15]] } })).toThrow("only a hue can exclude");
+  expect(() => palette({ hue: spread(undefined, { exclude: [[10, 400]] }) })).toThrow("must be between 0 and 360");
+  expect(() => palette({ hue: spread([0, 90], { exclude: [[0, 90]] }) })).toThrow("excludes all of its hues");
+  expect(() => palette({ hue: spread(undefined, { exclude: [[0, 360]] }) })).toThrow("excludes all of its hues");
+});
