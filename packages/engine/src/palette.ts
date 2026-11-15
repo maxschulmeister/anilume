@@ -136,6 +136,8 @@ export interface Diagnostic {
   readonly limits?: readonly Limit[];
   /** Other steps that moved with this one; this diagnostic and its fix cover them too. */
   readonly moved?: readonly number[];
+  /** For a distance diagnostic: the distance of the two palettes, on the scale of `distance.minimum`. */
+  readonly distance?: number;
   readonly fix: Fix;
 }
 
@@ -570,6 +572,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
         code: "distance",
         message: `"${a}" and "${b}" are hard to tell apart: distance ${d.toFixed(1)}, minimum ${minimum}.`,
         palettes: [a, b],
+        distance: d,
         fix: distanceFix([byName.get(b)!, byName.get(a)!], solids, related, d),
       });
     }),

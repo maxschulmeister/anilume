@@ -66,6 +66,18 @@ test("the fix of a distance warning lets the engine choose the hue", () => {
   expect(of(definePalette(applyFix(config, near!.fix)), "distance")).toEqual([]);
 });
 
+test("a distance warning has the distance as a number; a minimum at that value removes the warning", () => {
+  const config: Config = {
+    palettes: { red: { hue: fix(25), chroma: fix(0.2), lightness: fix(0.6) }, crimson: { hue: fix(20), chroma: fix(0.2), lightness: fix(0.6) } },
+  };
+  const [near] = of(definePalette(config), "distance");
+  expect(near!.distance).toBeGreaterThan(0);
+  expect(near!.distance).toBeLessThan(10);
+  expect(near!.message).toContain(`distance ${near!.distance!.toFixed(1)}`);
+  expect(of(definePalette({ ...config, distance: { minimum: near!.distance! } }), "distance")).toEqual([]);
+  expect(of(definePalette(config), "contrast").every((d) => d.distance === undefined)).toBe(true);
+});
+
 test("the distance fix changes a color that the engine placed before a color that the user gave", () => {
   // The user gave the accent. The engine placed info, so info can change: first its lightness.
   const config: Config = { distance: { deficiencies: true }, palettes: { accent: { color: "#7c3aed" }, info: { hue: spread([290, 330]) } } };
