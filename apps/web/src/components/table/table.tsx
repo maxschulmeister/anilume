@@ -1,4 +1,4 @@
-import { applyFix } from "@color/engine";
+import { applyFix, fix } from "@color/engine";
 import { DropdownMenu, Popover } from "radix-ui";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
@@ -23,6 +23,7 @@ import {
   renamePalette,
   setColors,
   setConstraint,
+  setExclude,
   setPaletteSteps,
   toColor,
   type Preset,
@@ -270,8 +271,11 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
   const hue = palette.hue;
-  const marker = palette.color !== undefined || hue?.rule === "fix" || hue?.rule === "relate" ? members[0]?.solid.h : undefined;
-  const dots = marker === undefined ? lines.flatMap((line, i) => (members[i] && line.hex ? [{ hue: members[i].solid.h, color: line.hex }] : [])) : [];
+  // The strip shows the hue of the config at once; only a followed hue comes from the result.
+  const value = solid ? solid.h : hue?.rule === "fix" ? hue.value : undefined;
+  const follows = hue?.rule === "relate" ? members[0]?.solid.h : undefined;
+  const dots = value === undefined && hue?.rule !== "relate" ? lines.flatMap((line, i) => (members[i] && line.hex ? [{ hue: members[i].solid.h, color: line.hex }] : [])) : [];
+  const hueKey = `hue:${source}`;
   const count = palette.count ?? 1;
   const moreProblem = colorsProblem(config, source, count + 1);
 
@@ -332,7 +336,16 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
         <span className="dl">Hue</span>
         <div className={cats}>
           <Span from={strip[0]!} to={strip[1]!}>
-            <HueStrip rule={hue} value={marker} dots={dots} onRemoveExclude={(index) => update((c) => removeExclude(c, source, index))} />
+            <HueStrip
+              rule={hue}
+              value={value}
+              follows={follows}
+              dots={dots}
+              onValue={(deg) => update((c) => setConstraint(c, source, "hue", fix(deg)), hueKey)}
+              onRange={(range) => update((c) => addHueRange(c, source, "include", range), hueKey)}
+              onExclude={(index, range) => update((c) => setExclude(c, source, index, range), hueKey)}
+              onRemoveExclude={(index) => update((c) => removeExclude(c, source, index))}
+            />
           </Span>
           <Span from={hueValue[0]!} to={hueValue[1]!}>
             <div className="hue-val">

@@ -710,11 +710,17 @@
   cursor: default;
 }
 
-/* The hue strip: the hue circle from 0° to 360°. */
+/* The hue strip: the hue circle from 0° to 360°, a range slider. */
 .strip {
   position: relative;
   height: 24px;
   min-width: 0;
+  touch-action: none;
+  user-select: none;
+}
+/* With a value, a click on the strip sets the hue. */
+.strip.pick {
+  cursor: pointer;
 }
 .strip .hues {
   position: absolute;
@@ -722,18 +728,19 @@
   border-radius: var(--radius-lg);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.strip .dim {
+.strip.pick:hover .hues {
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.strip .dim,
+.strip .ex {
   position: absolute;
   top: 0;
   bottom: 0;
   background: color-mix(in srgb, var(--background) 78%, transparent);
 }
 .strip .ex {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: color-mix(in srgb, var(--background) 78%, transparent);
   overflow: hidden;
+  cursor: grab;
 }
 .strip .ex svg {
   position: absolute;
@@ -741,8 +748,9 @@
   width: 100%;
   height: 100%;
 }
-.strip .ex:hover {
-  background: color-mix(in srgb, var(--background) 60%, transparent);
+.strip .rng:hover .ex,
+.strip .rng:focus-within .ex {
+  background: color-mix(in srgb, var(--background) 62%, transparent);
 }
 .strip .incl {
   position: absolute;
@@ -750,27 +758,134 @@
   bottom: 0;
   border-radius: var(--radius-sm);
   box-shadow: 0 0 0 2px var(--fg);
+  cursor: grab;
+}
+.strip .incl.open-r {
+  clip-path: inset(-6px 0 -6px -6px);
+}
+.strip .incl.open-l {
+  clip-path: inset(-6px -6px -6px 0);
+}
+.strip .rng:hover .incl,
+.strip .rng:focus-within .incl {
+  box-shadow: 0 0 0 2px var(--fg), 0 0 0 4px color-mix(in srgb, var(--background) 70%, transparent);
+}
+.strip[data-dragging="move"],
+.strip[data-dragging="move"] * {
+  cursor: grabbing;
+}
+.strip[data-dragging="end"],
+.strip[data-dragging="end"] * {
+  cursor: ew-resize;
+}
+/* A handle at one end of a range: the hit area is 24 px wide; the mark is at the end of the range. */
+.strip .hd {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 24px;
+  z-index: 2;
+  cursor: ew-resize;
+  border-radius: var(--radius-sm);
+}
+.strip .hd::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--fg);
+  box-shadow: 0 0 0 1.5px var(--background);
+  transition: top 80ms, bottom 80ms;
+}
+/* --in: how far the hit area goes into the range. The mark is on the end. */
+.strip .hd.from::after {
+  right: calc(var(--in) - 2px);
+}
+.strip .hd.to::after {
+  left: calc(var(--in) - 2px);
+}
+.strip .hd:hover::after,
+.strip .hd:focus-visible::after,
+.strip[data-dragging] .hd::after {
+  top: 3px;
+  bottom: 3px;
+}
+/* Remove an excluded range: shows on hover and on focus. */
+.strip .rmx {
+  position: absolute;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--ctl);
+  color: var(--fg2);
+  box-shadow: 0 0 0 1px var(--line2);
+  opacity: 0;
   pointer-events: none;
 }
+.strip .rmx::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.strip .rng:hover .rmx,
+.strip .rng:focus-within .rmx {
+  opacity: 1;
+  pointer-events: auto;
+}
+.strip .rmx:hover {
+  background: var(--soft2);
+  color: var(--fg);
+}
+/* The value: a thumb with a hit area of 24 px. */
 .strip .val {
   position: absolute;
   top: -3px;
   width: 4px;
   height: 30px;
   margin-left: -2px;
+  z-index: 4;
   border-radius: var(--radius-sm);
   background: var(--background);
   box-shadow: 0 0 0 1.5px var(--fg);
+  cursor: ew-resize;
+}
+.strip .val::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+}
+.strip .val:hover,
+.strip[data-dragging] .val {
+  box-shadow: 0 0 0 2.5px var(--fg);
+}
+/* A color that follows another color: a flat tick, not a control. */
+.strip .tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
   pointer-events: none;
 }
+/* The colors that the engine selected: results only. */
 .strip .dot {
   position: absolute;
-  top: 8px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  z-index: 1;
   border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--background);
+  box-shadow: inset 0 0 0 1px var(--out);
   pointer-events: none;
 }
 .strip .first {
