@@ -145,6 +145,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - A UX audit of the phase 13 screen found 15 problems (× removed a color, the focus went to the page, fields that did not take a click, gray text below 4.5:1, help sentences, and more). The owner agreed to a real range slider on the hue strip.
 - Check: tests for the hue math, the edits and the hue names; the audit scripts again, with numbers; drag and keys on each kind of strip; undo after a drag; the column edges at 1440 px.
 
+### Phase 15: the main screen from 320 px
+
+- The screen was made for 1440 px: below 1100 px the panel covered columns, and below 900 px the page scrolled sideways (finding 5 of the UX audit). The owner's decision: the screen must work from 320 px. The screen at 1200 px and wider does not change.
+- Check: tests for the panel width and the panel buttons; browser checks at 320 to 1440 px and at 200 % zoom (no sideways scroll in each state, the app bar, the column edges, popovers and menus in the window); a run by touch and a run by keyboard at 390 px; the phase 14 scripts at 1440 px; a pixel compare with phase 14 at 1200, 1280 and 1440 px.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -167,6 +172,20 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
 
+## Facts from phase 15
+
+- **Breakpoints come from the content**: the table needs 640 px, the panel 360 px (`src/lib/layout.ts`, and the same numbers in `styles/screen.css`).
+- **Panel.** From 1000 px the panel is next to the table. It shows the width that the user wants (560 px by default, or the drag), but not more than the window minus 640 px (`panelWidth`); the drag and the arrow keys of the grip use the same limit (was 70 % of the window). So at 1000 to 1200 px the panel is 360 to 560 px and the table keeps all columns. Below 1000 px the table or the panel fills the window: Preview and Export switch, a press on the pressed button goes back to the table (`nextPanel`), there is no grip, and the table shows first after a load. The editor keeps its state (an open color) while it is hidden.
+- **App bar.** Below 1100 px Copy link and Preview show only their icon (with a tooltip; the text stays for a screen reader) and the text "Background" goes. The bar wraps by groups that stay together (the two page colors; undo and redo; Copy link, Preview and Export): 1 row from 900 px, 2 rows from about 440 px, 3 rows at 320 to 430 px. Below 560 px the separators go and the gaps are smaller.
+- **Table below 640 px of its own width** (a container query on the editor, `container: editor`). A row has two lines: the name and summary, the color and the row button; then the steps at the full width. The header puts each count above its name, centered over the column (the name is cut with an ellipsis and stays 24 px or wider), then "Color" and "Add a category" on a second line. The color in work uses the stacked structure of fewer than 3 columns (`.span` gets the full width); Duplicate and Remove go to a last line, so that the Tab order follows the screen: the band has them twice in the DOM, and only one place shows. The step columns of the rows, the header and the band keep equal edges.
+- **Below 1200 px, a table narrower than 920 px** stacks the controls of the color in work too (the number of colors needs about 100 px). At 1280 px "5 colors" still goes past its box, as in phase 14 (not changed, because the screen at 1200 px and wider stays).
+- **Contrast labels.** A label that goes more than 1 px past its step does not show (a flex-wrap rule in CSS; the text stays in the title and the aria-label). At 1200 px this hides the labels that phase 14 cut by 7 px; at 1280 and 1440 px nothing changes.
+- **Popovers, menus and tooltips** keep 8 px from the edges of the window (`collisionPadding`), and a tooltip is never wider than the window.
+- **Touch** (`hover: none`, `pointer: coarse`): the remove button of a row and the × of an excluded range show without a hover; text fields use 16 px text; a tap gives the focus to a count of the header, and only the focus opens its − and + (with a hover, the tap that opens the count also hit −); the steps of a page background are two rows of 6; the × of an excluded range has a hit area of 24 × 24 px above the strip, which moves down 20 px. Each hit area is 24 px or more and does not overlap (a check samples 24 × 24 px around each control).
+- **Preview.** Two columns of cards when each can be 220 px wide, else one. Token tiles: 7 in a row, or fewer when a tile gets narrower than 60 px; in a preview narrower than 480 px, tiles of 76 px or more.
+- **Check.** At 320, 390, 640, 768, 999, 1000, 1100, 1280 and 1440 px and at 200 % zoom (720 px): no sideways page scroll with the table, a band open, Preview, Export and each of 28 popovers, menus and tooltips; the app bar controls in the window, no overlap, no wrapped text; 5 columns in the editor. The phase 14 scripts give the same output. A pixel compare with phase 14: 1280 and 1440 px are the same in 8 states (5 pixels in dark at 1280 px, a label edge); 1200 px differs only in the cut labels.
+- **Known.** In the header below 640 px, the Tab order goes by column (count, then name), because each column is one unit. The Phase 14 limit stays: in the category popover, Escape closes the popover and does not reset a bad text first.
+
 ## Facts from phase 14
 
 - **The hue strip is a range slider** (`src/components/table/hue-strip.tsx`, math in `src/lib/hue.ts`). A hue that the user controls (an exact color, a fixed hue) has a thumb: a drag or a click sets the hue, the arrow keys change it by 1° (Shift: 10°) and wrap at 0/360. An included range and each excluded range have a handle at each end (a slider for the keyboard) and move with a drag inside; they wrap past 360 and keep 5° or more (and leave 5° free). An excluded range shows × on hover and on focus; a click on its body does nothing. A followed hue is a flat tick; the colors of a free hue are small dots with a hairline. Each handle has a hit area of 24 px that goes 16 px out of the range and up to 8 px into it, so the handles of a narrow range do not overlap.
@@ -184,7 +203,7 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - **Wait cue.** While the engine calculates, the steps dim to 70 %, from 150 ms after the start.
 - **Preview.** The sample controls are real elements (buttons, a switch, a field, a text area) with the hover and focus states of shadcn/ui, from the variables of the export only. They have no effect; Cancel clears the fields. A token tile that opens a menu has a chevron.
 - **Remove** has the trash icon everywhere (a row, the band, a category, a contrast target); × closes.
-- **Not done.** Narrow windows (next phase, target 320 px). In the category popover, Escape closes the popover and does not reset a bad text first (Radix gets the key first).
+- **Not done.** Narrow windows (phase 15). In the category popover, Escape closes the popover and does not reset a bad text first (Radix gets the key first).
 
 ## Facts from phase 13
 
