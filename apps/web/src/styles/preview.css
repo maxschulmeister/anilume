@@ -57,10 +57,10 @@
   gap: 10px 8px;
   margin-top: 2px;
 }
-/* A narrow preview: tiles of 72 px or more. */
-@container (max-width: 400px) {
+/* A narrow preview: tiles of 76 px or more, so that "destructive" fits. */
+@container (max-width: 479.98px) {
   .pv-toks {
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   }
 }
 .pv-tok {
