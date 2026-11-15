@@ -146,8 +146,7 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
         <div
           className={`hd ${part}`}
           {...slider(label, end)}
-          // --in: how far the hit area goes into the range: up to 8 px, and not past the middle.
-          style={{ "--at": at(end), "--in": `min(8px, ${at(widthOf(current) / 2)})` } as CSSProperties}
+          style={{ "--at": at(end), "--half": at(widthOf(current) / 2) } as CSSProperties}
           onPointerDown={begin(target, part)}
           onKeyDown={onKey(target, part, current)}
         />

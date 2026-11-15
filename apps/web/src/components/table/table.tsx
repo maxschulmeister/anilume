@@ -314,6 +314,8 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
         value={value}
         quiet={value === "Auto"}
         placeholder="Auto"
+        // Two rules can have the same text (“not red” after a small move of the range): the color is the source.
+        source={palette}
         commit={(text) => {
           const parsed = parseRule(property, text === "Auto" ? "" : text, config, source, rule);
           if (!parsed.ok) return parsed.message;

@@ -917,17 +917,24 @@ select:disabled {
   transition: transform 80ms;
 }
 /*
- * --at: the end of the range. --in: how far the hit area goes into the range. The hit area is 24 px wide,
- * but it goes not more than 8 px out of the strip: there the next control starts.
+ * --at: the end of the range. --half: half of its width. The hit area is 24 px wide: it goes 8 px into the range
+ * (--in; less in a narrow range, so that the two hit areas meet in the middle) and the rest goes out.
+ * It goes not more than 8 px out of the strip, where the next control starts; there it goes more into the range.
+ * Only a range that is narrow and at the end of the strip has a hit area of less than 24 px.
  */
-.strip .hd.to {
-  left: calc(var(--at) - var(--in));
-  width: min(24px, calc(100% + 8px - var(--at) + var(--in)));
+.strip .hd {
+  --in: min(8px, var(--half));
 }
 .strip .hd.from {
   --left: max(-8px, calc(var(--at) - 24px + var(--in)));
   left: var(--left);
-  width: calc(var(--at) + var(--in) - var(--left));
+  width: min(24px, calc(var(--at) + var(--half) - var(--left)));
+}
+.strip .hd.to {
+  --right: min(calc(100% + 8px), calc(var(--at) + 24px - var(--in)));
+  --left: max(calc(var(--at) - var(--half)), calc(var(--right) - 24px));
+  left: var(--left);
+  width: calc(var(--right) - var(--left));
 }
 .strip .hd:hover + .mk,
 .strip .hd:focus-visible + .mk,

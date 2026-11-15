@@ -4,7 +4,7 @@ import { parseHex } from "@/lib/hex";
 /**
  * A field of the color in work: a label at the left and the value at the right.
  * The typed text applies on Enter and when the field loses the focus. A bad text shows the message of `commit`.
- * Without a typed text, the field shows the value, also when another control changes it.
+ * Without a typed text, the field shows the value. A typed text ends when another control changes `source`.
  */
 export function ValueField({
   label,
@@ -13,6 +13,7 @@ export function ValueField({
   placeholder,
   commit,
   isName,
+  source,
 }: {
   label: string;
   value: string;
@@ -22,17 +23,25 @@ export function ValueField({
   commit: (text: string) => string | undefined;
   /** The name of the color in work: no frame, and the label is only for a screen reader. */
   isName?: boolean;
+  /** What the value comes from, when the same text can be more than one value. Default: the value. */
+  source?: unknown;
 }) {
   const id = useId();
-  /** The text that the user typed and that is not applied, and its message. It ends when another control changes the value. */
-  const [typed, setTyped] = useState<{ readonly text: string; readonly over: string; readonly message?: string }>();
-  const draft = typed?.over === value ? typed : undefined;
+  /** The text that the user typed and that is not applied, and its message. */
+  const [draft, setDraft] = useState<{ readonly text: string; readonly message?: string }>();
+  // Another control changed the value: the typed text ends. (State that follows a prop, without an effect.)
+  const from = source ?? value;
+  const [seen, setSeen] = useState(from);
+  if (seen !== from) {
+    setSeen(from);
+    setDraft(undefined);
+  }
   const text = draft?.text ?? value;
   const message = draft?.message;
   const apply = () => {
-    if (!draft || draft.text === value) return setTyped(undefined);
+    if (!draft || draft.text === value) return setDraft(undefined);
     const problem = commit(draft.text);
-    setTyped(problem === undefined ? undefined : { ...draft, message: problem });
+    setDraft(problem === undefined ? undefined : { ...draft, message: problem });
   };
   const input = (
     <input
@@ -45,14 +54,14 @@ export function ValueField({
       aria-invalid={message !== undefined}
       aria-describedby={message ? `${id}-error` : undefined}
       onFocus={(event) => event.target.select()}
-      onChange={(event) => setTyped({ ...draft, text: event.target.value, over: value })}
+      onChange={(event) => setDraft({ ...draft, text: event.target.value })}
       onBlur={apply}
       onKeyDown={(event) => {
         if (event.key === "Enter") apply();
         // Escape resets a typed text. With nothing to reset, Escape goes on and closes the band.
         if (event.key === "Escape" && draft) {
           event.preventDefault();
-          setTyped(undefined);
+          setDraft(undefined);
         }
       }}
     />
