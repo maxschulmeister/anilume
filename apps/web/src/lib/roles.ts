@@ -142,6 +142,9 @@ export function pickStep(steps: readonly Step[], category: string, which: Which)
 /** WCAG 2 contrast ratio of two sRGB hex colors. */
 const wcag = (a: string, b: string) => contrast(new Color(a), new Color(b), "wcag");
 
+/** The rule for text on a color: white text when white has more WCAG contrast than the dark text. */
+export const hasLightText = (background: string, darkText: string) => wcag("#ffffff", background) >= wcag(darkText, background);
+
 export type Tokens = Record<`--${string}`, string>;
 
 /**
@@ -158,7 +161,7 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
   const ink = (of: Gamut) => pickStep(roles.neutral.scales.light?.[of] ?? steps(roles.neutral, of), "text", "last").color;
   const onSolid = (palette: Palette) => {
     const solid = pickStep(steps(palette, "srgb"), "solid", "first").color;
-    return wcag(white.srgb, solid) >= wcag(ink("srgb"), solid) ? white[gamut] : ink(gamut);
+    return hasLightText(solid, ink("srgb")) ? white[gamut] : ink(gamut);
   };
 
   const text = n("text", "last");
@@ -191,14 +194,11 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
     "--sidebar-accent": n("component", "second"),
     "--sidebar-accent-foreground": text,
     "--sidebar-border": n("border", "first"),
-    "--pv-primary-subtle": color(roles.primary, "component", "first"),
-    "--pv-primary-text": color(roles.primary, "text", "first"),
   };
   for (const [role, palette] of Object.entries(roles.semantic)) {
     tokens[`--pv-${role}-subtle`] = color(palette, "component", "first");
     tokens[`--pv-${role}-border`] = color(palette, "border", "first");
     tokens[`--pv-${role}-solid`] = color(palette, "solid", "first");
-    tokens[`--pv-${role}-on-solid`] = onSolid(palette);
     tokens[`--pv-${role}-text`] = color(palette, "text", "first");
   }
   roles.charts.forEach((palette, i) => {

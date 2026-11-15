@@ -35,9 +35,13 @@ describe("palettes", () => {
 
   test("a color changes to rules for the same solid step, and back", () => {
     const solid = definePalette(base).palettes[0]!.solid;
-    const rules = valid(edits.toRules(base, "brand", solid));
+    const rules = valid(edits.toRules(base, "brand"));
+    expect(rules.palettes.brand).toEqual({ hue: fix(Number(solid.h.toFixed(1))), chroma: fix(0.191), lightness: fix(0.543) });
     expect(rules.palettes.brand).toEqual({ hue: fix(266.8), chroma: fix(0.191), lightness: fix(0.543) });
     expect(edits.toColor(rules, "brand", "#3d63dd")).toEqual(base);
+    // A color with rules stays as it is. A gray has the hue 0, as in the engine.
+    expect(edits.toRules(rules, "brand")).toBe(rules);
+    expect(edits.toRules({ palettes: { gray: { color: "#888888" } } }, "gray").palettes.gray!.hue).toEqual(fix(0));
   });
 
   test("a rule of undefined removes the rule", () => {

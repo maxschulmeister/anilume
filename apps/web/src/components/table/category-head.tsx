@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, Tip } from "@/components/parts";
 import { ValueField } from "@/components/table/fields";
-import { LADDER_STEPS } from "@/lib/defaults";
+import { LADDER_STEPS, MAX_STEPS } from "@/lib/defaults";
 import { addLimit, categoriesOf, categoryNameProblem, moveCategory, removeCategory, removeLimit, renameCategory, setSteps, updateLimit } from "@/lib/edits";
 import type { Column } from "@/lib/table";
-
-const MAX_STEPS = 6;
 
 /** A number from 1 to 12 on the ladder, in steps of 0.5. */
 function ladderValue(text: string): number | string {

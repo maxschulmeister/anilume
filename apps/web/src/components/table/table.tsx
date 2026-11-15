@@ -1,12 +1,13 @@
-import { applyFix, type Solid } from "@color/engine";
+import { applyFix } from "@color/engine";
 import { DropdownMenu, Popover } from "radix-ui";
-import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, memo, useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
-import { Icon, IconButton } from "@/components/parts";
+import { Icon, IconButton, MenuCheck } from "@/components/parts";
 import { CategoryHead } from "@/components/table/category-head";
 import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
-import { formatRule, parseRule, summaryOf } from "@/lib/constraints";
+import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
+import { MAX_STEPS } from "@/lib/defaults";
 import {
   addCategory,
   addHueRange,
@@ -27,9 +28,9 @@ import {
   type Preset,
 } from "@/lib/edits";
 import { renameRoles } from "@/lib/roles";
+import { solidOf } from "@/lib/oklch";
 import { columnsOf, hexOf, linesOf, problemsOf, type Cell, type Column, type Line, type Problem } from "@/lib/table";
 
-const MAX_STEPS = 6;
 const MAX_COLORS = 12;
 
 /** The steps of one column: runs of steps are one rounded group; empty slots stay empty. */
@@ -87,7 +88,15 @@ function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineP
         {line.isFirst &&
           (inWork ? (
             <div className="nm">
-              <ValueFieldName value={line.source} onRename={onRename} />
+              <ValueField
+                label="Name"
+                value={line.source}
+                isName
+                commit={(text) => {
+                  const to = text.trim();
+                  return to === line.source ? undefined : onRename(to);
+                }}
+              />
               <small>{summary}</small>
             </div>
           ) : (
@@ -113,40 +122,6 @@ function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineP
       </div>
       <div>{line.isFirst && <IconButton icon="x" small label={`Remove ${line.source}`} className="rm" onClick={onRemove} />}</div>
     </div>
-  );
-}
-
-/** The name of the color in work, as a field. */
-function ValueFieldName({ value, onRename }: { value: string; onRename: (to: string) => string | undefined }) {
-  const [text, setText] = useState(value);
-  const [message, setMessage] = useState<string>();
-  useEffect(() => setText(value), [value]);
-  const apply = () => setMessage(text === value ? undefined : onRename(text.trim()));
-  return (
-    <span style={{ position: "relative", width: "100%" }}>
-      <input
-        className="nm-in"
-        aria-label="Name"
-        value={text}
-        spellCheck={false}
-        autoComplete="off"
-        aria-invalid={message !== undefined}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={apply}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") apply();
-          if (event.key === "Escape") {
-            setText(value);
-            setMessage(undefined);
-          }
-        }}
-      />
-      {message && (
-        <span role="alert" className="err" style={{ top: 20 }}>
-          {message}
-        </span>
-      )}
-    </span>
   );
 }
 
@@ -281,8 +256,8 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
   const { config, update, result } = useApp();
   const palette = config.palettes[source];
   const members = result?.palettes.filter((p) => p.source === source) ?? [];
-  const solid: Solid | undefined = palette?.color !== undefined ? members[0]?.solid : undefined;
   if (!palette) return null;
+  const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
   const hue = palette.hue;
   const marker = palette.color !== undefined || hue?.rule === "fix" || hue?.rule === "relate" ? members[0]?.solid.h : undefined;
@@ -302,7 +277,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
         commit={(text) => {
           const parsed = parseRule(property, text === "Auto" ? "" : text, config, source, rule);
           if (!parsed.ok) return parsed.message;
-          update((c) => setConstraint(c, source, property, parsed.rule, solid));
+          update((c) => setConstraint(c, source, property, parsed.rule));
           return undefined;
         }}
       />
@@ -349,7 +324,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
           <Span from={hueValue[0]!} to={hueValue[1]!}>
             <div className="hue-val">
               {field("hue", "Hue")}
-              <AddRange onAdd={(kind, range) => update((c) => addHueRange(c, source, kind, range, solid))} />
+              <AddRange onAdd={(kind, range) => update((c) => addHueRange(c, source, kind, range))} />
             </div>
           </Span>
         </div>
@@ -380,7 +355,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
           </Span>
           <Span from={colors[0]!} to={colors[1]!}>
             <div className="stepper" role="group" aria-label="Number of colors">
-              <button type="button" aria-label="One color less" disabled={count <= 1} onClick={() => update((c) => setColors(c, source, count - 1, solid))}>
+              <button type="button" aria-label="One color less" disabled={count <= 1} onClick={() => update((c) => setColors(c, source, count - 1))}>
                 <Icon name="minus" size={11} />
               </button>
               <span aria-live="polite">{count === 1 ? "1 color" : `${count} colors`}</span>
@@ -389,7 +364,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
                 aria-label="One color more"
                 title={moreProblem}
                 disabled={count >= MAX_COLORS || moreProblem !== undefined}
-                onClick={() => update((c) => setColors(c, source, count + 1, solid))}
+                onClick={() => update((c) => setColors(c, source, count + 1))}
               >
                 <Icon name="plus" size={11} />
               </button>
@@ -414,18 +389,18 @@ const presetLabels: Record<Preset, { label: string; note: string }> = {
 
 /** "+ Color": the starting values of a new color. */
 function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
-  const { config, result, update } = useApp();
+  const { config, result, update, mode } = useApp();
   // The note and the swatch of each starting value come from the color it makes:
   // the color of a row with the same constraints, else a color of its hue range.
-  const solidOf = (source: string) => result?.palettes.filter((p) => p.source === source).map(hexOf) ?? [];
+  const hexesOf = (source: string) => result?.palettes.filter((p) => p.source === source).flatMap((p) => hexOf(p, mode) ?? []) ?? [];
   const items = presets.map((preset) => {
     const added = addPreset(config, preset);
     const palette = added.config.palettes[added.name]!;
     const hue = palette.hue;
     const same = Object.keys(config.palettes).find((name) => JSON.stringify(config.palettes[name]) === JSON.stringify(palette));
     const counted = preset === "distinct" ? (same ?? Object.keys(config.palettes).find((name) => config.palettes[name]!.count !== undefined)) : same;
-    const colors = counted ? solidOf(counted) : [];
-    const middle = hue?.rule === "spread" && hue.range ? (hue.range[0] + ((hue.range[1] - hue.range[0] + 360) % 360) / 2) % 360 : undefined;
+    const colors = counted ? hexesOf(counted) : [];
+    const middle = hue?.rule === "spread" && hue.range ? hueMiddle(hue.range) : undefined;
     const note = preset === "neutral" ? (hue?.rule === "relate" ? `follows ${hue.palette}` : "gray") : preset === "blank" || preset === "distinct" ? presetLabels[preset].note : summaryOf(palette).toLowerCase();
     const swatch =
       colors.length > 1

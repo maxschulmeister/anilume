@@ -18,6 +18,7 @@ import {
   type Solid,
 } from "@color/engine";
 import { LADDER_STEPS } from "./defaults.ts";
+import { round, solidKey, solidOf } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
 // an edit removes a key when its value is the default, so the link stays short.
@@ -41,8 +42,6 @@ function withKey<T extends object, K extends keyof T>(object: T, key: K, value: 
   const { [key]: _removed, ...rest } = object;
   return (value === undefined || isEmpty ? rest : { ...object, [key]: value }) as T;
 }
-
-const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 // Palettes
 
@@ -120,8 +119,11 @@ export function toColor(config: Config, name: string, color: string): Config {
   return updatePalette(config, name, ({ hue: _h, chroma: _c, lightness: _l, count: _n, ...rest }) => ({ ...rest, color }));
 }
 
-/** Changes a palette with one color to rules that fix the same solid step. */
-export function toRules(config: Config, name: string, solid: Solid): Config {
+/** Changes a palette with one color to rules that fix the same solid step. A palette with rules stays as it is. */
+export function toRules(config: Config, name: string): Config {
+  const color = config.palettes[name]?.color;
+  if (color === undefined) return config;
+  const solid = solidOf(color);
   return updatePalette(config, name, ({ color: _color, ...rest }) => ({
     ...rest,
     hue: fix(round(solid.h, 1)),
@@ -314,16 +316,15 @@ export function setPaletteSteps(config: Config, name: string, category: string, 
 }
 
 /** Sets a constraint of a color. A color with one exact value first gets rules for the same solid step. */
-export function setConstraint(config: Config, name: string, property: Property, rule: Rule | undefined, solid: Solid | undefined): Config {
-  const start = config.palettes[name]?.color !== undefined && solid ? toRules(config, name, solid) : config;
-  return setRule(start, name, property, rule);
+export function setConstraint(config: Config, name: string, property: Property, rule: Rule | undefined): Config {
+  return setRule(toRules(config, name), name, property, rule);
 }
 
 type HueRange = readonly [number, number];
 
 /** Adds a hue range to include (it replaces the range) or to exclude (it adds to the excluded ranges). */
-export function addHueRange(config: Config, name: string, kind: "include" | "exclude", range: HueRange, solid: Solid | undefined): Config {
-  const start = config.palettes[name]?.color !== undefined && solid ? toRules(config, name, solid) : config;
+export function addHueRange(config: Config, name: string, kind: "include" | "exclude", range: HueRange): Config {
+  const start = toRules(config, name);
   const current = start.palettes[name]?.hue;
   const now = current?.rule === "spread" ? current : spread();
   const next = kind === "include" ? spread(range, now.exclude ? { exclude: now.exclude } : {}) : spread(now.range, { exclude: [...(now.exclude ?? []), range] });
@@ -352,11 +353,11 @@ export function colorsProblem(config: Config, name: string, count: number): stri
 }
 
 /** Sets the number of colors of a row. More than one needs a free value: a color without one gets a free hue. */
-export function setColors(config: Config, name: string, count: number, solid: Solid | undefined): Config {
+export function setColors(config: Config, name: string, count: number): Config {
   if (!Number.isInteger(count) || count < 1) return config;
   if (count === 1) return setCount(config, name, 1);
   if (colorsProblem(config, name, count)) return config;
-  const start = config.palettes[name]?.color !== undefined && solid ? toRules(config, name, solid) : config;
+  const start = toRules(config, name);
   const palette = start.palettes[name];
   if (!palette) return config;
   const free = properties.some((p) => palette[p]?.rule === "spread") ? start : setRule(start, name, "hue", spread());
@@ -409,7 +410,6 @@ export function duplicatePalette(config: Config, name: string): { config: Config
  */
 export function removeKeepingFollowers(config: Config, name: string, result: { palettes: readonly { source: string; solid: Solid }[] } | null): { config: Config; detached: string[] } {
   const solid = result?.palettes.find((palette) => palette.source === name)?.solid;
-  const key = { hue: "h", chroma: "c", lightness: "l" } as const;
   const detached: string[] = [];
   let next = removePalette(config, name);
   for (const [other, palette] of Object.entries(next.palettes)) {
@@ -420,7 +420,7 @@ export function removeKeepingFollowers(config: Config, name: string, result: { p
       const changed: Record<string, unknown> = { ...current };
       for (const property of follows) {
         const rule = current[property] as Extract<Rule, { rule: "relate" }>;
-        const value = (solid ? solid[key[property]] : 0) * (rule.factor ?? 1) + (rule.offset ?? 0);
+        const value = (solid ? solid[solidKey[property]] : 0) * (rule.factor ?? 1) + (rule.offset ?? 0);
         changed[property] = fix(property === "hue" ? round(((value % 360) + 360) % 360, 1) : round(value, 3));
       }
       return changed as PaletteConfig;

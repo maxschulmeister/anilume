@@ -12,6 +12,7 @@ export function ValueField({
   placeholder,
   commit,
   style,
+  isName,
 }: {
   label: string;
   value: string;
@@ -20,6 +21,8 @@ export function ValueField({
   /** Applies the text. Returns a message when the text is not valid. */
   commit: (text: string) => string | undefined;
   style?: React.CSSProperties;
+  /** The name of the color in work: no frame, and the label is only for a screen reader. */
+  isName?: boolean;
 }) {
   const id = useId();
   const [text, setText] = useState(value);
@@ -33,10 +36,13 @@ export function ValueField({
     setMessage(commit(text));
   };
   return (
-    <div className={`in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined} style={style}>
-      <label htmlFor={id}>{label}</label>
+    <div className={isName ? "nm-field" : `in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined} style={style}>
+      <label htmlFor={id} className={isName ? "sr-only" : undefined}>
+        {label}
+      </label>
       <input
         id={id}
+        className={isName ? "nm-in" : undefined}
         value={text}
         placeholder={placeholder}
         spellCheck={false}

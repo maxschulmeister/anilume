@@ -1,6 +1,6 @@
 import { type Config, type Diagnostic, type Fix, type Gamut, type Limit, type Mode, type Palette, type PaletteResult, type Patch, type Step } from "@color/engine";
-import Color from "colorjs.io";
 import { categoriesOf, shapeOf } from "./edits.ts";
+import { hasLightText, pickStep } from "./roles.ts";
 
 // The main screen is a table: a column for each category, a line for each color.
 // These functions make the table from the config and the result of the engine.
@@ -79,7 +79,7 @@ function slotsOf(column: Column, steps: readonly (Step & { number: number; hex: 
     color: s.color,
     hex: s.hex,
     ...(labelOf(column, s) !== undefined ? { label: labelOf(column, s)! } : {}),
-    ink: s.oklch[0] > 0.62 ? "dark" : "light",
+    ink: hasLightText(s.hex, "#000000") ? "light" : "dark",
   });
   if (own.length >= column.count) return own.map(cell);
   const shared = positionsOf(column, column.count);
@@ -92,7 +92,11 @@ function slotsOf(column: Column, steps: readonly (Step & { number: number; hex: 
   return slots;
 }
 
-export const hexOf = (palette: Palette) => new Color("oklch", [palette.solid.l, palette.solid.c, palette.solid.h]).to("srgb").toGamut().toString({ format: "hex" });
+/** The solid step of a palette in sRGB, in one mode. Undefined when the palette has no steps. */
+export const hexOf = (palette: Palette, mode: Mode) => {
+  const steps = palette.scales[mode]?.srgb ?? [];
+  return steps.length > 0 ? pickStep(steps, "solid", "first").color : undefined;
+};
 
 /**
  * The lines of the table, in the order of the config. A color whose result is not there yet
@@ -117,7 +121,7 @@ export function linesOf(config: Config, result: PaletteResult | null, mode: Mode
         source,
         isFirst: index === 0,
         isExact,
-        hex: isExact ? palette.color : hexOf(member),
+        hex: isExact ? palette.color : hexOf(member, mode),
         slots: columns.map((column) => slotsOf(column, steps)),
       };
     });

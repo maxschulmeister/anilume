@@ -12,7 +12,6 @@ const valid = (config: Config) => {
 };
 
 const base: Config = { palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand") } };
-const brandSolid = definePalette(base).palettes[0]!.solid;
 
 describe("steps of one color", () => {
   test("a color gets its own number of steps in one category; the others follow the shared number", () => {
@@ -49,22 +48,22 @@ describe("steps of one color", () => {
 });
 
 describe("the constraints of a color", () => {
-  test("a constraint of an exact color first fixes the other values of its solid step", () => {
-    const config = valid(edits.setConstraint(base, "brand", "hue", spread([70, 80]), brandSolid));
+  test("a constraint of an exact color first fixes the other values of its solid step, also before the first result", () => {
+    const config = valid(edits.setConstraint(base, "brand", "hue", spread([70, 80])));
     expect(config.palettes.brand).toEqual({ hue: spread([70, 80]), chroma: fix(0.191), lightness: fix(0.543) });
   });
 
   test("a constraint of a color with rules changes only that rule", () => {
-    const config = valid(edits.setConstraint(base, "neutral", "chroma", undefined, undefined));
+    const config = valid(edits.setConstraint(base, "neutral", "chroma", undefined));
     expect(config.palettes.neutral).toEqual({ hue: relate("brand") });
   });
 
   test("a hue range to include replaces the range; ranges to exclude add up; a click removes one", () => {
     let config: Config = { palettes: { distinct: categorical(5) } };
-    config = edits.addHueRange(config, "distinct", "exclude", [15, 45], undefined);
-    config = valid(edits.addHueRange(config, "distinct", "exclude", [230, 270], undefined));
+    config = edits.addHueRange(config, "distinct", "exclude", [15, 45]);
+    config = valid(edits.addHueRange(config, "distinct", "exclude", [230, 270]));
     expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [[15, 45], [230, 270]] }));
-    config = valid(edits.addHueRange(config, "distinct", "include", [60, 200], undefined));
+    config = valid(edits.addHueRange(config, "distinct", "include", [60, 200]));
     expect(config.palettes.distinct!.hue).toEqual(spread([60, 200], { exclude: [[15, 45], [230, 270]] }));
     config = valid(edits.removeExclude(config, "distinct", 0));
     expect(config.palettes.distinct!.hue).toEqual(spread([60, 200], { exclude: [[230, 270]] }));
@@ -72,20 +71,20 @@ describe("the constraints of a color", () => {
   });
 
   test("a range on an exact color keeps its other values", () => {
-    const config = valid(edits.addHueRange(base, "brand", "exclude", [15, 45], brandSolid));
+    const config = valid(edits.addHueRange(base, "brand", "exclude", [15, 45]));
     expect(config.palettes.brand).toEqual({ hue: spread(undefined, { exclude: [[15, 45]] }), chroma: fix(0.191), lightness: fix(0.543) });
   });
 
   test("more colors: a color without a free value gets a free hue; back to 1 removes the count", () => {
     const alone: Config = { palettes: { brand: base.palettes.brand! } };
-    const two = valid(edits.setColors(alone, "brand", 2, brandSolid));
+    const two = valid(edits.setColors(alone, "brand", 2));
     expect(two.palettes.brand).toEqual({ count: 2, hue: spread(), chroma: fix(0.191), lightness: fix(0.543) });
     const series: Config = { palettes: { distinct: categorical(5) } };
-    expect(edits.setColors(series, "distinct", 6, undefined).palettes.distinct).toEqual({ ...categorical(5), count: 6 });
-    expect(edits.setColors(series, "distinct", 1, undefined).palettes.distinct).toEqual({ hue: spread(), shape: { solid: 1, text: 1 } });
+    expect(edits.setColors(series, "distinct", 6).palettes.distinct).toEqual({ ...categorical(5), count: 6 });
+    expect(edits.setColors(series, "distinct", 1).palettes.distinct).toEqual({ hue: spread(), shape: { solid: 1, text: 1 } });
     // The engine cannot follow a count: a color that others follow keeps one color.
     expect(edits.colorsProblem(base, "brand", 2)).toMatch(/Other colors follow this color/);
-    expect(edits.setColors(base, "brand", 2, brandSolid)).toBe(base);
+    expect(edits.setColors(base, "brand", 2)).toBe(base);
     expect(edits.colorsProblem(base, "neutral", 2)).toBeUndefined();
   });
 
@@ -93,7 +92,7 @@ describe("the constraints of a color", () => {
     // The colors of a count have the name and a number: "info-1", "info-2".
     const { config } = edits.duplicatePalette(defaultConfig, "info");
     expect(edits.colorsProblem(config, "info", 2)).toBe("Another color has the name “info-2”. Change one of the names.");
-    expect(edits.setColors(config, "info", 2, undefined)).toBe(config);
+    expect(edits.setColors(config, "info", 2)).toBe(config);
     expect(edits.colorsProblem(defaultConfig, "info", 2)).toBeUndefined();
   });
 });
@@ -123,13 +122,13 @@ describe("add, duplicate and remove a color", () => {
 
   test("a new name is not a name of the colors of a count", () => {
     let { config, name } = edits.addPreset(defaultConfig, "blank");
-    config = edits.setColors(config, name, 3, undefined);
+    config = edits.setColors(config, name, 3);
     // "color" has the colors "color-1" to "color-3".
     expect(edits.addPreset(config, "blank").name).toBe("color-4");
     expect(edits.nameProblem(config, "color-2")).toBe("Use a name that no other color has.");
     expect(edits.nameProblem(config, "distinct-5", "brand")).toBe("Use a name that no other color has.");
     // A rename of a count also renames its colors: "brand-1" and "brand-2" are taken.
-    const two = edits.setColors(defaultConfig, "neutral", 2, undefined);
+    const two = edits.setColors(defaultConfig, "neutral", 2);
     expect(edits.nameProblem({ ...two, palettes: { ...two.palettes, "gray-2": { hue: spread() } } }, "gray", "neutral")).toBe("Use a name that no other color has.");
   });
 

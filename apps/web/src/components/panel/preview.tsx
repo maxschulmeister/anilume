@@ -3,6 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
 import { ThemeScope } from "@/components/panel/theme-scope";
+import { MenuCheck } from "@/components/parts";
 import { CHART_COUNT, chooseChart, chooseRole, previewRoles, rolePalettes, selectRoles, type Role, type SemanticRole } from "@/lib/roles";
 import { hexOf } from "@/lib/table";
 
@@ -31,7 +32,7 @@ const tiles: readonly { token: string; role?: Role | number }[] = [
 
 /** A token tile: a menu of the palettes, to choose the palette of its role. */
 function Tile({ token, role }: { token: string; role?: Role | number }) {
-  const { result, resultConfig, config, roles, setRoles } = useApp();
+  const { result, resultConfig, config, roles, setRoles, mode } = useApp();
   const color = token.startsWith("chart-") ? `var(--pv-${token})` : `var(--${token})`;
   const body = (
     <>
@@ -57,7 +58,8 @@ function Tile({ token, role }: { token: string; role?: Role | number }) {
           <DropdownMenu.RadioGroup value={current ?? ""} onValueChange={(name) => setRoles(choose(name))}>
             {rolePalettes(result).map((palette) => (
               <DropdownMenu.RadioItem key={palette.name} value={palette.name}>
-                <span className="sw" style={{ background: hexOf(palette) }} />
+                <MenuCheck />
+                <span className="sw" style={{ background: hexOf(palette, mode) }} />
                 {palette.name}
               </DropdownMenu.RadioItem>
             ))}

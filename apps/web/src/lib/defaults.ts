@@ -18,4 +18,5 @@ export const defaultBackgrounds = { light: "#ffffff", dark: "#111111" } as const
 /** The number of steps on the ladder of the Radix base. */
 export const LADDER_STEPS = 12;
 
-export const modes = ["light", "dark"] as const;
+/** The most steps that a category can have in the app. */
+export const MAX_STEPS = 6;

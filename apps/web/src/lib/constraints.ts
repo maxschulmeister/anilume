@@ -1,4 +1,6 @@
 import { fix, relate, spread, type Config, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
+import { NAME } from "./edits.ts";
+import { round, solidKey } from "./oklch.ts";
 
 // The constraints of a color as text: the fields of the color in work and the summary under its name.
 // Saturation is OKLCH chroma as a percent, where 100% is chroma 0.4. Lightness is OKLCH lightness as a percent.
@@ -7,7 +9,6 @@ import { fix, relate, spread, type Config, type PaletteConfig, type Property, ty
 const scale: Record<Property, number> = { hue: 1, chroma: 0.4, lightness: 1 };
 const unit: Record<Property, string> = { hue: "°", chroma: "%", lightness: "%" };
 
-const round = (value: number, digits = 0) => Number(value.toFixed(digits));
 /** A property value as the user sees it: degrees, or a percent. */
 const show = (property: Property, value: number) => (property === "hue" ? round(value, 1) : round((value / scale[property]) * 100, 1));
 const toValue = (property: Property, shown: number) => (property === "hue" ? shown : round((shown / 100) * scale[property], 4));
@@ -15,7 +16,7 @@ const toValue = (property: Property, shown: number) => (property === "hue" ? sho
 /** The text of a rule. Undefined: "Auto". The solid gives the value of a palette with one color. */
 export function formatRule(property: Property, rule: Rule | undefined, solid?: Solid): string {
   // The values of a color with one exact value are measured, so they show as whole numbers.
-  if (!rule) return solid ? `${Math.round(show(property, solid[key[property]]))}${unit[property]}` : "Auto";
+  if (!rule) return solid ? `${Math.round(show(property, solid[solidKey[property]]))}${unit[property]}` : "Auto";
   if (rule.rule === "fix") return `${show(property, rule.value)}${unit[property]}`;
   if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : "Auto";
   const factor = rule.factor !== undefined && rule.factor !== 1 ? ` × ${rule.factor}` : "";
@@ -23,15 +24,14 @@ export function formatRule(property: Property, rule: Rule | undefined, solid?: S
   return `${rule.palette}${factor}${offset}`;
 }
 
-const key = { hue: "h", chroma: "c", lightness: "l" } as const;
-
 export type Parsed = { readonly ok: true; readonly rule: Rule | undefined } | { readonly ok: false; readonly message: string };
 
 const NUMBER = String.raw`(\d+(?:\.\d+)?)`;
 const UNIT = String.raw`\s*[°%]?`;
 const single = new RegExp(`^${NUMBER}${UNIT}$`);
 const range = new RegExp(`^${NUMBER}${UNIT}\\s*(?:-|–|to)\\s*${NUMBER}${UNIT}$`);
-const follow = new RegExp(String.raw`^([A-Za-z][A-Za-z0-9-]*)(?:\s*[×x*]\s*${NUMBER})?(?:\s*([+\-−])\s*${NUMBER}${UNIT})?$`);
+// A color name: the name pattern without its anchors.
+const follow = new RegExp(String.raw`^(${NAME.source.slice(1, -1)})(?:\s*[×x*]\s*${NUMBER})?(?:\s*([+\-−])\s*${NUMBER}${UNIT})?$`);
 
 const limits: Record<Property, number> = { hue: 360, chroma: 100, lightness: 100 };
 
@@ -87,9 +87,12 @@ const hueNames: readonly [string, number][] = [
 
 const hueDistance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-/** The common name of a hue range, from its middle. A range can wrap past 360. */
-export function hueName([from, to]: readonly [number, number]): string {
-  const middle = (from + (((to - from + 360) % 360) / 2)) % 360;
+/** The middle of a hue range. A range can wrap past 360. */
+export const hueMiddle = ([from, to]: readonly [number, number]) => (from + ((to - from + 360) % 360) / 2) % 360;
+
+/** The common name of a hue range, from its middle. */
+export function hueName(range: readonly [number, number]): string {
+  const middle = hueMiddle(range);
   return hueNames.reduce((best, item) => (hueDistance(item[1], middle) < hueDistance(best[1], middle) ? item : best))[0];
 }
 

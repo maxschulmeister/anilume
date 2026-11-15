@@ -1,4 +1,4 @@
-import { Tooltip as TooltipPrimitive } from "radix-ui";
+import { DropdownMenu, Tooltip as TooltipPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
 /** A tooltip on its child. `keys`: a keyboard shortcut. */
@@ -70,5 +70,16 @@ export function IconButton({
         <Icon name={icon} size={small ? 13 : 14} />
       </button>
     </Tip>
+  );
+}
+
+/** The check mark of the selected item of a menu. The place stays empty for the other items, so the text aligns. */
+export function MenuCheck() {
+  return (
+    <span className="ck">
+      <DropdownMenu.ItemIndicator>
+        <Icon name="check" size={12} />
+      </DropdownMenu.ItemIndicator>
+    </span>
   );
 }
