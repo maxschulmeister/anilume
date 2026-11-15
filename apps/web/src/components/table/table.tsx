@@ -262,7 +262,10 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
   const members = result?.palettes.filter((p) => p.source === source) ?? [];
   // A new color goes into work at the end of the list: show all of its band, also when its rows come with the result.
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), [lines.length]);
+  // A block body: scrollIntoView returns a Promise in new browsers, and an effect must return nothing or a cleanup function.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, [lines.length]);
   if (!palette) return null;
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;

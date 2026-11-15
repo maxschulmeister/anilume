@@ -26,7 +26,9 @@ function BackgroundField({ mode }: { mode: Mode }) {
   const { config, result, update } = useApp();
   const value = config.contexts?.[mode] ?? defaultBackgrounds[mode];
   const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  useEffect(() => {
+    setText(value);
+  }, [value]);
   const set = (color: string | undefined) => update((c) => setBackground(c, mode, color === defaultBackgrounds[mode] ? undefined : color));
   const commit = (input: string, isFinal: boolean) => {
     const hex = parseHex(input, isFinal);
