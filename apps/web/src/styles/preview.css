@@ -8,7 +8,7 @@
   /* The surface behind the cards: the last background step of the neutral palette. */
   background: var(--sidebar);
   color: var(--foreground);
-  font: 400 13px/20px var(--sans);
+  font: 400 13px/20px var(--font-sans);
 }
 .pv-cards {
   display: flex;
@@ -69,7 +69,7 @@
 }
 .pv-tok span {
   display: block;
-  font: 400 9.5px/14px var(--mono);
+  font: 400 9.5px/14px var(--font-mono);
   color: var(--muted-foreground);
   margin-top: 3px;
   white-space: nowrap;
