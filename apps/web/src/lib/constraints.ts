@@ -99,21 +99,18 @@ const hueNames: readonly [string, number][] = [
   ["pink", 345],
 ];
 
-/** The middle between two hues, going up from the first. */
-const between = (a: number, b: number) => (a + ((b - a + 360) % 360) / 2) % 360;
+/** The middle of a hue range. A range can wrap past 360. */
+export const hueMiddle = ([from, to]: readonly [number, number]) => (from + ((to - from + 360) % 360) / 2) % 360;
 
 /** The range of a hue name: from the middle to the center before it, to the middle to the next center. */
 function hueRange(name: string): [number, number] | undefined {
   const i = hueNames.findIndex(([n]) => n === name);
   if (i < 0) return undefined;
   const at = (k: number) => hueNames[(k + hueNames.length) % hueNames.length]![1];
-  return [between(at(i - 1), at(i)), between(at(i), at(i + 1))];
+  return [hueMiddle([at(i - 1), at(i)]), hueMiddle([at(i), at(i + 1)])];
 }
 
 const hueDistance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
-
-/** The middle of a hue range. A range can wrap past 360. */
-export const hueMiddle = ([from, to]: readonly [number, number]) => (from + ((to - from + 360) % 360) / 2) % 360;
 
 /** The common name of a hue range, from its middle. */
 export function hueName(range: readonly [number, number]): string {

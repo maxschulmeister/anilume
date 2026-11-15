@@ -6,7 +6,7 @@ export type HueRange = readonly [number, number];
 /** The smallest width of a range. A range also leaves this much of the circle free. */
 export const MIN_WIDTH = 5;
 
-const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+export const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 /** A hue in [0, 360). */
 export const wrapHue = (deg: number) => ((deg % 360) + 360) % 360;

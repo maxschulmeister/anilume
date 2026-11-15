@@ -75,13 +75,13 @@ interface LineProps {
   readonly problems: readonly Problem[];
   readonly inWork: boolean;
   readonly onSelect: () => void;
-  /** A closed row: remove the color. In the band: close the band. */
-  readonly onEnd: () => void;
+  readonly onRemove?: () => void;
+  readonly onClose?: () => void;
   readonly onRename: (to: string) => string | undefined;
 }
 
 /** One color: the name, the color field, the steps, and remove (a closed row) or close (the band). */
-function LineRow({ line, problems, inWork, onSelect, onEnd, onRename }: LineProps) {
+function LineRow({ line, problems, inWork, onSelect, onRemove, onClose, onRename }: LineProps) {
   const { config, update } = useApp();
   const palette = config.palettes[line.source];
   const marked = new Set(problems.flatMap((p) => (p.step === undefined ? [] : [p.step])));
@@ -133,9 +133,9 @@ function LineRow({ line, problems, inWork, onSelect, onEnd, onRename }: LineProp
       <div>
         {line.isFirst &&
           (inWork ? (
-            <IconButton icon="x" small label="Close" onClick={onEnd} />
+            <IconButton icon="x" small label="Close" onClick={onClose} />
           ) : (
-            <IconButton icon="trash" small label={`Remove ${line.source}`} className="rm" onClick={onEnd} />
+            <IconButton icon="trash" small label={`Remove ${line.source}`} className="rm" onClick={onRemove} />
           ))}
       </div>
     </div>
@@ -336,7 +336,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
       {/* By place: a new color with a count gets the names of its rows with the result, and its name field keeps the focus. */}
       {lines.map((line, i) => (
         <Fragment key={i}>
-          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onEnd={onClose} onRename={(to) => onRename(source, to)} />
+          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onClose={onClose} onRename={(to) => onRename(source, to)} />
           {(problems[line.name] ?? []).map((problem) => (
             <ProblemRow key={problem.key} problem={problem} />
           ))}
@@ -606,7 +606,7 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
         ) : (
           group.map((line) => (
             <Fragment key={line.name}>
-              <LineRow line={line} problems={problems[line.name] ?? []} inWork={false} onSelect={() => open(source)} onEnd={() => remove(source)} onRename={(to) => rename(source, to)} />
+              <LineRow line={line} problems={problems[line.name] ?? []} inWork={false} onSelect={() => open(source)} onRemove={() => remove(source)} onRename={(to) => rename(source, to)} />
               {(problems[line.name] ?? []).map((problem) => (
                 <ProblemRow key={problem.key} problem={problem} />
               ))}
