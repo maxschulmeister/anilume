@@ -79,6 +79,13 @@ describe("the summary under the name", () => {
     expect(summaryOf({ hue: relate("brand", { offset: 30 }) })).toBe("Follows brand + 30°");
   });
 
+  test("a color with a free hue and a fixed saturation or lightness shows those values, not Auto", () => {
+    expect(summaryOf({ hue: spread(), chroma: fix(0.192) })).toBe("Saturation 48%");
+    expect(summaryOf({ hue: spread(), lightness: fix(0.6) })).toBe("Lightness 60%");
+    expect(summaryOf({ hue: spread(), chroma: fix(0.04), lightness: spread([0.5, 0.7]) })).toBe("Saturation 10% · Lightness 50–70%");
+    expect(summaryOf({ ...categorical(5), lightness: fix(0.6) })).toBe("× 5 · Lightness 60%");
+  });
+
   test("the name of a hue range comes from its middle, also past 360", () => {
     expect(hueName([15, 45])).toBe("red");
     expect(hueName([230, 270])).toBe("blue");

@@ -103,5 +103,13 @@ export function summaryOf(palette: PaletteConfig): string {
   if (hue?.rule === "relate") parts.push(hue.offset ? `Follows ${formatRule("hue", hue)}` : `Follows ${hue.palette}`);
   if (hue?.rule === "spread" && hue.range) parts.push(`Hue ${formatRule("hue", hue)}`);
   if (hue?.rule === "spread" && hue.exclude?.length) parts.push(`not ${[...new Set(hue.exclude.map(hueName))].join(", ")}`);
+  // With a free hue, a saturation or a lightness that is not Auto tells the most about the color.
+  // A color with a hue constraint keeps the short text: a neutral "Follows brand".
+  if (hue?.rule === "spread" && !hue.range) {
+    for (const [property, label] of [["chroma", "Saturation"], ["lightness", "Lightness"]] as const) {
+      const value = formatRule(property, palette[property]);
+      if (value !== "Auto") parts.push(`${label} ${value}`);
+    }
+  }
   return parts.length > 0 ? parts.join(" · ") : "Auto";
 }
