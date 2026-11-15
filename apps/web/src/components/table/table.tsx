@@ -164,11 +164,13 @@ function StepsSelect({ source, column }: { source: string; column: Column }) {
         <DropdownMenu.Content className="menu" sideOffset={4} align="start">
           <DropdownMenu.RadioGroup value={isOwn ? String(value) : "shared"} onValueChange={(next) => set(next === "shared" ? undefined : Number(next))}>
             <DropdownMenu.RadioItem value="shared">
+              <MenuCheck />
               Shared<small>{column.count}</small>
             </DropdownMenu.RadioItem>
             <div className="sep" />
             {Array.from({ length: MAX_STEPS + 1 }, (_, n) => (
               <DropdownMenu.RadioItem key={n} value={String(n)}>
+                <MenuCheck />
                 {n === 0 ? "0 · no steps" : n === 1 ? "1 step" : `${n} steps`}
               </DropdownMenu.RadioItem>
             ))}
@@ -188,6 +190,15 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
   const a = Number(from);
   const b = Number(to);
   const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && a !== b;
+  const add = () => {
+    if (!valid) return;
+    onAdd(kind, [a, b]);
+    setOpen(false);
+  };
+  // Enter adds the range only in a field: on a kind button, Enter selects the kind.
+  const onEnter = (event: React.KeyboardEvent) => {
+    if (event.key === "Enter") add();
+  };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -200,12 +211,6 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
           sideOffset={6}
           align="end"
           aria-label="Add a hue range"
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && valid) {
-              onAdd(kind, [a, b]);
-              setOpen(false);
-            }
-          }}
         >
           <div className="seg" role="radiogroup" aria-label="Kind of range">
             {(["include", "exclude"] as const).map((k) => (
@@ -217,11 +222,11 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
           <div className="pr">
             <div className="in">
               <label htmlFor="range-from">From</label>
-              <input id="range-from" inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input id="range-from" inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} />
             </div>
             <div className="in">
               <label htmlFor="range-to">To</label>
-              <input id="range-to" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} />
+              <input id="range-to" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
             </div>
           </div>
           <p className="hint">Degrees from 0 to 360. A range can go past 360, for example from 330 to 30.</p>
@@ -230,10 +235,7 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
             className="btn primary"
             style={{ justifyContent: "center" }}
             disabled={!valid}
-            onClick={() => {
-              onAdd(kind, [a, b]);
-              setOpen(false);
-            }}
+            onClick={add}
           >
             Add range
           </button>
@@ -244,12 +246,12 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
 }
 
 /** The color in work: its rows and its constraints. Each control fills whole columns, so that it aligns with the steps. */
-function Band({ source, lines, columns, problems, onClose, onSelect, onRename }: {
+function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }: {
   source: string;
   lines: readonly Line[];
   columns: readonly Column[];
   problems: Record<string, Problem[]>;
-  onClose: () => void;
+  onRemove: () => void;
   onSelect: (name: string) => void;
   onRename: (from: string, to: string) => string | undefined;
 }) {
@@ -285,18 +287,21 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
   };
 
   // Where the controls go: the hue strip over the light columns, its value over the last two;
-  // saturation, lightness and the number of colors in order.
-  const strip = n >= 3 ? [1, n - 2] : [1, 1];
-  const hueValue = n >= 3 ? [n - 1, n] : [Math.min(2, n), n];
-  const sat = n >= 4 ? [1, 2] : [1, 1];
-  const light = n >= 3 ? [sat[1]! + 1, n - 1] : [Math.min(2, n), Math.min(2, n)];
-  const colors = n >= 3 ? [n, n] : [1, n];
+  // saturation, lightness and the number of colors in order. With fewer than 3 columns, each control is a row of its own.
+  const isStacked = n < 3;
+  const all = [1, n];
+  const strip = isStacked ? all : [1, n - 2];
+  const hueValue = isStacked ? all : [n - 1, n];
+  const sat = isStacked ? all : n >= 4 ? [1, 2] : [1, 1];
+  const light = isStacked ? all : [sat[1]! + 1, n - 1];
+  const colors = isStacked ? all : [n, n];
+  const cats = isStacked ? "cats stack" : "cats";
 
   return (
     <div className="work" aria-label={`Constraints of ${source}`} role="group">
       {lines.map((line) => (
         <Fragment key={line.name}>
-          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onRemove={onClose} onRename={(to) => onRename(source, to)} />
+          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onRemove={onRemove} onRename={(to) => onRename(source, to)} />
           {(problems[line.name] ?? []).map((problem) => (
             <ProblemRow key={problem.key} problem={problem} />
           ))}
@@ -317,7 +322,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
       <div className="row det hue">
         <div />
         <span className="dl">Hue</span>
-        <div className="cats">
+        <div className={cats}>
           <Span from={strip[0]!} to={strip[1]!}>
             <HueStrip rule={hue} value={marker} dots={dots} onRemoveExclude={(index) => update((c) => removeExclude(c, source, index))} />
           </Span>
@@ -346,7 +351,7 @@ function Band({ source, lines, columns, problems, onClose, onSelect, onRename }:
           </button>
         </div>
         <span className="dl">Color</span>
-        <div className="cats">
+        <div className={cats}>
           <Span from={sat[0]!} to={sat[1]!}>
             {field("chroma", "Saturation")}
           </Span>
@@ -493,7 +498,7 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
       </div>
       {groups.map(([source, group]) =>
         source === work ? (
-          <Band key={source} source={source} lines={group} columns={columns} problems={problems} onClose={() => remove(source)} onSelect={onWork} onRename={rename} />
+          <Band key={source} source={source} lines={group} columns={columns} problems={problems} onRemove={() => remove(source)} onSelect={onWork} onRename={rename} />
         ) : (
           group.map((line) => (
             <Fragment key={line.name}>
