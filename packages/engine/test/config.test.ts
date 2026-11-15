@@ -69,3 +69,9 @@ test.each(Object.entries(invalid))("a config with %s is not valid, by the parser
   expect(() => parseConfig(config)).toThrow(new ConfigError(message));
   expect(validate(config)).toBe(false);
 });
+
+test("a spread hue can exclude ranges", () => {
+  const config = parseConfig({ palettes: { series: { count: 5, hue: { rule: "spread", exclude: [[15, 45], [230, 270]] } } } });
+  expect(config.palettes.series!.hue).toEqual({ rule: "spread", exclude: [[15, 45], [230, 270]] });
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [[1, 2, 3]] } } } })).toThrow("/palettes/a/hue/exclude/0: must be a list of 2 numbers");
+});

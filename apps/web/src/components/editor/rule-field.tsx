@@ -113,8 +113,9 @@ export function RuleField({ palette, property, rule, solid }: RuleFieldProps) {
       )}
       {rule?.rule === "spread" && (
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label="From" value={shown[0]} min={0} max={max} step={step} onChange={(from) => set(spread([from, shown[1]]), key)} />
-          <NumberField label="To" value={shown[1]} min={0} max={max} step={step} onChange={(to) => set(spread([shown[0], to]), key)} />
+          {/* A new range keeps the excluded hues of the rule. */}
+          <NumberField label="From" value={shown[0]} min={0} max={max} step={step} onChange={(from) => set({ ...rule, range: [from, shown[1]] }, key)} />
+          <NumberField label="To" value={shown[1]} min={0} max={max} step={step} onChange={(to) => set({ ...rule, range: [shown[0], to] }, key)} />
         </div>
       )}
     </fieldset>
