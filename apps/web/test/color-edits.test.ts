@@ -1,0 +1,140 @@
+import { categorical, definePalette, fix, neutral, parseConfig, radix12, relate, semantics, spread, type Config } from "@color/engine";
+import { describe, expect, test } from "vitest";
+import { defaultConfig } from "../src/lib/defaults.ts";
+import * as edits from "../src/lib/edits.ts";
+
+// The edits of the main screen: every row is a color with constraints.
+
+const valid = (config: Config) => {
+  expect(JSON.parse(JSON.stringify(config))).toEqual(config);
+  parseConfig(config);
+  return config;
+};
+
+const base: Config = { palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand") } };
+const brandSolid = definePalette(base).palettes[0]!.solid;
+
+describe("steps of one color", () => {
+  test("a color gets its own number of steps in one category; the others follow the shared number", () => {
+    const config = valid(edits.setPaletteSteps(base, "neutral", "text", 0));
+    expect(config.palettes.neutral!.shape).toEqual({ ...radix12, text: 0 });
+    expect(edits.ownSteps(config, "neutral", "text")).toBe(0);
+    expect(edits.ownSteps(config, "neutral", "solid")).toBeUndefined();
+  });
+
+  test("back to the shared number in each category: the color has no shape of its own", () => {
+    const own = edits.setPaletteSteps(base, "neutral", "text", 0);
+    expect(edits.setPaletteSteps(own, "neutral", "text", undefined)).toEqual(base);
+    expect(edits.setPaletteSteps(own, "neutral", "text", 2)).toEqual(base);
+  });
+
+  test("a new shared number also changes the colors that follow it, not the colors with their own number", () => {
+    const config: Config = { palettes: { ...base.palettes, distinct: categorical(5), accent: { hue: spread(), shape: { ...radix12, text: 1 } } } };
+    const next = valid(edits.setSteps(config, "solid", 3));
+    expect(next.shape).toEqual({ ...radix12, solid: 3 });
+    // Solid 1 is its own number: it stays.
+    expect(next.palettes.distinct!.shape).toEqual({ solid: 1, text: 1 });
+    // Solid 2 followed the shared number.
+    expect(next.palettes.accent!.shape).toEqual({ ...radix12, solid: 3, text: 1 });
+  });
+});
+
+describe("the constraints of a color", () => {
+  test("a constraint of an exact color first fixes the other values of its solid step", () => {
+    const config = valid(edits.setConstraint(base, "brand", "hue", spread([70, 80]), brandSolid));
+    expect(config.palettes.brand).toEqual({ hue: spread([70, 80]), chroma: fix(0.191), lightness: fix(0.543) });
+  });
+
+  test("a constraint of a color with rules changes only that rule", () => {
+    const config = valid(edits.setConstraint(base, "neutral", "chroma", undefined, undefined));
+    expect(config.palettes.neutral).toEqual({ hue: relate("brand") });
+  });
+
+  test("a hue range to include replaces the range; ranges to exclude add up; a click removes one", () => {
+    let config: Config = { palettes: { distinct: categorical(5) } };
+    config = edits.addHueRange(config, "distinct", "exclude", [15, 45], undefined);
+    config = valid(edits.addHueRange(config, "distinct", "exclude", [230, 270], undefined));
+    expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [[15, 45], [230, 270]] }));
+    config = valid(edits.addHueRange(config, "distinct", "include", [60, 200], undefined));
+    expect(config.palettes.distinct!.hue).toEqual(spread([60, 200], { exclude: [[15, 45], [230, 270]] }));
+    config = valid(edits.removeExclude(config, "distinct", 0));
+    expect(config.palettes.distinct!.hue).toEqual(spread([60, 200], { exclude: [[230, 270]] }));
+    expect(edits.removeExclude(config, "distinct", 0).palettes.distinct!.hue).toEqual(spread([60, 200]));
+  });
+
+  test("a range on an exact color keeps its other values", () => {
+    const config = valid(edits.addHueRange(base, "brand", "exclude", [15, 45], brandSolid));
+    expect(config.palettes.brand).toEqual({ hue: spread(undefined, { exclude: [[15, 45]] }), chroma: fix(0.191), lightness: fix(0.543) });
+  });
+
+  test("more colors: a color without a free value gets a free hue; back to 1 removes the count", () => {
+    const two = valid(edits.setColors(base, "brand", 2, brandSolid));
+    expect(two.palettes.brand).toEqual({ count: 2, hue: spread(), chroma: fix(0.191), lightness: fix(0.543) });
+    const series: Config = { palettes: { distinct: categorical(5) } };
+    expect(edits.setColors(series, "distinct", 6, undefined).palettes.distinct).toEqual({ ...categorical(5), count: 6 });
+    expect(edits.setColors(series, "distinct", 1, undefined).palettes.distinct).toEqual({ hue: spread(), shape: { solid: 1, text: 1 } });
+    expect(() => definePalette(two)).toThrow(/Relate to a palette with a count|count/);
+    expect(edits.canHaveColors(base, "brand")).toBe(false);
+    expect(edits.canHaveColors(base, "neutral")).toBe(true);
+  });
+});
+
+describe("add, duplicate and remove a color", () => {
+  test("each starting value gives a normal row at the end of the list", () => {
+    const add = (preset: edits.Preset) => edits.addPreset(defaultConfig, preset);
+    expect(add("blank")).toMatchObject({ name: "color", config: { palettes: { color: { hue: spread() } } } });
+    expect(add("neutral")).toMatchObject({ name: "neutral-2", config: { palettes: { "neutral-2": neutral.tinted("brand") } } });
+    expect(add("negative")).toMatchObject({ name: "negative-2", config: { palettes: { "negative-2": semantics.classic().negative } } });
+    expect(add("info").config.palettes["info-2"]).toEqual(semantics.classic().info);
+    expect(add("distinct")).toMatchObject({ name: "distinct-2", config: { palettes: { "distinct-2": categorical(5) } } });
+    const { config, name } = add("warning");
+    expect(Object.keys(config.palettes).at(-1)).toBe(name);
+    valid(config);
+  });
+
+  test("with the color-blind safe theme, a status color gets the range without red and green", () => {
+    const safe = edits.setColorBlindSafe(defaultConfig, true);
+    expect(edits.addPreset(safe, "negative").config.palettes["negative-2"]).toEqual(semantics.withoutRedGreen().negative);
+  });
+
+  test("a neutral without a color to follow is a pure gray", () => {
+    expect(edits.addPreset({ palettes: {} }, "neutral").config.palettes.neutral).toEqual(neutral.pure());
+  });
+
+  test("a duplicate comes after its color, with a free name", () => {
+    const { config, name } = edits.duplicatePalette(base, "brand");
+    expect(name).toBe("brand-2");
+    expect(Object.keys(config.palettes)).toEqual(["brand", "brand-2", "neutral"]);
+    expect(config.palettes["brand-2"]).toEqual(base.palettes.brand);
+  });
+
+  test("a removed color gives the colors that follow it the values that they have now", () => {
+    const result = definePalette(base);
+    const { config, detached } = edits.removeKeepingFollowers(base, "brand", result);
+    expect(detached).toEqual(["neutral"]);
+    expect(Object.keys(config.palettes)).toEqual(["neutral"]);
+    expect(config.palettes.neutral).toEqual({ hue: fix(266.8), chroma: fix(0.012) });
+    valid(config);
+  });
+});
+
+describe("color-blind safe", () => {
+  test("on: the status colors get the ranges without red and green, and the distance includes color blindness", () => {
+    const safe = valid(edits.setColorBlindSafe(defaultConfig, true));
+    expect(edits.isColorBlindSafe(safe)).toBe(true);
+    expect(edits.isColorBlindSafe(defaultConfig)).toBe(false);
+    const ranges = semantics.withoutRedGreen();
+    for (const name of ["negative", "warning", "positive", "info"] as const) expect(safe.palettes[name]!.hue).toEqual(ranges[name].hue);
+    expect(safe.distance).toEqual({ deficiencies: true });
+    expect(safe.palettes.brand).toEqual(defaultConfig.palettes.brand);
+  });
+
+  test("off gives back the classic ranges", () => {
+    expect(edits.setColorBlindSafe(edits.setColorBlindSafe(defaultConfig, true), false)).toEqual(defaultConfig);
+  });
+
+  test("a status color is found by its range, also with another name; its excluded ranges stay", () => {
+    const config: Config = { palettes: { error: { hue: spread([15, 35], { exclude: [[20, 25]] }) } } };
+    expect(edits.setColorBlindSafe(config, true).palettes.error!.hue).toEqual(spread([35, 55], { exclude: [[20, 25]] }));
+  });
+});

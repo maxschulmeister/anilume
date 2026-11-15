@@ -1,4 +1,4 @@
-import { categorical, neutral, semantics, type Config } from "@color/engine";
+import { categorical, neutral, semantics, spread, type Config } from "@color/engine";
 
 /** The config that the app shows when the link has none. */
 export const defaultConfig: Config = {
@@ -6,7 +6,8 @@ export const defaultConfig: Config = {
     brand: { color: "#3d63dd" },
     neutral: neutral.tinted("brand"),
     ...semantics.classic(),
-    series: categorical(5),
+    // Distinct colors for charts: no red and no blue, so that they do not look like negative or info.
+    distinct: { ...categorical(5), hue: spread(undefined, { exclude: [[15, 45], [230, 270]] }) },
   },
 };
 

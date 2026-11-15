@@ -16,7 +16,7 @@ test("the roles of the default config", () => {
   expect(roles.primary.name).toBe("brand");
   expect(roles.neutral.name).toBe("neutral");
   expect(Object.keys(roles.semantic)).toEqual(["negative", "warning", "positive", "info"]);
-  expect(roles.charts.map((p) => p.name)).toEqual(["series-1", "series-2", "series-3", "series-4", "series-5"]);
+  expect(roles.charts.map((p) => p.name)).toEqual(["distinct-1", "distinct-2", "distinct-3", "distinct-4", "distinct-5"]);
 });
 
 test("the preview shows the same colors as the shadcn export", () => {
@@ -87,7 +87,7 @@ describe("chosen roles", () => {
     destructive: selection.destructive?.name,
     charts: selection.charts.map((p) => p.name),
   });
-  const series = ["series-1", "series-2", "series-3", "series-4", "series-5"];
+  const series = ["distinct-1", "distinct-2", "distinct-3", "distinct-4", "distinct-5"];
 
   test("without a choice, the roles are the defaults of toShadcn", () => {
     const selection = selectRoles(result);
@@ -96,19 +96,19 @@ describe("chosen roles", () => {
   });
 
   test("a chosen role replaces the default, and the other defaults follow as in toShadcn", () => {
-    const selection = selectRoles(result, { primary: "series-1", destructive: "warning" });
+    const selection = selectRoles(result, { primary: "distinct-1", destructive: "warning" });
     // The primary and the destructive palette are not chart colors by default.
     expect(names(selection)).toEqual({
-      primary: "series-1",
+      primary: "distinct-1",
       neutral: "neutral",
       destructive: "warning",
-      charts: ["series-2", "series-3", "series-4", "series-5", "brand"],
+      charts: ["distinct-2", "distinct-3", "distinct-4", "distinct-5", "brand"],
     });
-    expect(toShadcn(result, exportRoles(selection))).toBe(toShadcn(result, { primary: "series-1", destructive: "warning" }));
+    expect(toShadcn(result, exportRoles(selection))).toBe(toShadcn(result, { primary: "distinct-1", destructive: "warning" }));
   });
 
   test("the preview shows the chosen roles, as the shadcn export", () => {
-    const choice = { primary: "positive", neutral: "brand", destructive: "warning", charts: ["info", "brand", "series-2", "negative", "series-1"] };
+    const choice = { primary: "positive", neutral: "brand", destructive: "warning", charts: ["info", "brand", "distinct-2", "negative", "distinct-1"] };
     const roles = previewRoles(result, choice)!;
     expect(roles.semantic.negative!.name).toBe("warning");
     const css = toShadcn(result, exportRoles(selectRoles(result, choice)));
@@ -125,7 +125,7 @@ describe("chosen roles", () => {
   });
 
   test("a role that names a palette that is not there uses the default", () => {
-    const selection = selectRoles(result, { primary: "gone", neutral: "gone", destructive: "gone", charts: ["series-1", "gone", "series-3", "series-4", "series-5"] });
+    const selection = selectRoles(result, { primary: "gone", neutral: "gone", destructive: "gone", charts: ["distinct-1", "gone", "distinct-3", "distinct-4", "distinct-5"] });
     expect(names(selection)).toEqual(names(selectRoles(result)));
     expect(previewRoles(result, { primary: "gone" })!.primary.name).toBe("brand");
   });
@@ -144,8 +144,8 @@ describe("chosen roles", () => {
   });
 
   test("the same chart palette twice gives the engine message", () => {
-    const choice = chooseChart(result, {}, 1, "series-1");
-    expect(choice).toEqual({ charts: ["series-1", "series-1", "series-3", "series-4", "series-5"] });
+    const choice = chooseChart(result, {}, 1, "distinct-1");
+    expect(choice).toEqual({ charts: ["distinct-1", "distinct-1", "distinct-3", "distinct-4", "distinct-5"] });
     expect(() => toShadcn(result, exportRoles(selectRoles(result, choice)))).toThrow(/must be 5 different palettes/);
   });
 
@@ -155,8 +155,8 @@ describe("chosen roles", () => {
     expect(chooseRole(result, chosen, "primary", "brand")).toEqual({});
     expect(chooseRole(result, {}, "neutral", "neutral")).toEqual({});
     const charts = chooseChart(result, { neutral: "brand" }, 4, "info");
-    expect(charts).toEqual({ neutral: "brand", charts: ["series-1", "series-2", "series-3", "series-4", "info"] });
-    expect(chooseChart(result, charts, 4, "series-5")).toEqual({ neutral: "brand" });
+    expect(charts).toEqual({ neutral: "brand", charts: ["distinct-1", "distinct-2", "distinct-3", "distinct-4", "info"] });
+    expect(chooseChart(result, charts, 4, "distinct-5")).toEqual({ neutral: "brand" });
   });
 
   test("a chart can fill the first empty place", () => {
@@ -168,10 +168,10 @@ describe("chosen roles", () => {
   });
 
   test("a renamed palette keeps its roles", () => {
-    const choice = { primary: "teal", neutral: "gray", charts: ["series-1", "series-2", "teal", "series-4", "series-5"] };
-    expect(renameRoles(choice, "teal", "sea", false)).toEqual({ primary: "sea", neutral: "gray", charts: ["series-1", "series-2", "sea", "series-4", "series-5"] });
+    const choice = { primary: "teal", neutral: "gray", charts: ["distinct-1", "distinct-2", "teal", "distinct-4", "distinct-5"] };
+    expect(renameRoles(choice, "teal", "sea", false)).toEqual({ primary: "sea", neutral: "gray", charts: ["distinct-1", "distinct-2", "sea", "distinct-4", "distinct-5"] });
     // The palettes of a count have the name of their source and a number.
-    expect(renameRoles(choice, "series", "data", true).charts).toEqual(["data-1", "data-2", "teal", "data-4", "data-5"]);
+    expect(renameRoles(choice, "distinct", "data", true).charts).toEqual(["data-1", "data-2", "teal", "data-4", "data-5"]);
     expect(renameRoles({}, "teal", "sea", false)).toEqual({});
     // A palette without a count does not take along another palette whose name has a number.
     expect(renameRoles({ primary: "teal-2" }, "teal", "sea", false)).toEqual({ primary: "teal-2" });

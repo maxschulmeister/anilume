@@ -107,10 +107,10 @@ describe("presets", () => {
   });
 
   test("the presets of a config are found", () => {
-    expect(edits.activePresets(defaultConfig)).toEqual({ neutral: "tinted", semantics: "classic", categorical: 5 });
+    expect(edits.activePresets(defaultConfig)).toEqual({ neutral: "tinted", semantics: "classic" });
     expect(edits.activePresets({ palettes: { brand: { color: "#3d63dd" } } })).toEqual({});
     const changed = edits.setRule(defaultConfig, "warning", "hue", fix(80));
-    expect(edits.activePresets(changed)).toEqual({ neutral: "tinted", categorical: 5 });
+    expect(edits.activePresets(changed)).toEqual({ neutral: "tinted" });
   });
 });
 
