@@ -110,13 +110,12 @@ export function CategoryHead({ column, open, onOpenChange, onRenamed }: { column
               }}
             />
             {message && <p className="msg">{message}</p>}
-            <h3>Lightness on the 12-step ladder</h3>
+            <h3>Lightness, from step 1 to 12</h3>
             <div className="pr">
               <ValueField label="From" value={String(category.range[0])} commit={move("start")} />
               <ValueField label="To" value={String(category.range[1])} commit={move("end")} />
             </div>
             <ValueField label="Main step" value={String(category.main)} commit={move("main")} />
-            <p className="hint">A color with one step in this category uses the main step.</p>
             <h3>Contrast target</h3>
             <TargetFields name={name} limit={category.limits?.[0]} />
             <button

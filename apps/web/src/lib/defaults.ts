@@ -6,8 +6,9 @@ export const defaultConfig: Config = {
     brand: { color: "#3d63dd" },
     neutral: neutral.tinted("brand"),
     ...semantics.classic(),
-    // Distinct colors for charts: no red and no blue, so that they do not look like negative or info.
-    distinct: { ...categorical(5), hue: spread(undefined, { exclude: [[15, 45], [230, 270]] }) },
+    // Distinct colors for charts: no red and no blue, so that they do not look like negative, info or the brand.
+    // The ranges are wide: the end of an excluded range can be used, and OKLCH hues near 10 and 270 still look red and blue.
+    distinct: { ...categorical(5), hue: spread(undefined, { exclude: [[350, 40], [215, 300]] }) },
   },
 };
 
