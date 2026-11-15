@@ -15,6 +15,7 @@ import {
   freeCategoryName,
   duplicatePalette,
   nameProblem,
+  ownSteps,
   presets,
   removeExclude,
   removeKeepingFollowers,
@@ -172,9 +173,8 @@ function ProblemRow({ problem }: { problem: Problem }) {
 /** The number of steps of the color in one category: quiet when it follows the shared number, dark when it has its own. */
 function StepsSelect({ source, column }: { source: string; column: Column }) {
   const { config, update } = useApp();
-  const palette = config.palettes[source];
-  const own = palette?.shape ? (palette.shape[column.name] ?? 0) : undefined;
-  const isOwn = own !== undefined && own !== column.count;
+  const own = ownSteps(config, source, column.name);
+  const isOwn = own !== undefined;
   const value = own ?? column.count;
   const set = (count: number | undefined) => update((c) => setPaletteSteps(c, source, column.name, count));
   return (

@@ -58,12 +58,6 @@ export function freeName(config: Config, base: string): string {
   for (let n = 2; ; n++) if (!config.palettes[`${base}-${n}`]) return `${base}-${n}`;
 }
 
-/** Adds a palette with a free hue: the engine puts it far from the other palettes. */
-export function addPalette(config: Config): { config: Config; name: string } {
-  const name = freeName(config, "palette");
-  return { config: { ...config, palettes: { ...config.palettes, [name]: { hue: spread() } } }, name };
-}
-
 /** The palettes that follow this palette with a relate rule. */
 export function dependentsOf(config: Config, name: string): string[] {
   return Object.entries(config.palettes)
@@ -124,26 +118,8 @@ export function setCount(config: Config, name: string, count: number): Config {
   return updatePalette(config, name, (palette) => withKey(palette, "count", count > 1 ? Math.round(count) : undefined));
 }
 
-export function setAdjust(config: Config, name: string, adjust: boolean): Config {
-  return updatePalette(config, name, (palette) => withKey(palette, "adjust", adjust || undefined));
-}
-
-/** Removes the shape of one palette, so that it uses the shared steps. */
-export function shareShape(config: Config, name: string): Config {
-  return updatePalette(config, name, (palette) => withKey(palette, "shape", undefined));
-}
-
-/** Sets the color of one step in one mode. Undefined removes the override. */
-export function setOverride(config: Config, name: string, mode: Mode, step: number, color: string | undefined): Config {
-  return updatePalette(config, name, (palette) => {
-    const steps = withKey(palette.overrides?.[mode] ?? {}, String(step), color);
-    return withKey(palette, "overrides", withKey(palette.overrides ?? {}, mode, steps));
-  });
-}
-
 // Presets
 
-export type NeutralPreset = keyof typeof neutral;
 export type SemanticsPreset = keyof typeof semantics;
 
 /** The palette that a tinted or harmonic neutral follows: "brand", or the first palette that can be followed. */
@@ -154,53 +130,7 @@ export function tintSource(config: Config): string | undefined {
   return candidates.includes("brand") ? "brand" : candidates[0];
 }
 
-function neutralPreset(config: Config, preset: NeutralPreset): PaletteConfig | undefined {
-  if (preset === "pure") return neutral.pure();
-  const source = tintSource(config);
-  return source === undefined ? undefined : neutral[preset](source);
-}
-
-const semanticsOptions: Record<SemanticsPreset, boolean> = { classic: false, withoutRedGreen: true };
-
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Sets the palette "neutral". A preset that needs a palette to follow does nothing when there is none. */
-export function applyNeutral(config: Config, preset: NeutralPreset): Config {
-  const palette = neutralPreset(config, preset);
-  return palette ? { ...config, palettes: { ...config.palettes, neutral: palette } } : config;
-}
-
-/**
- * Sets the palettes negative, warning, positive and info.
- * The set without red and green also measures the distance for color vision deficiencies, as the engine recommends.
- */
-export function applySemantics(config: Config, preset: SemanticsPreset): Config {
-  const next = { ...config, palettes: { ...config.palettes, ...semantics[preset]() } };
-  return semanticsOptions[preset] ? setDistance(next, { deficiencies: true }) : next;
-}
-
-/** Sets the palette "series" to a set of chart colors. */
-export function applyCategorical(config: Config, count: number): Config {
-  return { ...config, palettes: { ...config.palettes, series: categorical(count) } };
-}
-
-/** The presets that the config has now, to show them as selected. */
-export interface ActivePresets {
-  readonly neutral?: NeutralPreset;
-  readonly semantics?: SemanticsPreset;
-  readonly categorical?: number;
-}
-
-export function activePresets(config: Config): ActivePresets {
-  const current = config.palettes.neutral;
-  const neutralName = (Object.keys(neutral) as NeutralPreset[]).find((preset) => current && sameJson(current, neutralPreset(config, preset)));
-  const semanticsName = (Object.keys(semantics) as SemanticsPreset[]).find((preset) =>
-    Object.entries(semantics[preset]()).every(([name, palette]) => sameJson(config.palettes[name], palette)),
-  );
-  const count = config.palettes.series?.count;
-  const isCategorical = count !== undefined && sameJson(config.palettes.series, categorical(count));
-  return compact<ActivePresets>({ neutral: neutralName, semantics: semanticsName, categorical: isCategorical ? count : undefined });
-}
 
 // Categories and steps
 
@@ -331,10 +261,6 @@ export function removeLimit(config: Config, name: string, index: number): Config
 /** Sets the page background of a mode. Undefined gives the background of the base. */
 export function setBackground(config: Config, mode: Mode, color: string | undefined): Config {
   return withKey(config, "contexts", withKey(config.contexts ?? {}, mode, color));
-}
-
-export function setStrict(config: Config, strict: boolean): Config {
-  return withKey(config, "strict", strict || undefined);
 }
 
 export function setDistance(config: Config, change: { deficiencies?: boolean; minimum?: number | undefined }): Config {

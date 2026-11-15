@@ -1,4 +1,4 @@
-import { contrast, type Config, type Diagnostic, type Fix, type Gamut, type Limit, type Mode, type Palette, type PaletteResult, type Patch, type Step } from "@color/engine";
+import { type Config, type Diagnostic, type Fix, type Gamut, type Limit, type Mode, type Palette, type PaletteResult, type Patch, type Step } from "@color/engine";
 import Color from "colorjs.io";
 import { categoriesOf, shapeOf } from "./edits.ts";
 
@@ -238,6 +238,3 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
   }
   return out;
 }
-
-/** WCAG contrast of two sRGB colors. */
-export const wcag = (a: string, b: string) => contrast(new Color(a), new Color(b), "wcag");
