@@ -478,18 +478,28 @@ select:disabled {
 .count button:disabled {
   opacity: 0.4;
 }
-.count:hover,
+/* A hover or the focus opens the count. Without a hover (touch), a tap gives the focus: else the tap that opens it also hits −. */
 .count:focus-within {
   background: var(--soft2);
 }
-.count:hover > span,
 .count:focus-within > span {
   padding-right: 3px;
 }
-.count:hover button,
 .count:focus-within button {
   width: 24px;
   opacity: 1;
+}
+@media (hover: hover) {
+  .count:hover {
+    background: var(--soft2);
+  }
+  .count:hover > span {
+    padding-right: 3px;
+  }
+  .count:hover button {
+    width: 24px;
+    opacity: 1;
+  }
 }
 .cname {
   flex: 1;
