@@ -1389,6 +1389,23 @@ select:disabled {
 }
 
 /*
+ * Below 1200 px, a table narrower than 920 px has no room for the controls of the color in work in their columns
+ * (the number of colors needs about 100 px). Each control is a row of its own, as with fewer than 3 columns.
+ */
+@media (max-width: 1199.98px) {
+  @container editor (max-width: 919.98px) {
+    .span {
+      grid-column: 1 / -1;
+    }
+    .row.det.hue > .cats,
+    .row.det.vals > .cats {
+      row-gap: 6px;
+      padding: 3px 0;
+    }
+  }
+}
+
+/*
  * The table below 640 px of its own width. A color row has two lines: the name, the color and the row button,
  * then the steps at the full width. The header puts the counts and the names above their columns.
  * The color in work puts each control on a line of its own, as with fewer than 3 columns (.cats.stack).
