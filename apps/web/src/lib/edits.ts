@@ -16,8 +16,7 @@ import {
   type Shape,
   type Solid,
 } from "@color/engine";
-import { defaultConfig } from "@/lib/defaults";
-import { LADDER_STEPS } from "./defaults.ts";
+import { defaultConfig, LADDER_STEPS } from "./defaults.ts";
 import { round, solidKey, solidOf } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
@@ -378,6 +377,22 @@ function insertPalette(config: Config, name: string, palette: PaletteConfig, aft
   return { ...config, palettes: Object.fromEntries(entries) };
 }
 
+/**
+ * A shape of the default categories in the categories of the config. A category that has another name now
+ * is the category at the same place on the lightness scale (the main step of the default category).
+ * A step with no category at that place goes away; with no steps left, the color uses the shared steps.
+ */
+function inCategories(config: Config, shape: Shape): Shape | undefined {
+  const categories = categoriesOf(config);
+  const placed: Record<string, number> = {};
+  for (const [name, count] of Object.entries(shape)) {
+    const main = radixCategories[name]?.main;
+    const target = categories[name] ? name : Object.entries(categories).find(([, c]) => main !== undefined && c.range[0] <= main && main <= c.range[1])?.[0];
+    if (target) placed[target] = (placed[target] ?? 0) + count;
+  }
+  return Object.keys(placed).length > 0 ? placed : undefined;
+}
+
 /** Adds a color with starting values at the end of the list. Returns the config and the name of the new color. */
 export function addPreset(config: Config, preset: Preset): { config: Config; name: string } {
   const source = tintSource(config);
@@ -390,7 +405,7 @@ export function addPreset(config: Config, preset: Preset): { config: Config; nam
           ? neutral.tinted(source)
           : neutral.pure()
         : preset === "distinct"
-          ? defaultConfig.palettes.distinct!
+          ? withKey(defaultConfig.palettes.distinct!, "shape", inCategories(config, defaultConfig.palettes.distinct!.shape!))
           : status[preset];
   const name = freeName(config, preset === "blank" ? "color" : preset, palette.count);
   return { config: insertPalette(config, name, palette), name };

@@ -117,6 +117,15 @@ describe("add, duplicate and remove a color", () => {
     expect(edits.addPreset(safe, "negative").config.palettes["negative-2"]).toEqual(semantics.withoutRedGreen().negative);
   });
 
+  test("Distinct uses the categories of the config, also after a rename or a remove", () => {
+    // "solid" is now "fill": the step goes to the category at the same place on the lightness scale.
+    const renamed = edits.renameCategory(defaultConfig, "solid", "fill");
+    expect(valid(edits.addPreset(renamed, "distinct").config).palettes["distinct-6"]!.shape).toEqual({ fill: 1, text: 1 });
+    // Without a category at that place, that step goes away.
+    const removed = edits.removeCategory(defaultConfig, "text");
+    expect(valid(edits.addPreset(removed, "distinct").config).palettes["distinct-6"]!.shape).toEqual({ solid: 1 });
+  });
+
   test("a neutral without a color to follow is a pure gray", () => {
     expect(edits.addPreset({ palettes: {} }, "neutral").config.palettes.neutral).toEqual(neutral.pure());
   });
