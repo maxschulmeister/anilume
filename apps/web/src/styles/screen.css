@@ -567,6 +567,14 @@ select:disabled {
   position: relative;
   min-width: 0;
 }
+/* While the engine calculates, the steps dim a little. The dim starts after 150 ms, so a fast result does not flash. */
+.grp {
+  transition: opacity 120ms;
+}
+.editor[data-pending] .grp {
+  opacity: 0.7;
+  transition: opacity 200ms 150ms;
+}
 .grp::after {
   content: "";
   position: absolute;

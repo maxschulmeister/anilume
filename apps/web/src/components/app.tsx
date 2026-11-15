@@ -86,6 +86,7 @@ export function App({ link, onLinkChange }: AppProps) {
             <main
               className="editor"
               aria-label="Colors"
+              data-pending={engine.isPending || undefined}
               onClick={(event) => {
                 if (event.target === event.currentTarget) setWork(null);
               }}
