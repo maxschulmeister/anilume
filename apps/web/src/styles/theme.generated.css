@@ -19,11 +19,11 @@
   --border: #d9d9dc;
   --input: #cfced2;
   --ring: #7b52cc;
-  --chart-1: #e54758;
-  --chart-2: #ffb53b;
-  --chart-3: #5aa950;
-  --chart-4: #7be1fe;
-  --chart-5: #5b5bd6;
+  --chart-1: #7b52cc;
+  --chart-2: #e54e27;
+  --chart-3: #ffcd00;
+  --chart-4: #7bc45c;
+  --chart-5: #0090ff;
   --sidebar: #f9f9fa;
   --sidebar-foreground: #202023;
   --sidebar-primary: #7b52cc;
@@ -53,11 +53,11 @@
   --border: #3a3a3c;
   --input: #48474a;
   --ring: #7b52cc;
-  --chart-1: #e54758;
-  --chart-2: #ffb53b;
-  --chart-3: #5aa950;
-  --chart-4: #7be1fe;
-  --chart-5: #5b5bd6;
+  --chart-1: #7b52cc;
+  --chart-2: #e54e27;
+  --chart-3: #ffcd00;
+  --chart-4: #7bc45c;
+  --chart-5: #0090ff;
   --sidebar: #19191a;
   --sidebar-foreground: #eeeeef;
   --sidebar-primary: #7b52cc;
@@ -89,11 +89,11 @@
       --border: color(display-p3 0.8521 0.85 0.8624);
       --input: color(display-p3 0.8108 0.8083 0.8235);
       --ring: color(display-p3 0.458 0.3303 0.773);
-      --chart-1: color(display-p3 0.8309 0.3255 0.3619);
-      --chart-2: color(display-p3 1 0.7139 0.2566);
-      --chart-3: color(display-p3 0.4307 0.6567 0.3558);
-      --chart-4: color(display-p3 0.5799 0.871 0.9807);
-      --chart-5: color(display-p3 0.3555 0.3576 0.8103);
+      --chart-1: color(display-p3 0.458 0.3303 0.773);
+      --chart-2: color(display-p3 0.8304 0.3485 0.2144);
+      --chart-3: color(display-p3 0.9848 0.8117 0.2327);
+      --chart-4: color(display-p3 0.5464 0.7597 0.4094);
+      --chart-5: color(display-p3 0.2466 0.5561 0.9689);
       --sidebar: color(display-p3 0.978 0.9774 0.981);
       --sidebar-foreground: color(display-p3 0.1266 0.1249 0.1352);
       --sidebar-primary: color(display-p3 0.458 0.3303 0.773);
@@ -122,11 +122,11 @@
       --border: color(display-p3 0.228 0.2265 0.2357);
       --input: color(display-p3 0.2814 0.2795 0.291);
       --ring: color(display-p3 0.458 0.3303 0.773);
-      --chart-1: color(display-p3 0.8309 0.3255 0.3619);
-      --chart-2: color(display-p3 1 0.7139 0.2566);
-      --chart-3: color(display-p3 0.4307 0.6567 0.3558);
-      --chart-4: color(display-p3 0.5799 0.871 0.9807);
-      --chart-5: color(display-p3 0.3555 0.3576 0.8103);
+      --chart-1: color(display-p3 0.458 0.3303 0.773);
+      --chart-2: color(display-p3 0.8304 0.3485 0.2144);
+      --chart-3: color(display-p3 0.9848 0.8117 0.2327);
+      --chart-4: color(display-p3 0.5464 0.7597 0.4094);
+      --chart-5: color(display-p3 0.2466 0.5561 0.9689);
       --sidebar: color(display-p3 0.099 0.0984 0.1018);
       --sidebar-foreground: color(display-p3 0.9334 0.9329 0.9361);
       --sidebar-primary: color(display-p3 0.458 0.3303 0.773);
@@ -318,26 +318,6 @@
   --info-a11: #0060caff;
   --info-12: #113264;
   --info-a12: #002359ee;
-  --series-1-1: #e54758;
-  --series-1-a1: #db0018b8;
-  --series-1-2: #cd283e;
-  --series-1-a2: #c4001ad7;
-  --series-2-1: #ffb53b;
-  --series-2-a1: #ff9f00c4;
-  --series-2-2: #b55b00;
-  --series-2-a2: #b55b00ff;
-  --series-3-1: #5aa950;
-  --series-3-a1: #0f8200af;
-  --series-3-2: #397d2f;
-  --series-3-a2: #0c6000d0;
-  --series-4-1: #7be1fe;
-  --series-4-a1: #00c5fd84;
-  --series-4-2: #02749f;
-  --series-4-a2: #00739efd;
-  --series-5-1: #5b5bd6;
-  --series-5-a1: #0000bfa4;
-  --series-5-2: #5653c6;
-  --series-5-a2: #0400aaac;
 }
 
 .dark {
@@ -485,26 +465,6 @@
   --info-a11: #6abaffff;
   --info-12: #c2e6ff;
   --info-a12: #c2e6ffff;
-  --series-1-1: #e54758;
-  --series-1-a1: #fe4d60e4;
-  --series-1-2: #ff8e91;
-  --series-1-a2: #ff8e91ff;
-  --series-2-1: #ffb53b;
-  --series-2-a1: #ffb53bff;
-  --series-2-2: #ffc45c;
-  --series-2-a2: #ffc45cff;
-  --series-3-1: #5aa950;
-  --series-3-a1: #83ff74a3;
-  --series-3-2: #7dcf76;
-  --series-3-a2: #98ff8fcc;
-  --series-4-1: #7be1fe;
-  --series-4-a1: #7be2fffe;
-  --series-4-2: #76c7f0;
-  --series-4-a2: #7dd3ffef;
-  --series-5-1: #5b5bd6;
-  --series-5-a1: #6a6afed4;
-  --series-5-2: #b0a9ff;
-  --series-5-a2: #b0a9ffff;
 }
 
 @supports (color: color(display-p3 1 1 1)) {
@@ -654,26 +614,6 @@
       --info-a11: color(display-p3 0 0.332 0.7571 / 0.9307);
       --info-12: color(display-p3 0.1019 0.193 0.379);
       --info-a12: color(display-p3 0 0.1014 0.3085 / 0.8981);
-      --series-1-1: color(display-p3 0.8309 0.3255 0.3619);
-      --series-1-a1: color(display-p3 0.7493 0 0.054 / 0.6745);
-      --series-1-2: color(display-p3 0.7394 0.2242 0.2635);
-      --series-1-a2: color(display-p3 0.6641 0 0.0507 / 0.7758);
-      --series-2-1: color(display-p3 1 0.7139 0.2566);
-      --series-2-a1: color(display-p3 1 0.6151 0 / 0.7434);
-      --series-2-2: color(display-p3 0.6625 0.3771 0.0914);
-      --series-2-a2: color(display-p3 0.6285 0.3144 0 / 0.9086);
-      --series-3-1: color(display-p3 0.4307 0.6567 0.3558);
-      --series-3-a1: color(display-p3 0.1163 0.4671 0 / 0.6442);
-      --series-3-2: color(display-p3 0.2929 0.4838 0.2257);
-      --series-3-a2: color(display-p3 0.0868 0.3333 0 / 0.7743);
-      --series-4-1: color(display-p3 0.5799 0.871 0.9807);
-      --series-4-a1: color(display-p3 0 0.6929 0.9541 / 0.4201);
-      --series-4-2: color(display-p3 0.1947 0.4471 0.6074);
-      --series-4-a2: color(display-p3 0 0.3134 0.5125 / 0.8053);
-      --series-5-1: color(display-p3 0.3555 0.3576 0.8103);
-      --series-5-a1: color(display-p3 0 0.0033 0.7057 / 0.6445);
-      --series-5-2: color(display-p3 0.3356 0.3265 0.7483);
-      --series-5-a2: color(display-p3 0.0135 0 0.6263 / 0.6735);
     }
     .dark {
       --brand-1: color(display-p3 0.0821 0.0696 0.1137);
@@ -820,26 +760,6 @@
       --info-a11: color(display-p3 0.4898 0.7202 1 / 0.9999);
       --info-12: color(display-p3 0.788 0.898 0.99);
       --info-a12: color(display-p3 0.7958 0.907 1 / 0.9893);
-      --series-1-1: color(display-p3 0.8309 0.3255 0.3619);
-      --series-1-a1: color(display-p3 0.9999 0.3827 0.4272 / 0.8189);
-      --series-1-2: color(display-p3 1 0.5691 0.57);
-      --series-1-a2: color(display-p3 1 0.5691 0.57 / 1);
-      --series-2-1: color(display-p3 1 0.7139 0.2566);
-      --series-2-a1: color(display-p3 1 0.7139 0.2566 / 1);
-      --series-2-2: color(display-p3 1 0.7667 0.3136);
-      --series-2-a2: color(display-p3 1 0.7667 0.3136 / 1);
-      --series-3-1: color(display-p3 0.4307 0.6567 0.3558);
-      --series-3-a1: color(display-p3 0.6425 0.9999 0.524 / 0.6322);
-      --series-3-2: color(display-p3 0.565 0.8029 0.5001);
-      --series-3-a2: color(display-p3 0.6983 0.9999 0.6161 / 0.7889);
-      --series-4-1: color(display-p3 0.5799 0.871 0.9807);
-      --series-4-a1: color(display-p3 0.5907 0.8879 0.9999 / 0.9794);
-      --series-4-2: color(display-p3 0.537 0.7712 0.9265);
-      --series-4-a2: color(display-p3 0.5772 0.8314 0.9999 / 0.9213);
-      --series-5-1: color(display-p3 0.3555 0.3576 0.8103);
-      --series-5-a1: color(display-p3 0.4291 0.4318 0.9999 / 0.7968);
-      --series-5-2: color(display-p3 0.6839 0.6624 1);
-      --series-5-a2: color(display-p3 0.6839 0.6624 1 / 1);
     }
   }
 }
@@ -989,24 +909,4 @@
   --color-info-a11: var(--info-a11);
   --color-info-12: var(--info-12);
   --color-info-a12: var(--info-a12);
-  --color-series-1-1: var(--series-1-1);
-  --color-series-1-a1: var(--series-1-a1);
-  --color-series-1-2: var(--series-1-2);
-  --color-series-1-a2: var(--series-1-a2);
-  --color-series-2-1: var(--series-2-1);
-  --color-series-2-a1: var(--series-2-a1);
-  --color-series-2-2: var(--series-2-2);
-  --color-series-2-a2: var(--series-2-a2);
-  --color-series-3-1: var(--series-3-1);
-  --color-series-3-a1: var(--series-3-a1);
-  --color-series-3-2: var(--series-3-2);
-  --color-series-3-a2: var(--series-3-a2);
-  --color-series-4-1: var(--series-4-1);
-  --color-series-4-a1: var(--series-4-a1);
-  --color-series-4-2: var(--series-4-2);
-  --color-series-4-a2: var(--series-4-a2);
-  --color-series-5-1: var(--series-5-1);
-  --color-series-5-a1: var(--series-5-a1);
-  --color-series-5-2: var(--series-5-2);
-  --color-series-5-a2: var(--series-5-a2);
 }
