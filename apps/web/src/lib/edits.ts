@@ -1,5 +1,4 @@
 import {
-  categorical,
   fix,
   neutral,
   radix12,
@@ -17,6 +16,7 @@ import {
   type Shape,
   type Solid,
 } from "@color/engine";
+import { defaultConfig } from "@/lib/defaults";
 import { LADDER_STEPS } from "./defaults.ts";
 import { round, solidKey, solidOf } from "./oklch.ts";
 
@@ -390,7 +390,7 @@ export function addPreset(config: Config, preset: Preset): { config: Config; nam
           ? neutral.tinted(source)
           : neutral.pure()
         : preset === "distinct"
-          ? categorical(5)
+          ? defaultConfig.palettes.distinct!
           : status[preset];
   const name = freeName(config, preset === "blank" ? "color" : preset, palette.count);
   return { config: insertPalette(config, name, palette), name };

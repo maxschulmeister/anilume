@@ -105,7 +105,8 @@ describe("add, duplicate and remove a color", () => {
     expect(add("negative")).toMatchObject({ name: "negative-2", config: { palettes: { "negative-2": semantics.classic().negative } } });
     expect(add("info").config.palettes["info-2"]).toEqual(semantics.classic().info);
     // "distinct-1" to "distinct-5" are the names of the default distinct colors.
-    expect(add("distinct")).toMatchObject({ name: "distinct-6", config: { palettes: { "distinct-6": categorical(5) } } });
+    // Distinct starts as the default distinct colors: no red and no blue.
+    expect(add("distinct")).toMatchObject({ name: "distinct-6", config: { palettes: { "distinct-6": defaultConfig.palettes.distinct } } });
     const { config, name } = add("warning");
     expect(Object.keys(config.palettes).at(-1)).toBe(name);
     valid(config);

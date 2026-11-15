@@ -1,14 +1,18 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 const MIN = 360;
 const STEP = 16;
 
 /**
  * The right panel. Its left edge drags to change its width; the arrow keys do the same.
- * The width is its own state, so a drag renders only the panel.
+ * The width is its own state, so a drag renders only the panel. `widthRef` keeps the width when the panel is hidden.
  */
-export function Panel({ label, children }: { label: string; children: ReactNode }) {
-  const [width, onWidth] = useState(560);
+export function Panel({ label, widthRef, children }: { label: string; widthRef: RefObject<number>; children: ReactNode }) {
+  const [width, setWidth] = useState(widthRef.current);
+  const onWidth = (value: number) => {
+    widthRef.current = value;
+    setWidth(value);
+  };
   const start = useRef<{ x: number; width: number } | null>(null);
   const stop = () => (start.current = null);
   const max = () => Math.round(window.innerWidth * 0.7);

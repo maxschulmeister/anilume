@@ -1,6 +1,6 @@
 import type { Config, Mode, ShadcnRoles } from "@color/engine";
 import { Tooltip } from "radix-ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppBar, type PanelView } from "@/components/app-bar";
 import { AppContext, type AppState } from "@/components/app-context";
 import { Export } from "@/components/panel/export";
@@ -44,6 +44,7 @@ export function App({ link, onLinkChange }: AppProps) {
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelView>("preview");
+  const panelWidth = useRef(560);
 
   // The color in work goes away when an undo removes it.
   useEffect(() => {
@@ -114,7 +115,7 @@ export function App({ link, onLinkChange }: AppProps) {
               <ColorTable work={work} onWork={setWork} />
             </main>
             {panel && (
-              <Panel label={panel === "preview" ? "Preview" : "Export"}>
+              <Panel label={panel === "preview" ? "Preview" : "Export"} widthRef={panelWidth}>
                 {panel === "preview" ? <Preview /> : <Export />}
               </Panel>
             )}

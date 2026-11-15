@@ -1,6 +1,6 @@
 import { applyFix } from "@color/engine";
 import { DropdownMenu, Popover } from "radix-ui";
-import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, IconButton, MenuCheck } from "@/components/parts";
 import { CategoryHead } from "@/components/table/category-head";
@@ -126,7 +126,9 @@ function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineP
 }
 
 function ProblemRow({ problem }: { problem: Problem }) {
-  const { update } = useApp();
+  const { update, config, resultConfig } = useApp();
+  // A fix comes from the last result. While the engine calculates a newer config, it can be for a different config.
+  const isStale = resultConfig !== config;
   return (
     <div className="row prob">
       <div />
@@ -135,7 +137,7 @@ function ProblemRow({ problem }: { problem: Problem }) {
         <Icon name="alert" size={13} />
         <span>{problem.message}</span>
         {problem.fixes.map((fix, i) => (
-          <button key={fix.label} type="button" className={`btn xs${i === 0 ? " first" : ""}`} onClick={() => update((c) => applyFix(c, fix.fix))}>
+          <button key={fix.label} type="button" className={`btn xs${i === 0 ? " first" : ""}`} disabled={isStale} onClick={() => update((c) => applyFix(c, fix.fix))}>
             {fix.label}
           </button>
         ))}
@@ -258,6 +260,9 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
   const { config, update, result } = useApp();
   const palette = config.palettes[source];
   const members = result?.palettes.filter((p) => p.source === source) ?? [];
+  // A new color goes into work at the end of the list: show all of its band, also when its rows come with the result.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), [lines.length]);
   if (!palette) return null;
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
@@ -298,7 +303,7 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
   const cats = isStacked ? "cats stack" : "cats";
 
   return (
-    <div className="work" aria-label={`Constraints of ${source}`} role="group">
+    <div ref={ref} className="work" aria-label={`Constraints of ${source}`} role="group">
       {lines.map((line) => (
         <Fragment key={line.name}>
           <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onRemove={onRemove} onRename={(to) => onRename(source, to)} />
