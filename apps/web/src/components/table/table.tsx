@@ -333,8 +333,9 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
 
   return (
     <div ref={ref} className="work" aria-label={`Constraints of ${source}`} role="group">
-      {lines.map((line) => (
-        <Fragment key={line.name}>
+      {/* By place: a new color with a count gets the names of its rows with the result, and its name field keeps the focus. */}
+      {lines.map((line, i) => (
+        <Fragment key={i}>
           <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onEnd={onClose} onRename={(to) => onRename(source, to)} />
           {(problems[line.name] ?? []).map((problem) => (
             <ProblemRow key={problem.key} problem={problem} />
@@ -467,6 +468,7 @@ function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
               : undefined;
     return { preset, note, swatch };
   });
+  const picked = useRef(false);
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -476,11 +478,26 @@ function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" style={{ width: 240 }} sideOffset={6} align="start">
+        <DropdownMenu.Content
+          className="menu"
+          style={{ width: 240 }}
+          sideOffset={6}
+          align="start"
+          // A new color opens its band: the focus goes to its name, not back to "+ Color".
+          // The menu holds the focus until it closes, so the band cannot take it before.
+          onCloseAutoFocus={(event) => {
+            if (picked.current) {
+              event.preventDefault();
+              document.querySelector<HTMLElement>(".work .nm-in")?.focus({ preventScroll: true });
+            }
+            picked.current = false;
+          }}
+        >
           {items.map(({ preset, note, swatch }) => (
             <DropdownMenu.Item
               key={preset}
               onSelect={() => {
+                picked.current = true;
                 const added = addPreset(config, preset);
                 update(() => added.config);
                 onAdded(added.name);
