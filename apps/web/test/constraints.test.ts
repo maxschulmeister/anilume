@@ -57,6 +57,27 @@ describe("the text of a field gives a rule", () => {
     expect(parse("hue", "auto", spread([1, 2], { exclude: [[15, 45]] }))).toEqual({ ok: true, rule: spread(undefined, { exclude: [[15, 45]] }) });
   });
 
+  test("a hue name is the range of that name; the name of that range is the same name", () => {
+    expect(parse("hue", "red")).toEqual({ ok: true, rule: spread([5, 40]) });
+    expect(parse("hue", "Blue")).toEqual({ ok: true, rule: spread([217.5, 275]) });
+    expect(parse("hue", "pink")).toEqual({ ok: true, rule: spread([322.5, 5]) });
+    expect(parse("hue", "green", spread(undefined, { exclude: [[15, 45]] }))).toEqual({ ok: true, rule: spread([120, 165], { exclude: [[15, 45]] }) });
+    for (const name of ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"]) {
+      const parsed = parse("hue", name);
+      expect(parsed.ok && parsed.rule?.rule === "spread" && hueName(parsed.rule.range!)).toBe(name);
+    }
+  });
+
+  test("“not” and hue names exclude the ranges of these names; the included range stays", () => {
+    expect(parse("hue", "not red, blue")).toEqual({ ok: true, rule: spread(undefined, { exclude: [[5, 40], [217.5, 275]] }) });
+    expect(parse("hue", "not yellow", spread([60, 200], { exclude: [[1, 2]] }))).toEqual({ ok: true, rule: spread([60, 200], { exclude: [[75, 120]] }) });
+    expect(parse("hue", "not red, brown")).toMatchObject({ ok: false, message: expect.stringMatching(/red, orange, yellow/) });
+  });
+
+  test("a color with the name of a hue: the field follows the color", () => {
+    expect(parseRule("hue", "red", { palettes: { red: { color: "#e54e27" }, accent: { hue: spread() } } }, "accent")).toEqual({ ok: true, rule: relate("red") });
+  });
+
   test("a bad text gives an instruction", () => {
     expect(parse("hue", "blue-ish")).toMatchObject({ ok: false, message: expect.stringMatching(/no color “blue-ish”/) });
     expect(parse("hue", "brand × 2")).toMatchObject({ ok: false });

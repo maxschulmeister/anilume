@@ -37,7 +37,8 @@ const limits: Record<Property, number> = { hue: 360, chroma: 100, lightness: 100
 
 /**
  * Reads the text of a field. Empty or "auto": the app selects the value. A number, a range ("70–80"),
- * or another color that it follows ("brand + 30", "brand × 0.5").
+ * or another color that it follows ("brand + 30", "brand × 0.5"). A hue can also be a hue name ("red"),
+ * or hue names to exclude ("not red, blue").
  * `current`: the rule before the edit; a hue range keeps its excluded ranges.
  */
 export function parseRule(property: Property, text: string, config: Config, name: string, current?: Rule): Parsed {
@@ -59,6 +60,19 @@ export function parseRule(property: Property, text: string, config: Config, name
     if (property !== "hue" && !(from < to)) return bad("Put the lower value first.");
     return { ok: true, rule: spread([toValue(property, from), toValue(property, to)], exclude) };
   }
+  if (property === "hue") {
+    const not = /^not\s+(.+)$/i.exec(value);
+    if (not) {
+      const names = not[1]!.toLowerCase().split(/\s*,\s*|\s+and\s+|\s+/).filter(Boolean);
+      const ranges = names.map(hueRange);
+      if (ranges.some((r) => r === undefined)) return bad(`Use the names ${hueNames.map(([n]) => n).join(", ")}.`);
+      const range = current?.rule === "spread" ? current.range : undefined;
+      return { ok: true, rule: spread(range, { exclude: ranges as [number, number][] }) };
+    }
+    // A color with the same name goes first: the field follows that color.
+    const named = hueRange(value.toLowerCase());
+    if (named && !config.palettes[value]) return { ok: true, rule: spread(named, exclude) };
+  }
   match = follow.exec(value);
   if (match) {
     const [, palette, factor, sign, offset] = match;
@@ -70,7 +84,7 @@ export function parseRule(property: Property, text: string, config: Config, name
     const amount = offset === undefined ? 0 : toValue(property, Number(offset)) * (sign === "+" ? 1 : -1);
     return { ok: true, rule: relate(palette!, { ...(amount ? { offset: amount } : {}), ...(factor !== undefined ? { factor: Number(factor) } : {}) }) };
   }
-  return bad(`Type a value such as ${property === "hue" ? "“267”, “70–80” or “brand + 30”" : "“48”, “20–40” or “brand”"}. Clear the field for Auto.`);
+  return bad(`Type a value such as ${property === "hue" ? "“267”, “70–80”, “red” or “brand + 30”" : "“48”, “20–40” or “brand”"}. Clear the field for Auto.`);
 }
 
 /** Common names of hue ranges, at their center on the OKLCH hue circle. */
@@ -84,6 +98,17 @@ const hueNames: readonly [string, number][] = [
   ["purple", 300],
   ["pink", 345],
 ];
+
+/** The middle between two hues, going up from the first. */
+const between = (a: number, b: number) => (a + ((b - a + 360) % 360) / 2) % 360;
+
+/** The range of a hue name: from the middle to the center before it, to the middle to the next center. */
+function hueRange(name: string): [number, number] | undefined {
+  const i = hueNames.findIndex(([n]) => n === name);
+  if (i < 0) return undefined;
+  const at = (k: number) => hueNames[(k + hueNames.length) % hueNames.length]![1];
+  return [between(at(i - 1), at(i)), between(at(i), at(i + 1))];
+}
 
 const hueDistance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
