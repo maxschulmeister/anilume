@@ -5,7 +5,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: 16px;
-  background: var(--background);
+  /* The surface behind the cards: the last background step of the neutral palette. */
+  background: var(--sidebar);
   color: var(--foreground);
   font: 400 13px/20px var(--sans);
 }

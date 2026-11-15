@@ -27,7 +27,7 @@ import {
   type Preset,
 } from "@/lib/edits";
 import { renameRoles } from "@/lib/roles";
-import { columnsOf, linesOf, problemsOf, type Cell, type Column, type Line, type Problem } from "@/lib/table";
+import { columnsOf, hexOf, linesOf, problemsOf, type Cell, type Column, type Line, type Problem } from "@/lib/table";
 
 const MAX_STEPS = 6;
 const MAX_COLORS = 12;
@@ -413,22 +413,29 @@ const presetLabels: Record<Preset, { label: string; note: string }> = {
 
 /** "+ Color": the starting values of a new color. */
 function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
-  const { config, update } = useApp();
-  // The note and the swatch of each starting value come from the color it makes.
+  const { config, result, update } = useApp();
+  // The note and the swatch of each starting value come from the color it makes:
+  // the color of a row with the same constraints, else a color of its hue range.
+  const solidOf = (source: string) => result?.palettes.filter((p) => p.source === source).map(hexOf) ?? [];
   const items = presets.map((preset) => {
     const added = addPreset(config, preset);
     const palette = added.config.palettes[added.name]!;
     const hue = palette.hue;
+    const same = Object.keys(config.palettes).find((name) => JSON.stringify(config.palettes[name]) === JSON.stringify(palette));
+    const counted = preset === "distinct" ? (same ?? Object.keys(config.palettes).find((name) => config.palettes[name]!.count !== undefined)) : same;
+    const colors = counted ? solidOf(counted) : [];
     const middle = hue?.rule === "spread" && hue.range ? (hue.range[0] + ((hue.range[1] - hue.range[0] + 360) % 360) / 2) % 360 : undefined;
     const note = preset === "neutral" ? (hue?.rule === "relate" ? `follows ${hue.palette}` : "gray") : preset === "blank" || preset === "distinct" ? presetLabels[preset].note : summaryOf(palette).toLowerCase();
     const swatch =
-      preset === "neutral"
-        ? "oklch(62% 0.012 260)"
-        : preset === "distinct"
-          ? `linear-gradient(90deg, oklch(75% 0.14 80) 0 33%, oklch(65% 0.14 150) 33% 66%, oklch(60% 0.14 300) 66%)`
-          : middle !== undefined
-            ? `oklch(68% 0.16 ${middle})`
-            : undefined;
+      colors.length > 1
+        ? `linear-gradient(90deg, ${colors.slice(0, 3).map((c, i, all) => `${c} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`).join(", ")})`
+        : colors.length === 1
+          ? colors[0]
+          : preset === "neutral"
+            ? "oklch(62% 0.012 260)"
+            : middle !== undefined
+              ? `oklch(68% 0.16 ${middle})`
+              : undefined;
     return { preset, note, swatch };
   });
   return (
