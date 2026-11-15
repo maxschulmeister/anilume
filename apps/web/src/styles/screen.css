@@ -215,6 +215,7 @@
 .seg button {
   height: 24px;
   padding: 0 10px;
+  white-space: nowrap;
   border-radius: var(--radius-md);
   font-size: 12px;
   font-weight: 500;
@@ -627,8 +628,7 @@
   position: relative;
   gap: 8px;
 }
-.in > label,
-.in > span {
+.in > label {
   font-size: 12px;
   color: var(--fg2);
   flex: none;
@@ -655,6 +655,13 @@
 .in[data-invalid="true"] {
   box-shadow: inset 0 0 0 1.5px var(--destructive);
 }
+/* A field with its message. */
+.vf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .err {
   position: absolute;
   left: 0;
@@ -674,7 +681,7 @@
   gap: 4px;
   min-width: 0;
 }
-.hue-val .in {
+.hue-val .vf {
   flex: 1;
 }
 .stepper {
@@ -940,11 +947,21 @@
 }
 .pop .pr {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
-.pop .pr > .in {
+.pop .pr > .vf,
+.pop .pr > .in,
+.pop .pr > .fill {
   flex: 1;
+  min-width: 0;
+}
+/* In a popover, the message is in the flow, so that it covers no field. */
+.pop .err {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 4px;
 }
 .pop .msg {
   font-size: 12px;

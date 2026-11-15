@@ -28,33 +28,37 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
       </button>
     );
   return (
-    <div className="pr">
-      <ValueField
-        label="Min"
-        value={String(limit.min)}
-        commit={(text) => {
-          const value = Number(text.trim());
-          if (!Number.isFinite(value) || value < 0 || text.trim() === "") return "Type a number of 0 or more.";
-          update((c) => updateLimit(c, name, 0, { min: value }));
-          return undefined;
-        }}
-      />
-      <select aria-label="Contrast model" value={limit.model ?? "wcag"} onChange={(event) => update((c) => updateLimit(c, name, 0, { model: event.target.value as "wcag" | "apca" }))}>
-        <option value="wcag">WCAG</option>
-        <option value="apca">APCA</option>
-      </select>
-      <select aria-label="Measured on" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
-        <option value="page">on page</option>
-        {others.map((other) => (
-          <option key={other} value={other}>
-            on {other}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="ib sm" aria-label="Remove the contrast target" onClick={() => update((c) => removeLimit(c, name, 0))}>
-        <Icon name="x" size={13} />
-      </button>
-    </div>
+    <>
+      <div className="pr">
+        <ValueField
+          label="Min"
+          value={String(limit.min)}
+          commit={(text) => {
+            const value = Number(text.trim());
+            if (!Number.isFinite(value) || value < 0 || text.trim() === "") return "Type a number of 0 or more.";
+            update((c) => updateLimit(c, name, 0, { min: value }));
+            return undefined;
+          }}
+        />
+        <select aria-label="Contrast model" value={limit.model ?? "wcag"} onChange={(event) => update((c) => updateLimit(c, name, 0, { model: event.target.value as "wcag" | "apca" }))}>
+          <option value="wcag">WCAG</option>
+          <option value="apca">APCA</option>
+        </select>
+      </div>
+      <div className="pr">
+        <select aria-label="Measured on" className="fill" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
+          <option value="page">on page</option>
+          {others.map((other) => (
+            <option key={other} value={other}>
+              on {other}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="ib" aria-label="Remove the contrast target" onClick={() => update((c) => removeLimit(c, name, 0))}>
+          <Icon name="x" size={13} />
+        </button>
+      </div>
+    </>
   );
 }
 

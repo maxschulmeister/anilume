@@ -221,7 +221,6 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
       <Popover.Portal>
         <Popover.Content
           className="pop"
-          style={{ width: 240 }}
           sideOffset={6}
           align="end"
           aria-label="Add a hue range"
@@ -236,11 +235,11 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
           <div className="pr">
             <div className="in">
               <label htmlFor="range-from">From</label>
-              <input id="range-from" inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} />
+              <input id="range-from" inputMode="numeric" size={4} value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} />
             </div>
             <div className="in">
               <label htmlFor="range-to">To</label>
-              <input id="range-to" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
+              <input id="range-to" inputMode="numeric" size={4} value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
             </div>
           </div>
           <button

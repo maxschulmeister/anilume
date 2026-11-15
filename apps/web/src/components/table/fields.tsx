@@ -11,7 +11,6 @@ export function ValueField({
   quiet,
   placeholder,
   commit,
-  style,
   isName,
 }: {
   label: string;
@@ -20,7 +19,6 @@ export function ValueField({
   placeholder?: string;
   /** Applies the text. Returns a message when the text is not valid. */
   commit: (text: string) => string | undefined;
-  style?: React.CSSProperties;
   /** The name of the color in work: no frame, and the label is only for a screen reader. */
   isName?: boolean;
 }) {
@@ -35,44 +33,59 @@ export function ValueField({
     if (text === value) return setMessage(undefined);
     setMessage(commit(text));
   };
+  const input = (
+    <input
+      id={id}
+      className={isName ? "nm-in" : undefined}
+      value={text}
+      placeholder={placeholder}
+      spellCheck={false}
+      autoComplete="off"
+      aria-invalid={message !== undefined}
+      aria-describedby={message ? `${id}-error` : undefined}
+      onFocus={(event) => {
+        focused.current = true;
+        event.target.select();
+      }}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() => {
+        focused.current = false;
+        apply();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") apply();
+        // Escape resets a changed text. With nothing to reset, Escape goes on and closes the band.
+        if (event.key === "Escape" && (text !== value || message !== undefined)) {
+          event.preventDefault();
+          setText(value);
+          setMessage(undefined);
+        }
+      }}
+    />
+  );
+  // The message is below the field: in a popover it is in the flow, in the band (rows of a fixed height) it is a bubble.
+  const error = message && (
+    <span id={`${id}-error`} role="alert" className="err">
+      {message}
+    </span>
+  );
+  if (isName)
+    return (
+      <div className="nm-field">
+        <label htmlFor={id} className="sr-only">
+          {label}
+        </label>
+        {input}
+        {error}
+      </div>
+    );
   return (
-    <div className={isName ? "nm-field" : `in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined} style={style}>
-      <label htmlFor={id} className={isName ? "sr-only" : undefined}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className={isName ? "nm-in" : undefined}
-        value={text}
-        placeholder={placeholder}
-        spellCheck={false}
-        autoComplete="off"
-        aria-invalid={message !== undefined}
-        aria-describedby={message ? `${id}-error` : undefined}
-        onFocus={(event) => {
-          focused.current = true;
-          event.target.select();
-        }}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={() => {
-          focused.current = false;
-          apply();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") apply();
-          // Escape resets a changed text. With nothing to reset, Escape goes on and closes the band.
-          if (event.key === "Escape" && (text !== value || message !== undefined)) {
-            event.preventDefault();
-            setText(value);
-            setMessage(undefined);
-          }
-        }}
-      />
-      {message && (
-        <span id={`${id}-error`} role="alert" className="err">
-          {message}
-        </span>
-      )}
+    <div className="vf">
+      <div className={`in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined}>
+        <label htmlFor={id}>{label}</label>
+        {input}
+      </div>
+      {error}
     </div>
   );
 }
