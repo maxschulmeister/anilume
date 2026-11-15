@@ -36,6 +36,9 @@ const MAX_COLORS = 12;
 /** The focus target "+ Color". */
 const ADD = "+";
 
+/** The text of a step, for the tooltip and for a screen reader. */
+const stepText = (cell: Cell) => `Step ${cell.number}: ${cell.hex}${cell.label ? `, ${cell.label}${cell.label.startsWith("Lc") ? "" : ":1"} on the page` : ""}`;
+
 /** The steps of one column: runs of steps are one rounded group; empty slots stay empty. */
 function StepColumn({ slots, marked }: { slots: readonly (Cell | null)[]; marked: ReadonlySet<number> }) {
   const runs: { start: number; cells: Cell[] }[] = [];
@@ -54,9 +57,11 @@ function StepColumn({ slots, marked }: { slots: readonly (Cell | null)[]; marked
               key={cell.number}
               className={`ink-${cell.ink}${marked.has(cell.number) ? " bad" : ""}`}
               style={{ background: cell.color }}
-              title={`Step ${cell.number}: ${cell.hex}${cell.label ? `, ${cell.label}${cell.label.startsWith("Lc") ? "" : ":1"} on the page` : ""}`}
+              role="img"
+              aria-label={stepText(cell)}
+              title={stepText(cell)}
             >
-              {cell.label && <span>{cell.label}</span>}
+              {cell.label && <span aria-hidden="true">{cell.label}</span>}
             </i>
           ))}
         </div>
