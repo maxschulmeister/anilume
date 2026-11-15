@@ -1,7 +1,6 @@
 import type { Rule } from "@color/engine";
 import { startTransition, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "@/components/parts";
-import { hueMiddle } from "@/lib/constraints";
 import { hueAt, keyStep, moveRange, partsOf, resizeRange, widthOf, wrapHue, type HueRange } from "@/lib/hue";
 
 /** The hue circle from 0° to 360°, as a CSS gradient. */
@@ -38,7 +37,10 @@ interface Drag {
   readonly box: DOMRect;
   /** The drag started on the × of an excluded range: without a move, it removes the range. */
   readonly isRemove: boolean;
+  /** The time of the start: the edits of one drag are one undo step. */
+  readonly id: number;
   last: HueRange;
+  hasMoved: boolean;
 }
 
 interface HueStripProps {
@@ -49,9 +51,10 @@ interface HueStripProps {
   readonly follows: number | undefined;
   /** The colors of a free hue: a dot for each. */
   readonly dots: readonly { hue: number; color: string }[];
-  readonly onValue: (hue: number) => void;
-  readonly onRange: (range: HueRange) => void;
-  readonly onExclude: (index: number, range: HueRange) => void;
+  /** `drag`: the same number for each change of one drag. Without it, the change is from a key. */
+  readonly onValue: (hue: number, drag?: number) => void;
+  readonly onRange: (range: HueRange, drag?: number) => void;
+  readonly onExclude: (index: number, range: HueRange, drag?: number) => void;
   readonly onRemoveExclude: (index: number) => void;
 }
 
@@ -71,15 +74,24 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
   const shown = (target: Target, current: HueRange): HueRange => (local?.target === target ? local.range : current);
   const thumb = value === undefined ? undefined : shown("value", [value, 0])[0];
 
-  const commit = (target: Target, next: HueRange) => {
-    if (target === "value") onValue(next[0]);
-    else if (target === "in") onRange(next);
-    else onExclude(target, next);
+  const commit = (target: Target, next: HueRange, id?: number) => {
+    if (target === "value") onValue(next[0], id);
+    else if (target === "in") onRange(next, id);
+    else onExclude(target, next, id);
+  };
+  const remove = (index: number) => {
+    if (index === exclude.length - 1) {
+      // The marks of the last excluded range go away. The focus goes to a mark that stays, or to the field of the row.
+      const gone = root.current?.querySelectorAll(".rng")[index];
+      const stays = [...(root.current?.querySelectorAll<HTMLElement>(".hd") ?? [])].find((mark) => !gone?.contains(mark));
+      (stays ?? root.current?.closest(".row")?.querySelector<HTMLElement>("input"))?.focus({ preventScroll: true });
+    }
+    onRemoveExclude(index);
   };
   const end = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.isRemove && same(d.last, d.start) && typeof d.target === "number") onRemoveExclude(d.target);
+    if (d?.isRemove && !d.hasMoved && typeof d.target === "number") remove(d.target);
     // The local values end in a transition, after the transition of the last move: the mark does not jump back.
     startTransition(() => setLocal(null));
   };
@@ -90,9 +102,10 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
       d.target === "value" ? [hueAt(x - d.offset - d.box.left, d.box.width), 0] : d.part === "move" ? moveRange(d.start, delta) : resizeRange(d.start, d.part, delta);
     if (same(next, d.last)) return;
     d.last = next;
+    d.hasMoved = true;
     setLocal({ target: d.target, part: d.part, range: next });
     // The strip renders first; the rest of the screen follows when it can.
-    startTransition(() => commit(d.target, next));
+    startTransition(() => commit(d.target, next, d.id));
   };
 
   /**
@@ -110,7 +123,7 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
     // does not apply its old text later. A range gets it on its first handle.
     const mark = event.currentTarget;
     (mark.matches("[role=slider]") ? mark : (mark.closest(".rng")?.querySelector<HTMLElement>(".hd") ?? root.current.querySelector<HTMLElement>(".val")))?.focus({ preventScroll: true });
-    const d: Drag = { target, part, start, x: event.clientX, offset: on === "thumb" ? event.clientX - (box.left + (start[0] / 360) * box.width) : 0, box, isRemove: on === "remove", last: start };
+    const d: Drag = { target, part, start, x: event.clientX, offset: on === "thumb" ? event.clientX - (box.left + (start[0] / 360) * box.width) : 0, box, isRemove: on === "remove", id: Date.now(), last: start, hasMoved: false };
     drag.current = d;
     // A click on a free part of the strip sets the value there.
     if (target === "value" && on !== "thumb") move(d, event.clientX);
@@ -124,18 +137,21 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
     commit(target, target === "value" ? [wrapHue(Math.round(current[0] + step)), 0] : resizeRange(current, part, step));
   };
 
-  /** A handle at one end of a range: a slider for the keyboard. Its hit area goes 16 px out and up to 8 px in. */
+  /** A handle at one end of a range: a slider for the keyboard, and the mark of the end. */
   const handle = (target: "in" | number, part: "from" | "to", current: HueRange, label: string) => {
-    const inside = `min(8px, ${at(widthOf(current) / 2)})`;
-    const left = part === "from" ? `calc(${at(current[0])} - 24px + ${inside})` : `calc(${at(current[1])} - ${inside})`;
+    const end = current[part === "from" ? 0 : 1];
     return (
-      <div
-        className={`hd ${part}`}
-        {...slider(label, current[part === "from" ? 0 : 1])}
-        style={{ left, "--in": inside } as CSSProperties}
-        onPointerDown={begin(target, part)}
-        onKeyDown={onKey(target, part, current)}
-      />
+      <>
+        <div
+          className={`hd ${part}`}
+          {...slider(label, end)}
+          // --in: how far the hit area goes into the range: up to 8 px, and not past the middle.
+          style={{ "--at": at(end), "--in": `min(8px, ${at(widthOf(current) / 2)})` } as CSSProperties}
+          onPointerDown={begin(target, part)}
+          onKeyDown={onKey(target, part, current)}
+        />
+        <i className="mk" style={{ left: at(end) }} />
+      </>
     );
   };
 
@@ -180,12 +196,12 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
               type="button"
               className="rmx"
               aria-label={`Remove the excluded range ${Math.round(current[0])}–${Math.round(current[1])}°`}
-              style={{ left: `clamp(12px, ${at(hueMiddle(current))}, calc(100% - 12px))` }}
+              style={{ left: `min(calc(${at(current[1])} + 3px), calc(100% - 14px))` }}
               onPointerDown={begin(index, "move", "remove")}
               // A click of the pointer ends as a drag with no move; this is the click of the keyboard.
-              onClick={(event) => event.detail === 0 && onRemoveExclude(index)}
+              onClick={(event) => event.detail === 0 && remove(index)}
             >
-              <Icon name="x" size={12} />
+              <Icon name="x" size={10} />
             </button>
           </div>
         );

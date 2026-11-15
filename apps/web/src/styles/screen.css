@@ -467,6 +467,7 @@ select:disabled {
 }
 .nm-in {
   all: unset;
+  cursor: text;
   font-weight: 500;
   font-size: 13px;
   line-height: 16px;
@@ -509,6 +510,7 @@ select:disabled {
 }
 .field input[type="text"] {
   all: unset;
+  cursor: text;
   flex: 1;
   align-self: stretch;
   min-width: 0;
@@ -723,6 +725,7 @@ select:disabled {
 }
 .in input {
   all: unset;
+  cursor: text;
   flex: 1;
   align-self: stretch;
   min-width: 0;
@@ -847,9 +850,11 @@ select:disabled {
   bottom: 0;
   background: color-mix(in srgb, var(--background) 78%, transparent);
 }
+/* An excluded range is above the frame of the included range: a drag inside the frame moves the excluded range. */
 .strip .ex {
   overflow: hidden;
   cursor: grab;
+  z-index: 1;
 }
 .strip .ex svg {
   position: absolute;
@@ -887,48 +892,55 @@ select:disabled {
 .strip[data-dragging="end"] * {
   cursor: ew-resize;
 }
-/* A handle at one end of a range: the hit area is 24 px wide; the mark is at the end of the range. */
+/* A handle at one end of a range: a hit area. Its mark is the next element, at the end of the range. */
 .strip .hd {
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 24px;
   z-index: 2;
   cursor: ew-resize;
   border-radius: var(--radius-sm);
 }
-.strip .hd::after {
-  content: "";
+.strip .mk {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 1px;
+  bottom: 1px;
   width: 4px;
+  margin-left: -2px;
+  z-index: 2;
   border-radius: var(--radius-sm);
   background: var(--fg);
   box-shadow: 0 0 0 1.5px var(--background);
+  pointer-events: none;
   /* The mark is short until a hover, the focus or a drag. */
   transform: scaleY(0.64);
   transition: transform 80ms;
 }
-/* --in: how far the hit area goes into the range. The mark is on the end. */
-.strip .hd.from::after {
-  right: calc(var(--in) - 2px);
+/*
+ * --at: the end of the range. --in: how far the hit area goes into the range. The hit area is 24 px wide,
+ * but it goes not more than 8 px out of the strip: there the next control starts.
+ */
+.strip .hd.to {
+  left: calc(var(--at) - var(--in));
+  width: min(24px, calc(100% + 8px - var(--at) + var(--in)));
 }
-.strip .hd.to::after {
-  left: calc(var(--in) - 2px);
+.strip .hd.from {
+  --left: max(-8px, calc(var(--at) - 24px + var(--in)));
+  left: var(--left);
+  width: calc(var(--at) + var(--in) - var(--left));
 }
-.strip .hd:hover::after,
-.strip .hd:focus-visible::after,
-.strip[data-dragging] .hd::after {
+.strip .hd:hover + .mk,
+.strip .hd:focus-visible + .mk,
+.strip[data-dragging] .mk {
   transform: none;
 }
 /* Remove an excluded range: shows on hover and on focus. */
+/* It is at the top corner after the range, so that it does not cover the range or the marks of its ends. */
 .strip .rmx {
   position: absolute;
-  top: 2px;
-  width: 20px;
-  height: 20px;
-  margin-left: -10px;
+  top: -8px;
+  width: 14px;
+  height: 14px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -943,7 +955,7 @@ select:disabled {
 .strip .rmx::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -5px -5px 0 0;
 }
 .strip .rng:hover .rmx,
 .strip .rng:focus-within .rmx {

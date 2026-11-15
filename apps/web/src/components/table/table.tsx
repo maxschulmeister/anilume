@@ -8,6 +8,7 @@ import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
 import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
 import { MAX_STEPS } from "@/lib/defaults";
+import { MIN_WIDTH, widthOf } from "@/lib/hue";
 import {
   addCategory,
   addHueRange,
@@ -208,7 +209,9 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
   const [to, setTo] = useState("45");
   const a = Number(from);
   const b = Number(to);
-  const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && a !== b;
+  // As on the strip, a range keeps a width of 5° or more and leaves as much free.
+  const width = widthOf([a, b]);
+  const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && width >= MIN_WIDTH && width <= 360 - MIN_WIDTH;
   const add = () => {
     if (!valid) return;
     onAdd(kind, [a, b]);
@@ -297,7 +300,9 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   const value = solid ? solid.h : hue?.rule === "fix" ? hue.value : undefined;
   const follows = hue?.rule === "relate" ? members[0]?.solid.h : undefined;
   const dots = value === undefined && hue?.rule !== "relate" ? lines.flatMap((line, i) => (members[i] && line.hex ? [{ hue: members[i].solid.h, color: line.hex }] : [])) : [];
-  const hueKey = `hue:${source}`;
+  /** An edit of the hue from the strip. The changes of one drag are one undo step; the changes of the keys join when they are fast. */
+  const hueEdit = (change: (c: typeof config) => typeof config, drag?: number) =>
+    drag === undefined ? update(change, `hue:${source}`) : update(change, `hue:${source}:${drag}`, true);
   const count = palette.count ?? 1;
   const moreProblem = colorsProblem(config, source, count + 1);
 
@@ -377,9 +382,9 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
               value={value}
               follows={follows}
               dots={dots}
-              onValue={(deg) => update((c) => setConstraint(c, source, "hue", fix(deg)), hueKey)}
-              onRange={(range) => update((c) => addHueRange(c, source, "include", range), hueKey)}
-              onExclude={(index, range) => update((c) => setExclude(c, source, index, range), hueKey)}
+              onValue={(deg, drag) => hueEdit((c) => setConstraint(c, source, "hue", fix(deg)), drag)}
+              onRange={(range, drag) => hueEdit((c) => addHueRange(c, source, "include", range), drag)}
+              onExclude={(index, range, drag) => hueEdit((c) => setExclude(c, source, index, range), drag)}
               onRemoveExclude={(index) => update((c) => removeExclude(c, source, index))}
             />
           </Span>
