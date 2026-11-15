@@ -9,6 +9,9 @@ describe("the text of a rule", () => {
     expect(formatRule("hue", fix(267))).toBe("267°");
     expect(formatRule("hue", spread([70, 80]))).toBe("70–80°");
     expect(formatRule("hue", spread())).toBe("Auto");
+    // Only excluded ranges: the same text as in the summary.
+    expect(formatRule("hue", spread(undefined, { exclude: [[350, 40], [215, 300]] }))).toBe("not red, blue");
+    expect(formatRule("hue", spread([70, 80], { exclude: [[350, 40]] }))).toBe("70–80°");
     expect(formatRule("hue", relate("brand", { offset: 30 }))).toBe("brand + 30°");
     expect(formatRule("hue", relate("brand", { offset: -30 }))).toBe("brand − 30°");
     expect(formatRule("chroma", fix(0.192))).toBe("48%");
@@ -43,6 +46,13 @@ describe("the text of a field gives a rule", () => {
     expect(parse("chroma", "20–40%")).toEqual({ ok: true, rule: spread([0.08, 0.16]) });
   });
 
+  test("a hue range has a width from 5° to 355°, as on the strip", () => {
+    for (const text of ["100–101", "100–100", "0–360", "358–2"]) expect(parse("hue", text)).toMatchObject({ ok: false, message: "Make the range from 5° to 355° wide." });
+    expect(parse("hue", "358–3")).toEqual({ ok: true, rule: spread([358, 3]) });
+    // Saturation and lightness have no smallest width.
+    expect(parse("chroma", "20–21")).toMatchObject({ ok: true });
+  });
+
   test("a color to follow", () => {
     expect(parse("hue", "brand")).toEqual({ ok: true, rule: relate("brand") });
     expect(parse("hue", "brand + 30")).toEqual({ ok: true, rule: relate("brand", { offset: 30 }) });
@@ -55,6 +65,35 @@ describe("the text of a field gives a rule", () => {
     expect(parse("lightness", "Auto")).toEqual({ ok: true, rule: undefined });
     expect(parse("hue", "")).toEqual({ ok: true, rule: spread() });
     expect(parse("hue", "auto", spread([1, 2], { exclude: [[15, 45]] }))).toEqual({ ok: true, rule: spread(undefined, { exclude: [[15, 45]] }) });
+  });
+
+  test("a hue name is the range of that name; the name of that range is the same name", () => {
+    expect(parse("hue", "red")).toEqual({ ok: true, rule: spread([5, 40]) });
+    expect(parse("hue", "Blue")).toEqual({ ok: true, rule: spread([217.5, 275]) });
+    expect(parse("hue", "pink")).toEqual({ ok: true, rule: spread([322.5, 5]) });
+    expect(parse("hue", "green", spread(undefined, { exclude: [[15, 45]] }))).toEqual({ ok: true, rule: spread([120, 165], { exclude: [[15, 45]] }) });
+    for (const name of ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"]) {
+      const parsed = parse("hue", name);
+      expect(parsed.ok && parsed.rule?.rule === "spread" && hueName(parsed.rule.range!)).toBe(name);
+    }
+  });
+
+  test("“not” and hue names exclude the ranges of these names; the included range stays", () => {
+    expect(parse("hue", "not red, blue")).toEqual({ ok: true, rule: spread(undefined, { exclude: [[5, 40], [217.5, 275]] }) });
+    expect(parse("hue", "not yellow", spread([60, 200], { exclude: [[1, 2]] }))).toEqual({ ok: true, rule: spread([60, 200], { exclude: [[75, 120]] }) });
+    expect(parse("hue", "not red, brown")).toMatchObject({ ok: false, message: expect.stringMatching(/red, orange, yellow/) });
+  });
+
+  test("a name in “not” is each excluded range of the color with that name; the text of a rule gives the same rule", () => {
+    // Two ranges have the name red; they are not the range of the name.
+    const current = spread(undefined, { exclude: [[355, 20], [25, 40], [215, 300]] });
+    expect(formatRule("hue", current)).toBe("not red, blue");
+    expect(parse("hue", formatRule("hue", current), current)).toEqual({ ok: true, rule: current });
+    expect(parse("hue", "not blue, green", current)).toEqual({ ok: true, rule: spread(undefined, { exclude: [[215, 300], [120, 165]] }) });
+  });
+
+  test("a color with the name of a hue: the field follows the color", () => {
+    expect(parseRule("hue", "red", { palettes: { red: { color: "#e54e27" }, accent: { hue: spread() } } }, "accent")).toEqual({ ok: true, rule: relate("red") });
   });
 
   test("a bad text gives an instruction", () => {

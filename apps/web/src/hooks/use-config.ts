@@ -52,9 +52,10 @@ export function useConfig(link: Link, setLink: (link: Link) => void) {
     return () => clearTimeout(timer);
   }, [work, link.c, link.r, setLink]);
 
-  /** Changes the config and the roles. Edits with the same key that follow each other fast are one undo step. */
+  /** Changes the config and the roles. Edits with the same key that follow each other fast, or that are one gesture, are one undo step. */
   const edit = useCallback(
-    (change: (work: Work) => Work, key?: string) => dispatch({ type: "edit", change, time: Date.now(), ...(key === undefined ? {} : { key }) }),
+    (change: (work: Work) => Work, key?: string, isGesture?: boolean) =>
+      dispatch({ type: "edit", change, time: Date.now(), ...(key === undefined ? {} : { key }), ...(isGesture ? { isGesture } : {}) }),
     [],
   );
 

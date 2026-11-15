@@ -1,5 +1,6 @@
 import { fix, relate, spread, type Config, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
 import { NAME } from "./edits.ts";
+import { hasWidth, MIN_WIDTH } from "./hue.ts";
 import { round, solidKey } from "./oklch.ts";
 
 // The constraints of a color as text: the fields of the color in work and the summary under its name.
@@ -18,7 +19,7 @@ export function formatRule(property: Property, rule: Rule | undefined, solid?: S
   // The values of a color with one exact value are measured, so they show as whole numbers.
   if (!rule) return solid ? `${Math.round(show(property, solid[solidKey[property]]))}${unit[property]}` : "Auto";
   if (rule.rule === "fix") return `${show(property, rule.value)}${unit[property]}`;
-  if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : "Auto";
+  if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : rule.exclude?.length ? notText(rule.exclude) : "Auto";
   const factor = rule.factor !== undefined && rule.factor !== 1 ? ` × ${rule.factor}` : "";
   const offset = rule.offset ? ` ${rule.offset < 0 ? "−" : "+"} ${show(property, Math.abs(rule.offset))}${unit[property]}` : "";
   return `${rule.palette}${factor}${offset}`;
@@ -37,7 +38,8 @@ const limits: Record<Property, number> = { hue: 360, chroma: 100, lightness: 100
 
 /**
  * Reads the text of a field. Empty or "auto": the app selects the value. A number, a range ("70–80"),
- * or another color that it follows ("brand + 30", "brand × 0.5").
+ * or another color that it follows ("brand + 30", "brand × 0.5"). A hue can also be a hue name ("red"),
+ * or hue names to exclude ("not red, blue").
  * `current`: the rule before the edit; a hue range keeps its excluded ranges.
  */
 export function parseRule(property: Property, text: string, config: Config, name: string, current?: Rule): Parsed {
@@ -57,7 +59,26 @@ export function parseRule(property: Property, text: string, config: Config, name
     const [from, to] = [Number(match[1]), Number(match[2])];
     if (from > limits[property] || to > limits[property]) return bad(outside);
     if (property !== "hue" && !(from < to)) return bad("Put the lower value first.");
+    if (property === "hue" && !hasWidth([from, to])) return bad(`Make the range from ${MIN_WIDTH}° to ${360 - MIN_WIDTH}° wide.`);
     return { ok: true, rule: spread([toValue(property, from), toValue(property, to)], exclude) };
+  }
+  if (property === "hue") {
+    const not = /^not\s+(.+)$/i.exec(value);
+    if (not) {
+      const names = not[1]!.toLowerCase().split(/\s*,\s*|\s+and\s+|\s+/).filter(Boolean);
+      if (names.some((n) => !hueRange(n))) return bad(`Use the names ${hueNames.map(([n]) => n).join(", ")}.`);
+      const [range, now] = current?.rule === "spread" ? [current.range, current.exclude ?? []] : [undefined, []];
+      // A name is each excluded range of the color with that name, so that the text of a rule gives the same rule.
+      // Without such a range, it is the range of the name.
+      const ranges = names.flatMap((n) => {
+        const own = now.filter((r) => hueName(r) === n);
+        return own.length > 0 ? own : [hueRange(n)!];
+      });
+      return { ok: true, rule: spread(range, { exclude: ranges }) };
+    }
+    // A color with the same name goes first: the field follows that color.
+    const named = hueRange(value.toLowerCase());
+    if (named && !config.palettes[value]) return { ok: true, rule: spread(named, exclude) };
   }
   match = follow.exec(value);
   if (match) {
@@ -70,7 +91,7 @@ export function parseRule(property: Property, text: string, config: Config, name
     const amount = offset === undefined ? 0 : toValue(property, Number(offset)) * (sign === "+" ? 1 : -1);
     return { ok: true, rule: relate(palette!, { ...(amount ? { offset: amount } : {}), ...(factor !== undefined ? { factor: Number(factor) } : {}) }) };
   }
-  return bad(`Type a value such as ${property === "hue" ? "“267”, “70–80” or “brand + 30”" : "“48”, “20–40” or “brand”"}. Clear the field for Auto.`);
+  return bad(`Type a value such as ${property === "hue" ? "“267”, “70–80”, “red” or “brand + 30”" : "“48”, “20–40” or “brand”"}. Clear the field for Auto.`);
 }
 
 /** Common names of hue ranges, at their center on the OKLCH hue circle. */
@@ -85,16 +106,27 @@ const hueNames: readonly [string, number][] = [
   ["pink", 345],
 ];
 
-const hueDistance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
-
 /** The middle of a hue range. A range can wrap past 360. */
 export const hueMiddle = ([from, to]: readonly [number, number]) => (from + ((to - from + 360) % 360) / 2) % 360;
+
+/** The range of a hue name: from the middle to the center before it, to the middle to the next center. */
+function hueRange(name: string): [number, number] | undefined {
+  const i = hueNames.findIndex(([n]) => n === name);
+  if (i < 0) return undefined;
+  const at = (k: number) => hueNames[(k + hueNames.length) % hueNames.length]![1];
+  return [hueMiddle([at(i - 1), at(i)]), hueMiddle([at(i), at(i + 1)])];
+}
+
+const hueDistance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
 /** The common name of a hue range, from its middle. */
 export function hueName(range: readonly [number, number]): string {
   const middle = hueMiddle(range);
   return hueNames.reduce((best, item) => (hueDistance(item[1], middle) < hueDistance(best[1], middle) ? item : best))[0];
 }
+
+/** The text of excluded hue ranges: “not red, blue”. */
+const notText = (exclude: readonly (readonly [number, number])[]) => `not ${[...new Set(exclude.map(hueName))].join(", ")}`;
 
 /** A short text of the constraints of a color, for the quiet line under its name. */
 export function summaryOf(palette: PaletteConfig): string {
@@ -105,7 +137,7 @@ export function summaryOf(palette: PaletteConfig): string {
   if (hue?.rule === "fix") parts.push(`Hue ${formatRule("hue", hue)}`);
   if (hue?.rule === "relate") parts.push(hue.offset ? `Follows ${formatRule("hue", hue)}` : `Follows ${hue.palette}`);
   if (hue?.rule === "spread" && hue.range) parts.push(`Hue ${formatRule("hue", hue)}`);
-  if (hue?.rule === "spread" && hue.exclude?.length) parts.push(`not ${[...new Set(hue.exclude.map(hueName))].join(", ")}`);
+  if (hue?.rule === "spread" && hue.exclude?.length) parts.push(notText(hue.exclude));
   // With a free hue, a saturation or a lightness that is not Auto tells the most about the color.
   // A color with a hue constraint keeps the short text: a neutral "Follows brand".
   if (hue?.rule === "spread" && !hue.range) {

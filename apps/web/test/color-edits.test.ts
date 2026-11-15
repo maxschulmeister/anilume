@@ -70,6 +70,13 @@ describe("the constraints of a color", () => {
     expect(edits.removeExclude(config, "distinct", 0).palettes.distinct!.hue).toEqual(spread([60, 200]));
   });
 
+  test("a drag changes one excluded range; the other ranges and the included range stay", () => {
+    const config: Config = { palettes: { distinct: { ...categorical(5), hue: spread([60, 200], { exclude: [[15, 45], [230, 270]] }) } } };
+    expect(valid(edits.setExclude(config, "distinct", 1, [350, 40])).palettes.distinct!.hue).toEqual(spread([60, 200], { exclude: [[15, 45], [350, 40]] }));
+    // A color without excluded ranges does not change.
+    expect(edits.setExclude(base, "neutral", 0, [1, 2])).toBe(base);
+  });
+
   test("a range on an exact color keeps its other values", () => {
     const config = valid(edits.addHueRange(base, "brand", "exclude", [15, 45]));
     expect(config.palettes.brand).toEqual({ hue: spread(undefined, { exclude: [[15, 45]] }), chroma: fix(0.191), lightness: fix(0.543) });

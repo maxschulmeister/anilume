@@ -39,7 +39,10 @@ export function App({ link, onLinkChange }: AppProps) {
   const [, setAppearance, dark] = useAppearance();
   const mode: Mode = dark ? "dark" : "light";
   const gamut = useGamut();
-  const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
+  const update = useCallback(
+    (change: (config: Config) => Config, key?: string, isGesture?: boolean) => edit((work) => ({ ...work, config: change(work.config) }), key, isGesture),
+    [edit],
+  );
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);
@@ -53,7 +56,9 @@ export function App({ link, onLinkChange }: AppProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isTextField(event.target) && !document.querySelector("[data-radix-popper-content-wrapper]")) setWork(null);
+      // Escape closes only the top layer: a popover, a menu or a tooltip handles it first and marks it as handled.
+      // A field that resets its text also marks it.
+      if (event.key === "Escape" && !event.defaultPrevented) setWork(null);
       // A text field has its own undo.
       if (!(event.metaKey || event.ctrlKey) || isTextField(event.target)) return;
       const key = event.key.toLowerCase();
@@ -84,6 +89,7 @@ export function App({ link, onLinkChange }: AppProps) {
             <main
               className="editor"
               aria-label="Colors"
+              data-pending={engine.isPending || undefined}
               onClick={(event) => {
                 if (event.target === event.currentTarget) setWork(null);
               }}

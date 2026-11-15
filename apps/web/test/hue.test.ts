@@ -1,0 +1,68 @@
+import { describe, expect, test } from "vitest";
+import { hueAt, keyStep, MIN_WIDTH, moveRange, partsOf, resizeRange, widthOf, wrapHue } from "../src/lib/hue.ts";
+
+// The math of the hue strip: the hue circle from 0° to 360°, left to right.
+
+describe("position and degrees", () => {
+  test("a position on the strip gives whole degrees from 0 to 359; past an end it stays at the end", () => {
+    expect(hueAt(0, 360)).toBe(0);
+    expect(hueAt(90, 360)).toBe(90);
+    expect(hueAt(100.4, 200)).toBe(181);
+    expect(hueAt(-20, 360)).toBe(0);
+    expect(hueAt(400, 360)).toBe(359);
+    expect(hueAt(359.8, 360)).toBe(359);
+    expect(hueAt(359.4, 360)).toBe(359);
+  });
+
+  test("a hue wraps at 0 and 360", () => {
+    expect(wrapHue(370)).toBe(10);
+    expect(wrapHue(-1)).toBe(359);
+    expect(wrapHue(360)).toBe(0);
+    expect(wrapHue(267)).toBe(267);
+  });
+
+  test("the arrow keys: 1°, with Shift 10°; other keys do nothing", () => {
+    expect(keyStep("ArrowRight", false)).toBe(1);
+    expect(keyStep("ArrowUp", true)).toBe(10);
+    expect(keyStep("ArrowLeft", false)).toBe(-1);
+    expect(keyStep("ArrowDown", true)).toBe(-10);
+    expect(keyStep("Enter", false)).toBeUndefined();
+  });
+});
+
+describe("hue ranges", () => {
+  test("a range that wraps past 360 has two parts on the strip", () => {
+    expect(partsOf([30, 90])).toEqual([[30, 90]]);
+    expect(partsOf([350, 40])).toEqual([[350, 360], [0, 40]]);
+    expect(partsOf([330, 0])).toEqual([[330, 360]]);
+  });
+
+  test("the width of a range, also past 360", () => {
+    expect(widthOf([30, 90])).toBe(60);
+    expect(widthOf([350, 40])).toBe(50);
+    expect(widthOf([0, 360])).toBe(360);
+  });
+
+  test("a move keeps the width and wraps past 360 at each end", () => {
+    expect(moveRange([30, 90], 20)).toEqual([50, 110]);
+    expect(moveRange([330, 350], 20)).toEqual([350, 10]);
+    expect(moveRange([0, 30], -10)).toEqual([350, 20]);
+    expect(moveRange([320, 350], 10)).toEqual([330, 360]);
+    // The full circle has nowhere to go.
+    expect(moveRange([0, 360], 30)).toEqual([0, 360]);
+  });
+
+  test("a change of one end keeps the other end and wraps past 360", () => {
+    expect(resizeRange([30, 90], "to", 10)).toEqual([30, 100]);
+    expect(resizeRange([30, 90], "from", -40)).toEqual([350, 90]);
+    expect(resizeRange([350, 40], "to", -40)).toEqual([350, 360]);
+    expect(resizeRange([350, 40], "from", 20)).toEqual([10, 40]);
+  });
+
+  test(`a range keeps a width of ${MIN_WIDTH}° or more, and leaves ${MIN_WIDTH}° of the circle free`, () => {
+    expect(resizeRange([30, 90], "to", -100)).toEqual([30, 35]);
+    expect(resizeRange([30, 90], "from", 100)).toEqual([85, 90]);
+    expect(resizeRange([30, 90], "to", 400)).toEqual([30, 25]);
+    expect(widthOf(resizeRange([30, 90], "from", -400))).toBe(355);
+  });
+});

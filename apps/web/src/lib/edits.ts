@@ -17,6 +17,7 @@ import {
   type Solid,
 } from "@color/engine";
 import { defaultConfig, LADDER_STEPS } from "./defaults.ts";
+import { clamp, wrapHue, type HueRange } from "./hue.ts";
 import { round, solidKey, solidOf } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
@@ -150,8 +151,6 @@ export function tintSource(config: Config): string | undefined {
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // Categories and steps
-
-const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 function updateCategory(config: Config, name: string, change: (category: Category) => Category): Config {
   const categories = categoriesOf(config);
@@ -319,7 +318,6 @@ export function setConstraint(config: Config, name: string, property: Property, 
   return setRule(toRules(config, name), name, property, rule);
 }
 
-type HueRange = readonly [number, number];
 
 /** Adds a hue range to include (it replaces the range) or to exclude (it adds to the excluded ranges). */
 export function addHueRange(config: Config, name: string, kind: "include" | "exclude", range: HueRange): Config {
@@ -328,6 +326,14 @@ export function addHueRange(config: Config, name: string, kind: "include" | "exc
   const now = current?.rule === "spread" ? current : spread();
   const next = kind === "include" ? spread(range, now.exclude ? { exclude: now.exclude } : {}) : spread(now.range, { exclude: [...(now.exclude ?? []), range] });
   return setRule(start, name, "hue", next);
+}
+
+/** Changes one excluded hue range. */
+export function setExclude(config: Config, name: string, index: number, range: HueRange): Config {
+  const current = config.palettes[name]?.hue;
+  if (current?.rule !== "spread" || !current.exclude?.[index]) return config;
+  const exclude = current.exclude.map((r, i) => (i === index ? range : r));
+  return setRule(config, name, "hue", spread(current.range, { exclude }));
 }
 
 /** Removes one excluded hue range. */
@@ -436,7 +442,7 @@ export function removeKeepingFollowers(config: Config, name: string, result: { p
       for (const property of follows) {
         const rule = current[property] as Extract<Rule, { rule: "relate" }>;
         const value = (solid ? solid[solidKey[property]] : 0) * (rule.factor ?? 1) + (rule.offset ?? 0);
-        changed[property] = fix(property === "hue" ? round(((value % 360) + 360) % 360, 1) : round(value, 3));
+        changed[property] = fix(property === "hue" ? round(wrapHue(value), 1) : round(value, 3));
       }
       return changed as PaletteConfig;
     });

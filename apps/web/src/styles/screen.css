@@ -6,9 +6,12 @@
 :root {
   --fg: var(--neutral-12);
   --fg2: var(--neutral-11);
+  /* For icons and placeholders only: it has less than 4.5:1 for text. */
   --fg3: var(--neutral-10);
   --line: var(--neutral-a4);
   --line2: var(--neutral-a6);
+  /* The edge of a field or a switch under the pointer. */
+  --line3: var(--neutral-a8);
   --soft: var(--neutral-a3);
   --soft2: var(--neutral-a4);
   --band: var(--neutral-a2);
@@ -29,8 +32,27 @@
   letter-spacing: -0.003em;
   font-feature-settings: "tnum";
 }
-.screen button {
+/*
+ * Hover and cursor: a control has a hover state and the hand; a text field has the I-beam;
+ * static content has no hover state; a disabled control is dim and has the arrow.
+ * Popovers and menus are outside .screen, so these rules are global.
+ */
+button,
+select,
+[role="slider"],
+[role^="menuitem"] {
   cursor: pointer;
+}
+input:not([type="color"]),
+.in,
+.in > label {
+  cursor: text;
+}
+button:disabled,
+button[aria-disabled="true"],
+input:disabled,
+select:disabled {
+  cursor: default;
 }
 
 /* Small parts that many places use */
@@ -81,10 +103,13 @@
   white-space: nowrap;
   flex: none;
 }
+.btn:disabled {
+  opacity: 0.45;
+}
 .btn.ghost {
   color: var(--fg2);
 }
-.btn.ghost:hover,
+.btn.ghost:hover:not(:disabled),
 .btn.ghost[aria-expanded="true"] {
   background: var(--soft);
   color: var(--fg);
@@ -99,6 +124,9 @@
   color: var(--background);
   padding: 0 12px;
 }
+.btn.primary:hover:not(:disabled) {
+  background: var(--fg2);
+}
 .btn.primary.pressed {
   background: var(--fg);
   color: var(--background);
@@ -112,7 +140,7 @@
 .btn.bordered svg {
   color: var(--fg2);
 }
-.btn.bordered:hover,
+.btn.bordered:hover:not(:disabled),
 .btn.bordered[aria-expanded="true"] {
   background: var(--soft);
 }
@@ -123,7 +151,7 @@
   background: var(--soft);
   color: var(--fg2);
 }
-.btn.xs:hover {
+.btn.xs:hover:not(:disabled) {
   background: var(--soft2);
   color: var(--fg);
 }
@@ -215,10 +243,14 @@
 .seg button {
   height: 24px;
   padding: 0 10px;
+  white-space: nowrap;
   border-radius: var(--radius-md);
   font-size: 12px;
   font-weight: 500;
   color: var(--fg2);
+}
+.seg button:hover {
+  color: var(--fg);
 }
 .seg button[aria-pressed="true"],
 .seg button[aria-checked="true"] {
@@ -252,8 +284,19 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
   transition: left 120ms;
 }
+.switch-l {
+  cursor: pointer;
+}
+.switch:hover,
+.switch-l:hover .switch {
+  background: var(--line3);
+}
 .switch[aria-checked="true"] {
   background: var(--fg);
+}
+.switch[aria-checked="true"]:hover,
+.switch-l:hover .switch[aria-checked="true"] {
+  background: var(--fg2);
 }
 .switch[aria-checked="true"]::after {
   left: 14px;
@@ -327,7 +370,8 @@
 .ch {
   display: flex;
   align-items: center;
-  gap: 6px;
+  /* 3 px: the name "background" fits in its column at 1440 px. */
+  gap: 3px;
   min-width: 0;
   position: relative;
 }
@@ -344,9 +388,13 @@
   padding: 0 6px;
 }
 /* The − and + buttons are narrow and hidden until a hover or the focus. They stay in the tab order. */
+/* The hit area is 24 px high; the background shows only on the 20 px of the chip. */
 .count button {
   width: 0;
-  height: 20px;
+  height: 24px;
+  margin: -2px 0;
+  padding: 2px 0;
+  background-clip: content-box;
   display: inline-flex;
   overflow: hidden;
   opacity: 0;
@@ -372,7 +420,7 @@
 }
 .count:hover button,
 .count:focus-within button {
-  width: 18px;
+  width: 24px;
   opacity: 1;
 }
 .cname {
@@ -411,7 +459,7 @@
 .nm small {
   font-size: 11.5px;
   line-height: 14px;
-  color: var(--fg3);
+  color: var(--fg2);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -419,6 +467,7 @@
 }
 .nm-in {
   all: unset;
+  cursor: text;
   font-weight: 500;
   font-size: 13px;
   line-height: 16px;
@@ -432,36 +481,40 @@
 .nm-field .err {
   top: 20px;
 }
-.nm-in:focus-visible {
-  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--fg3);
+/* Room for the focus ring of the name. */
+.nm-field + small {
+  margin-top: 3px;
 }
 
 /* The color field: the color of the user is outlined, an automatic color is quiet. */
+/* The swatch and the text fill the box, so that each click in the box goes to one of them. */
 .field {
   height: 28px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 8px 0 7px;
   border-radius: var(--radius-lg);
   width: 100%;
   position: relative;
+}
+.field.ro {
+  gap: 7px;
+  padding: 0 8px 0 7px;
 }
 .field.exact {
   background: var(--ctl);
   box-shadow: inset 0 0 0 1px var(--line2);
 }
-.field.exact:focus-within {
-  box-shadow: inset 0 0 0 1px var(--fg3);
-}
-.field.quiet:hover,
+.field.quiet:not(.ro):hover,
 .field.quiet:focus-within {
   background: var(--soft);
 }
 .field input[type="text"] {
   all: unset;
+  cursor: text;
   flex: 1;
+  align-self: stretch;
   min-width: 0;
+  padding-right: 8px;
   font: 400 12px/16px var(--font-mono);
   color: var(--fg2);
 }
@@ -469,13 +522,18 @@
   color: var(--fg);
   font-weight: 500;
 }
+/* The color input covers 28 × 28 px around its swatch. */
 .field .pick {
   position: relative;
+  width: 28px;
+  align-self: stretch;
   display: flex;
-  border-radius: var(--radius-md);
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 /* The color input is not visible, so its swatch shows the focus. */
-.field .pick:has(:focus-visible) {
+.field .pick:has(:focus-visible) .sw {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -483,8 +541,8 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  width: 14px;
-  height: 14px;
+  width: 100%;
+  height: 100%;
   cursor: pointer;
 }
 .field code {
@@ -508,6 +566,14 @@
   position: relative;
   min-width: 0;
 }
+/* While the engine calculates, the steps dim a little. The dim starts after 150 ms, so a fast result does not flash. */
+.grp {
+  transition: opacity 120ms;
+}
+.editor[data-pending] .grp {
+  opacity: 0.7;
+  transition: opacity 200ms 150ms;
+}
 .grp::after {
   content: "";
   position: absolute;
@@ -525,7 +591,7 @@
   font-style: normal;
 }
 .grp > i > span {
-  font: 500 10px/12px var(--font-mono);
+  font: 500 11px/12px var(--font-mono);
   opacity: 0.85;
   white-space: nowrap;
 }
@@ -544,15 +610,21 @@
   background: none;
 }
 
+/* A closed row is one control: a click opens it. */
 .line {
   cursor: pointer;
+}
+.line:hover {
+  background: var(--band);
+}
+.work .line:hover {
+  background: none;
 }
 .line .rm {
   visibility: hidden;
 }
 .line:hover .rm,
-.line:focus-within .rm,
-.work .rm {
+.line:focus-within .rm {
   visibility: visible;
 }
 
@@ -578,11 +650,16 @@
 .row.det.vals {
   min-height: 36px;
 }
+/* Duplicate and Remove: the icon aligns with the name. */
+.row.det .btn.ghost {
+  margin-left: -10px;
+}
 .dl {
   font-size: 12px;
-  color: var(--fg3);
+  color: var(--fg2);
 }
 .sel {
+  position: relative;
   height: 22px;
   display: inline-flex;
   align-items: center;
@@ -592,48 +669,67 @@
   font: 500 11.5px/16px var(--font-mono);
   justify-self: start;
 }
+.sel::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+}
 .sel svg {
   color: var(--fg3);
 }
 .sel.follow {
   box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--fg3);
+  color: var(--fg2);
 }
 .sel.follow:hover,
 .sel.follow[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px var(--line2);
-  color: var(--fg2);
+  color: var(--fg);
 }
 .sel.own {
   background: var(--fg);
   color: var(--background);
 }
+.sel.own:hover,
+.sel.own[aria-expanded="true"] {
+  background: var(--fg2);
+}
 .sel.own svg {
   color: inherit;
   opacity: 0.6;
 }
+/* The label and the input fill the box, so that a click anywhere in the box goes to the input. */
 .in {
   display: flex;
   align-items: center;
   height: 28px;
-  padding: 0 8px;
   border-radius: var(--radius-lg);
   background: var(--ctl);
   box-shadow: inset 0 0 0 1px var(--line2);
   min-width: 0;
   position: relative;
-  gap: 8px;
 }
-.in > label,
-.in > span {
+.in:hover,
+.field.exact:hover,
+.pop select:hover {
+  box-shadow: inset 0 0 0 1px var(--line3);
+}
+.in > label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
   font-size: 12px;
   color: var(--fg2);
   flex: none;
 }
 .in input {
   all: unset;
+  cursor: text;
   flex: 1;
+  align-self: stretch;
   min-width: 0;
+  padding-right: 8px;
   text-align: right;
   font: 500 12px/16px var(--font-mono);
   color: var(--fg);
@@ -646,11 +742,22 @@
   color: var(--fg2);
   font-weight: 400;
 }
-.in:focus-within {
-  box-shadow: inset 0 0 0 1px var(--fg3);
+/* The focus ring of a text field is on its box. */
+.in:has(input:focus-visible),
+.field:has(input[type="text"]:focus-visible),
+.nm-in:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
 }
 .in[data-invalid="true"] {
   box-shadow: inset 0 0 0 1.5px var(--destructive);
+}
+/* A field with its message. */
+.vf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .err {
   position: absolute;
@@ -671,7 +778,7 @@
   gap: 4px;
   min-width: 0;
 }
-.hue-val .in {
+.hue-val .vf {
   flex: 1;
 }
 .stepper {
@@ -692,6 +799,7 @@
   white-space: nowrap;
 }
 .stepper button {
+  position: relative;
   width: 20px;
   height: 24px;
   display: inline-flex;
@@ -705,16 +813,26 @@
   background: var(--soft);
   color: var(--fg);
 }
+.stepper button::before {
+  content: "";
+  position: absolute;
+  inset: 0 -2px;
+}
 .stepper button:disabled {
   opacity: 0.35;
-  cursor: default;
 }
 
-/* The hue strip: the hue circle from 0° to 360°. */
+/* The hue strip: the hue circle from 0° to 360°, a range slider. */
 .strip {
   position: relative;
   height: 24px;
   min-width: 0;
+  touch-action: none;
+  user-select: none;
+}
+/* With a value, a click on the strip sets the hue. */
+.strip.pick {
+  cursor: pointer;
 }
 .strip .hues {
   position: absolute;
@@ -722,18 +840,21 @@
   border-radius: var(--radius-lg);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.strip .dim {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: color-mix(in srgb, var(--background) 78%, transparent);
+.strip.pick:hover .hues {
+  box-shadow: inset 0 0 0 1px var(--line2);
 }
+.strip .dim,
 .strip .ex {
   position: absolute;
   top: 0;
   bottom: 0;
   background: color-mix(in srgb, var(--background) 78%, transparent);
+}
+/* An excluded range is above the frame of the included range: a drag inside the frame moves the excluded range. */
+.strip .ex {
   overflow: hidden;
+  cursor: grab;
+  z-index: 1;
 }
 .strip .ex svg {
   position: absolute;
@@ -741,8 +862,9 @@
   width: 100%;
   height: 100%;
 }
-.strip .ex:hover {
-  background: color-mix(in srgb, var(--background) 60%, transparent);
+.strip .rng:hover .ex,
+.strip .rng:focus-within .ex {
+  background: color-mix(in srgb, var(--background) 62%, transparent);
 }
 .strip .incl {
   position: absolute;
@@ -750,27 +872,153 @@
   bottom: 0;
   border-radius: var(--radius-sm);
   box-shadow: 0 0 0 2px var(--fg);
+  cursor: grab;
+}
+.strip .incl.open-r {
+  clip-path: inset(-6px 0 -6px -6px);
+}
+.strip .incl.open-l {
+  clip-path: inset(-6px -6px -6px 0);
+}
+.strip .rng:hover .incl,
+.strip .rng:focus-within .incl {
+  box-shadow: 0 0 0 2px var(--fg), 0 0 0 4px color-mix(in srgb, var(--background) 70%, transparent);
+}
+.strip[data-dragging="move"],
+.strip[data-dragging="move"] * {
+  cursor: grabbing;
+}
+.strip[data-dragging="end"],
+.strip[data-dragging="end"] * {
+  cursor: ew-resize;
+}
+/* A handle at one end of a range: a hit area. Its mark is the next element, at the end of the range. */
+.strip .hd {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 2;
+  cursor: ew-resize;
+  border-radius: var(--radius-sm);
+}
+.strip .mk {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 4px;
+  margin-left: -2px;
+  z-index: 2;
+  border-radius: var(--radius-sm);
+  background: var(--fg);
+  box-shadow: 0 0 0 1.5px var(--background);
+  pointer-events: none;
+  /* The mark is short until a hover, the focus or a drag. */
+  transform: scaleY(0.64);
+  transition: transform 80ms;
+}
+/*
+ * --at: the end of the range. --half: half of its width. --gap: half of the part of the circle that it leaves free.
+ * The hit area is 24 px wide: it goes 8 px into the range and the rest goes out. The two hit areas of a range
+ * do not overlap: in a narrow range they meet in the middle (--in), and when the ends are near on the other side
+ * (a range of almost the full circle) they meet in the middle of the free part (--out). Then they go more into the range.
+ * A hit area goes not more than 8 px out of the strip, where the next control starts; there it goes more into the range.
+ * Only a range that is narrow and at the end of the strip has a hit area of less than 24 px.
+ */
+.strip .hd {
+  --in: min(8px, var(--half));
+  --out: min(calc(24px - var(--in)), var(--gap));
+}
+.strip .hd.from {
+  --left: max(-8px, calc(var(--at) - var(--out)));
+  left: var(--left);
+  width: min(24px, calc(var(--at) + var(--half) - var(--left)));
+}
+.strip .hd.to {
+  --right: min(calc(100% + 8px), calc(var(--at) + var(--out)));
+  --left: max(calc(var(--at) - var(--half)), calc(var(--right) - 24px));
+  left: var(--left);
+  width: calc(var(--right) - var(--left));
+}
+.strip .hd:hover + .mk,
+.strip .hd:focus-visible + .mk,
+.strip[data-dragging] .mk {
+  transform: none;
+}
+/* Remove an excluded range: shows on hover and on focus. */
+/* It is above the strip, after the range, so that it does not cover the range or the hit areas of its ends. */
+.strip .rmx {
+  position: absolute;
+  top: -14px;
+  width: 12px;
+  height: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--ctl);
+  color: var(--fg2);
+  box-shadow: 0 0 0 1px var(--line2);
+  opacity: 0;
   pointer-events: none;
 }
+.strip .rmx::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px 0 -6px;
+}
+.strip .rng:hover .rmx,
+.strip .rng:focus-within .rmx {
+  opacity: 1;
+  pointer-events: auto;
+}
+.strip .rmx:hover {
+  background: var(--soft2);
+  color: var(--fg);
+}
+/* The value: a thumb with a hit area of 24 px. */
 .strip .val {
   position: absolute;
   top: -3px;
   width: 4px;
   height: 30px;
   margin-left: -2px;
+  z-index: 4;
   border-radius: var(--radius-sm);
   background: var(--background);
   box-shadow: 0 0 0 1.5px var(--fg);
+  cursor: ew-resize;
+}
+.strip .val::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+}
+.strip .val:hover,
+.strip[data-dragging] .val {
+  box-shadow: 0 0 0 2.5px var(--fg);
+}
+/* A color that follows another color: a flat tick, not a control. */
+.strip .tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
   pointer-events: none;
 }
+/* The colors that the engine selected: results only. */
 .strip .dot {
   position: absolute;
-  top: 8px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  z-index: 1;
   border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--background);
+  /* A hairline, not a halo: the dot stays visible on its own hue, and it does not look like a handle. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 55%, transparent);
   pointer-events: none;
 }
 .strip .first {
@@ -822,16 +1070,21 @@
 }
 .pop .pr {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
-.pop .pr > .in {
+.pop .pr > .vf,
+.pop .pr > .in,
+.pop .pr > .fill {
   flex: 1;
+  min-width: 0;
 }
-.pop .hint {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--fg2);
+/* In a popover, the message is in the flow, so that it covers no field. */
+.pop .err {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 4px;
 }
 .pop .msg {
   font-size: 12px;
@@ -867,7 +1120,6 @@
   padding: 0 8px;
   border-radius: var(--radius-sm);
   outline: none;
-  cursor: default;
   user-select: none;
 }
 .menu [role^="menuitem"][data-highlighted] {
@@ -884,7 +1136,7 @@
   margin-left: auto;
   padding-left: 16px;
   font-size: 11px;
-  color: var(--fg3);
+  color: var(--fg2);
 }
 .menu [role^="menuitem"] svg {
   color: var(--fg2);

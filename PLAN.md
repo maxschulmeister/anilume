@@ -140,6 +140,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The owner approved a final design in Figma (round 5 on the branch `prototype-main-screen`): "Colors are all the same, just with different constraints." Each row is a color with a hue, a saturation, a lightness, a number of colors and steps for each category. Kinds, the lock, strict mode, the Difference setting, saved presets and the tabs are gone.
 - Check: tests for each edit and for the mapping from the engine result to the table; screenshots of the six states of the design in light and dark; the column edges are the same in each row, in the band and in the header.
 
+### Phase 14: fixes from the UX audit, and a hue strip that is a real control
+
+- A UX audit of the phase 13 screen found 15 problems (× removed a color, the focus went to the page, fields that did not take a click, gray text below 4.5:1, help sentences, and more). The owner agreed to a real range slider on the hue strip.
+- Check: tests for the hue math, the edits and the hue names; the audit scripts again, with numbers; drag and keys on each kind of strip; undo after a drag; the column edges at 1440 px.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -161,6 +166,25 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+
+## Facts from phase 14
+
+- **The hue strip is a range slider** (`src/components/table/hue-strip.tsx`, math in `src/lib/hue.ts`). A hue that the user controls (an exact color, a fixed hue) has a thumb: a drag or a click sets the hue, the arrow keys change it by 1° (Shift: 10°) and wrap at 0/360. An included range and each excluded range have a handle at each end (a slider for the keyboard) and move with a drag inside; they wrap past 360 and keep 5° or more (and leave 5° free). An excluded range shows × on hover and on focus; a click on its body does nothing. A followed hue is a flat tick; the colors of a free hue are small dots with a hairline. Each handle has a hit area of 24 px that goes 16 px out of the range and up to 8 px into it, so the handles of a narrow range do not overlap.
+- **During a drag** the strip shows its own value at once and sends each change to the config in a React transition; the local value also ends in a transition, so the mark does not jump back and the end of a drag sends no second config. Each drag has its own key (`hue:<color>:<start time>`) and is a gesture in the history (`isGesture` in `src/lib/history.ts`): one drag is one undo step, also after a pause. Arrow keys use the key `hue:<color>` and join when they are fast. A click on the thumb changes nothing; a click on a free part of the strip sets the value with one engine run. A drag takes the focus to a mark of the strip.
+- **Marks and hit areas.** A mark (`.mk`) is at the end of its range; its handle (`.hd`) is only a hit area of 24 px: 8 px into the range and the rest out. The two hit areas of a range do not overlap: they meet in the middle of a narrow range and in the middle of the free part of a range of almost the full circle. A hit area goes at most 8 px out of the strip. Only a range that is narrow and at the end of the strip (350–355°) has a smaller hit area. An excluded range is above the frame of an included range.
+- **Remove an excluded range.** The × is above the strip, after the range (it shows on hover and on focus). A press on × that moves more than 3 px is a drag of the range; without a move it removes the range. After a remove, the focus goes to a mark that stays, else to the Hue field.
+- **The Hue field takes hue names**: "red" is the range of red (from the middle to the center before it, to the middle to the next center: red 5–40°), "not red, blue" excludes these ranges and keeps the included range. A color with the name of a hue goes first. A rule with only excluded ranges shows as "not red, blue", as in the summary; in "not …" a name is each excluded range of the color with that name, else the range of the name, so the text of a rule gives the same rule. A typed hue range has a width from 5° to 355°, as on the strip and in "Add a hue range".
+- **Fields** (`ValueField`). The typed text is a draft. Without a draft a field shows its value, also when another control changes it. A draft ends when it applies, on Escape, and when another control changes the color (the fields of a color pass its palette as the source).
+- **Close and remove.** × of the band closes it; Remove (trash icon) is in the band and on the hover of a closed row. Duplicate is in the hue row; the icons align with the name.
+- **Focus.** An open band puts the focus on its name (also for a new color from "+ Color" or Duplicate; the menu holds the focus until it closes, so "+ Color" gives the focus itself). A close (Escape, ×, a click outside) gives the focus back to the name of the row; a remove gives it to the next row, the row before, or "+ Color". A click on a row does not move the page: the band scrolls into view only for a new color.
+- **Escape** closes only the top layer: a popover, a menu or a tooltip marks the event as handled (Radix calls `preventDefault`). A field with a changed text resets it and marks the event; else Escape closes the band, also from a text field.
+- **Hover and cursor**: one rule set. Text fields have the I-beam; a disabled control has the arrow and is dim. A closed row has a quiet hover background. The label and the input of a field fill its box, so each click in the box focuses the input; the color input covers 28 × 28 px. Fields have a 2 px focus ring. The − and + of a header chip are 24 px wide when they show (was 18).
+- **Words.** No row labels Hue and Color in the band; category names as typed; "Looks like brand."; no help sentences ("Add a hue range", the preview card, the export formats); "Lightness range". A message is below its field: in the flow in a popover, a bubble in the band.
+- **Contrast.** Gray text is `--fg2`, 5.28:1 or more in light and 7.39:1 or more in dark; `--fg3` is for icons and placeholders. The error bubble is 16.3:1. Contrast labels on the steps are 11 px. The header gap is 3 px (was 6), so "background" fits at 1440 px.
+- **Wait cue.** While the engine calculates, the steps dim to 70 %, from 150 ms after the start.
+- **Preview.** The sample controls are real elements (buttons, a switch, a field, a text area) with the hover and focus states of shadcn/ui, from the variables of the export only. They have no effect; Cancel clears the fields. A token tile that opens a menu has a chevron.
+- **Remove** has the trash icon everywhere (a row, the band, a category, a contrast target); × closes.
+- **Not done.** Narrow windows (next phase, target 320 px). In the category popover, Escape closes the popover and does not reset a bad text first (Radix gets the key first).
 
 ## Facts from phase 13
 

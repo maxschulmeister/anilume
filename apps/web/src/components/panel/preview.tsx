@@ -1,9 +1,9 @@
 import type { ShadcnRoles } from "@color/engine";
 import { DropdownMenu } from "radix-ui";
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
 import { ThemeScope } from "@/components/panel/theme-scope";
-import { MenuCheck } from "@/components/parts";
+import { Icon, MenuCheck } from "@/components/parts";
 import { CHART_COUNT, chooseChart, chooseRole, previewRoles, rolePalettes, selectRoles, type Role, type SemanticRole } from "@/lib/roles";
 import { hexOf } from "@/lib/table";
 
@@ -51,6 +51,7 @@ function Tile({ token, role }: { token: string; role?: Role | number }) {
       <DropdownMenu.Trigger asChild disabled={isStale || (typeof role === "number" && role > selection.charts.length)}>
         <button type="button" className="pv-tok" aria-label={`${token}: ${current ?? "no palette"}. Choose the palette`}>
           {body}
+          <Icon name="chevron" size={10} />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -91,9 +92,13 @@ const payouts: readonly { name: string; amount: string; status: string; role: Se
   { name: "Stripe", amount: "$1,200.00", status: "Failed", role: "negative" },
 ];
 
-/** The preview: shadcn/ui cards in the theme of the user, in the mode of the app. */
+/**
+ * The preview: shadcn/ui cards in the theme of the user, in the mode of the app.
+ * The sample controls are real elements: a hover and the focus show the colors of these states. They have no effect.
+ */
 export function Preview() {
   const { result, roles: chosen, mode } = useApp();
+  const [isOn, setIsOn] = useState(true);
   const roles = useMemo(() => (result ? previewRoles(result, chosen) : null), [result, chosen]);
   if (!result) return <p className="pv-empty">Calculating the colors…</p>;
   if (!roles) return <p className="pv-empty">No color has steps. Give a category one or more steps.</p>;
@@ -103,8 +108,7 @@ export function Preview() {
     <ThemeScope roles={roles} mode={mode} className="pv">
       <section aria-label="Preview">
         <div className="pv-card wide">
-          <h4>Your theme</h4>
-          <p>The shadcn/ui variables of your palettes.</p>
+          <h4>shadcn/ui variables</h4>
           <div className="pv-toks">
             {tiles.map((tile) => (
               <Tile key={tile.token} {...tile} />
@@ -115,9 +119,15 @@ export function Preview() {
           <div className="pv-col">
             <div className="pv-card">
               <div className="pv-row">
-                <span className="pv-btn pri">Button</span>
-                <span className="pv-btn sec">Secondary</span>
-                <span className="pv-btn outl">Outline</span>
+                <button type="button" className="pv-btn pri">
+                  Button
+                </button>
+                <button type="button" className="pv-btn sec">
+                  Secondary
+                </button>
+                <button type="button" className="pv-btn outl">
+                  Outline
+                </button>
               </div>
               <div className="pv-row">
                 <span className="pv-bdg pri">Badge</span>
@@ -129,10 +139,10 @@ export function Preview() {
                   </span>
                 )}
               </div>
-              <div className="pv-row">
-                <span className="pv-switch" aria-hidden="true" />
+              <label className="pv-row">
+                <button type="button" role="switch" className="pv-switch" aria-checked={isOn} onClick={() => setIsOn(!isOn)} />
                 Two-factor authentication
-              </div>
+              </label>
             </div>
             <div className="pv-card">
               <h4>Traffic by channel</h4>
@@ -146,15 +156,20 @@ export function Preview() {
                 ))}
               </div>
             </div>
-            <div className="pv-card">
+            {/* Cancel is a reset button: it clears the fields. Send does nothing. */}
+            <form className="pv-card" onSubmit={(event) => event.preventDefault()}>
               <h4>Send feedback</h4>
-              <div className="pv-in">Name</div>
-              <div className="pv-in tall">Message</div>
+              <input className="pv-in" placeholder="Name" aria-label="Name" autoComplete="off" />
+              <textarea className="pv-in tall" placeholder="Message" aria-label="Message" />
               <div className="pv-row">
-                <span className="pv-btn pri">Send</span>
-                <span className="pv-btn outl">Cancel</span>
+                <button type="submit" className="pv-btn pri">
+                  Send
+                </button>
+                <button type="reset" className="pv-btn outl">
+                  Cancel
+                </button>
               </div>
-            </div>
+            </form>
           </div>
           <div className="pv-col">
             <div className="pv-card">

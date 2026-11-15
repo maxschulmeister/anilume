@@ -3,7 +3,8 @@ import { parseHex } from "@/lib/hex";
 
 /**
  * A field of the color in work: a label at the left and the value at the right.
- * The value applies on Enter and when the field loses the focus. A bad value shows the message of `commit`.
+ * The typed text applies on Enter and when the field loses the focus. A bad text shows the message of `commit`.
+ * Without a typed text, the field shows the value. A typed text ends when another control changes `source`.
  */
 export function ValueField({
   label,
@@ -11,8 +12,8 @@ export function ValueField({
   quiet,
   placeholder,
   commit,
-  style,
   isName,
+  source,
 }: {
   label: string;
   value: string;
@@ -20,57 +21,74 @@ export function ValueField({
   placeholder?: string;
   /** Applies the text. Returns a message when the text is not valid. */
   commit: (text: string) => string | undefined;
-  style?: React.CSSProperties;
   /** The name of the color in work: no frame, and the label is only for a screen reader. */
   isName?: boolean;
+  /** What the value comes from, when the same text can be more than one value. Default: the value. */
+  source?: unknown;
 }) {
   const id = useId();
-  const [text, setText] = useState(value);
-  const [message, setMessage] = useState<string>();
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value);
-  }, [value]);
+  /** The text that the user typed and that is not applied, and its message. */
+  const [draft, setDraft] = useState<{ readonly text: string; readonly message?: string }>();
+  // Another control changed the value: the typed text ends. (State that follows a prop, without an effect.)
+  const from = source ?? value;
+  const [seen, setSeen] = useState(from);
+  if (seen !== from) {
+    setSeen(from);
+    setDraft(undefined);
+  }
+  const text = draft?.text ?? value;
+  const message = draft?.message;
   const apply = () => {
-    if (text === value) return setMessage(undefined);
-    setMessage(commit(text));
+    if (!draft || draft.text === value) return setDraft(undefined);
+    const problem = commit(draft.text);
+    setDraft(problem === undefined ? undefined : { ...draft, message: problem });
   };
+  const input = (
+    <input
+      id={id}
+      className={isName ? "nm-in" : undefined}
+      value={text}
+      placeholder={placeholder}
+      spellCheck={false}
+      autoComplete="off"
+      aria-invalid={message !== undefined}
+      aria-describedby={message ? `${id}-error` : undefined}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+      onBlur={apply}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") apply();
+        // Escape resets a typed text. With nothing to reset, Escape goes on and closes the band.
+        if (event.key === "Escape" && draft) {
+          event.preventDefault();
+          setDraft(undefined);
+        }
+      }}
+    />
+  );
+  // The message is below the field: in a popover it is in the flow, in the band (rows of a fixed height) it is a bubble.
+  const error = message && (
+    <span id={`${id}-error`} role="alert" className="err">
+      {message}
+    </span>
+  );
+  if (isName)
+    return (
+      <div className="nm-field">
+        <label htmlFor={id} className="sr-only">
+          {label}
+        </label>
+        {input}
+        {error}
+      </div>
+    );
   return (
-    <div className={isName ? "nm-field" : `in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined} style={style}>
-      <label htmlFor={id} className={isName ? "sr-only" : undefined}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className={isName ? "nm-in" : undefined}
-        value={text}
-        placeholder={placeholder}
-        spellCheck={false}
-        autoComplete="off"
-        aria-invalid={message !== undefined}
-        aria-describedby={message ? `${id}-error` : undefined}
-        onFocus={(event) => {
-          focused.current = true;
-          event.target.select();
-        }}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={() => {
-          focused.current = false;
-          apply();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") apply();
-          if (event.key === "Escape") {
-            setText(value);
-            setMessage(undefined);
-          }
-        }}
-      />
-      {message && (
-        <span id={`${id}-error`} role="alert" className="err">
-          {message}
-        </span>
-      )}
+    <div className="vf">
+      <div className={`in${quiet && !draft ? " quiet" : ""}`} data-invalid={message !== undefined}>
+        <label htmlFor={id}>{label}</label>
+        {input}
+      </div>
+      {error}
     </div>
   );
 }
@@ -85,7 +103,7 @@ export function ColorField({ hex, exact, readOnly, label, onColor }: { hex: stri
   const swatch = <span className="sw" style={{ background: hex }} />;
   if (readOnly)
     return (
-      <div className="field quiet" aria-label={label}>
+      <div className="field quiet ro" aria-label={label}>
         {swatch}
         <code>{hex}</code>
       </div>

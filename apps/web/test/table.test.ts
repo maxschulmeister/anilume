@@ -131,7 +131,7 @@ describe("the problems", () => {
     const problems = problemsOf(near, definePalette(near), "light");
     expect(Object.keys(problems)).toEqual(["info"]);
     const [problem] = problems.info!;
-    expect(problem!.message).toBe("Info looks like brand.");
+    expect(problem!.message).toBe("Looks like brand.");
     expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust color", "Accept the difference"]);
     // Accept sets the minimum to the distance that the engine measured.
     const distance = definePalette(near).diagnostics.find((d) => d.code === "distance")!.distance!;
@@ -139,7 +139,7 @@ describe("the problems", () => {
     expect(problem!.step).toBe(9);
     for (const { fix } of problem!.fixes) {
       const next = applyFix(near, fix);
-      expect(problemsOf(next, definePalette(next), "light").info ?? []).not.toContainEqual(expect.objectContaining({ message: "Info looks like brand." }));
+      expect(problemsOf(next, definePalette(next), "light").info ?? []).not.toContainEqual(expect.objectContaining({ message: "Looks like brand." }));
     }
   });
 

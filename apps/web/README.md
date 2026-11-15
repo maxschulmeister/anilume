@@ -21,9 +21,10 @@ One screen. Every row is a color with constraints.
 
 - **App bar.** The page background of light and dark mode (a step of your palettes or a hex value), Light and Dark (the mode of the app, the table and the preview), Color-blind safe (status colors without red and green, and the check of similar colors includes color blindness), undo, redo, Copy link, Preview and Export.
 - **Table.** A column for each category, from light to dark. The width of a column is its range on the 12-step ladder. The header has the shared number of steps of each category (hover or Tab to it for − and +) and its name (click for the name, the range, the main step, the contrast target and Remove). A row has the name, a summary of the constraints, the color and the steps. Text steps show their contrast with the page.
-- **Color in work.** A click on a row shows its constraints: the steps of each category (the shared number or its own), the hue (a value, a range to include, ranges to exclude, or another color to follow), saturation, lightness and the number of colors. Duplicate and remove are there too.
+- **Color in work.** A click on a row shows its constraints: the steps of each category (the shared number or its own), the hue (a value, a range to include, ranges to exclude, or another color to follow), saturation, lightness and the number of colors. Duplicate and Remove are there too; × closes it, and so does Escape. The focus goes to its name.
+- **Hue strip.** A range slider: drag the thumb of a value, the handles of a range or the inside of a range; arrow keys change a value or an end by 1° (Shift: 10°). × above an excluded range removes it. The Hue field also takes hue names ("red", "not red, blue").
 - **Problems.** A problem shows under its row, with its fixes: Adjust step, Adjust color, Accept (a lower target or a smaller difference).
-- **Right panel.** The preview in your theme, in shadcn/ui cards. Click a token tile to choose the palette of its shadcn/ui role. Export shows the code in the same place: CSS, Tailwind, shadcn/ui and JSON, to copy or to download. Drag the left edge to change the width.
+- **Right panel.** The preview in your theme, in shadcn/ui cards. Click a token tile to choose the palette of its shadcn/ui role. The sample controls show their hover and focus colors. Export shows the code in the same place: CSS, Tailwind, shadcn/ui and JSON, to copy or to download. Drag the left edge to change the width.
 
 ## How it works
 
@@ -33,6 +34,7 @@ One screen. Every row is a color with constraints.
 | Undo | `src/lib/history.ts`, `src/hooks/use-config.ts` | Each edit is an undo step. Fast edits of one control (a drag, a typed number) are one step. The history keeps the config and the chosen roles together, so an undo of a palette rename or of Reset gives both back. |
 | Edits | `src/lib/edits.ts` | Each edit is a function from a config to a new config. An edit removes a key when its value is the default. |
 | Table | `src/lib/table.ts`, `src/lib/constraints.ts` | The columns, the rows and the problems from the config and the engine result. The constraints of a color as text, and the text of a field as a rule. |
+| Hue strip | `src/lib/hue.ts`, `src/components/table/hue-strip.tsx` | Position and degrees, the wrap at 360, a move and a change of one end of a range (5° or more). During a drag the strip shows its own value; the config follows in a React transition, and one drag is one undo step. |
 | Engine | `src/lib/engine-protocol.ts`, `src/lib/engine.worker.ts` | The engine runs in a Web Worker. While the worker is busy, only the newest config waits. The last good result stays on the screen. |
 | Roles | `src/lib/roles.ts` | `selectRoles` gives the palette of each shadcn/ui role: the chosen palette, else the default of `toShadcn`. A choice that names a palette that is not there uses the default. The export and the preview use this selection. The preview does not fail when a palette or a category is missing. |
 | App mode | `src/lib/appearance.ts`, `src/hooks/use-appearance.ts`, `index.html` | The mode is in local storage (`color:appearance`); the system mode has no entry. Dark mode is the class `dark` on the `html` element. A script in `index.html` sets it before the first paint, with the same rule (a test compares them). The dark variant in `src/styles/app.css` leaves out a light preview in a dark page. |
@@ -40,7 +42,7 @@ One screen. Every row is a color with constraints.
 
 ## Components
 
-The screen uses Radix primitives (popover, dropdown menu, tooltip) with the styles of `src/styles/screen.css`. The preview uses `src/styles/preview.css` with the shadcn/ui variables of your theme. The chrome is neutral: it uses only the neutral steps of the app theme.
+The screen uses Radix primitives (popover, dropdown menu, tooltip) with the styles of `src/styles/screen.css`. The preview uses `src/styles/preview.css` with the shadcn/ui variables of your theme. The chrome is neutral: it uses only the neutral steps of the app theme. A control has a hover state and the hand cursor; a text field has the I-beam; a disabled control is dim and has the arrow. Text uses `--fg` or `--fg2` (4.5:1 or more); `--fg3` is for icons and placeholders.
 
 ## Rules for changes
 
