@@ -85,6 +85,33 @@ describe("the problems", () => {
     expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust step", "Accept 3.2:1"]);
   });
 
+  test("the Accept label shows the value that its fix sets", () => {
+    const [problem] = problemsOf(override, definePalette(override), "light").brand!;
+    const accept = problem!.fixes[1]!;
+    const [patch] = accept.fix.patches;
+    expect(patch).toEqual({ path: ["categories", "text", "limits", "0", "min"], value: 3.24 });
+    expect(accept.label).toBe("Accept 3.2:1");
+  });
+
+  test("a target in WCAG and a target in APCA: one value and one label for each", () => {
+    const both: Config = { ...override, categories: { ...radixCategories, text: { ...radixCategories.text!, limits: [{ against: "page", min: 4.5 }, { against: "page", min: 75, model: "apca" }] } } };
+    const [problem] = problemsOf(both, definePalette(both), "light").brand!;
+    expect(problem!.message).toBe("Step 11: 3.2:1 and Lc 59, needs 4.5:1 and Lc 75");
+    expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust step", "Accept 3.2:1 and Lc 59"]);
+    expect(problem!.fixes[1]!.fix.patches.map((p) => p.value)).toEqual([3.24, 59.53]);
+  });
+
+  test("a fix that removes an override and lowers a target: the label names both", () => {
+    const result = definePalette(override);
+    const [diagnostic] = result.diagnostics.filter((d) => d.code === "contrast" && d.mode === "light");
+    const mixed = {
+      ...diagnostic!,
+      fix: { label: "Remove the override; lower the limit", patches: [...diagnostic!.fix.patches, { path: ["categories", "text", "limits", "0", "min"], value: 3.9 }] },
+    };
+    const [problem] = problemsOf(override, { ...result, diagnostics: [mixed] }, "light").brand!;
+    expect(problem!.fixes[0]!.label).toBe("Adjust step and accept 3.9:1");
+  });
+
   test("each fix removes its problem", () => {
     const [problem] = problemsOf(override, definePalette(override), "light").brand!;
     for (const { fix } of problem!.fixes) {
@@ -106,6 +133,9 @@ describe("the problems", () => {
     const [problem] = problems.info!;
     expect(problem!.message).toBe("Info looks like brand.");
     expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust color", "Accept the difference"]);
+    // Accept sets the minimum to the distance that the engine measured.
+    const distance = definePalette(near).diagnostics.find((d) => d.code === "distance")!.distance!;
+    expect(problem!.fixes[1]!.fix.patches).toEqual([{ path: ["distance", "minimum"], value: Math.floor(distance) }]);
     expect(problem!.step).toBe(9);
     for (const { fix } of problem!.fixes) {
       const next = applyFix(near, fix);

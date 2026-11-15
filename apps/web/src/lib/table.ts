@@ -139,14 +139,25 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const isLower = (patch: Patch) => patch.path[0] === "categories" && patch.path.at(-1) === "min";
 const ratio = (value: number) => `${(Math.floor(value * 10) / 10).toFixed(1)}:1`;
 
-/** The label of an engine fix, in the words of the owner. */
-function labelOf_(fix: Fix, accept: string): string {
-  const paths = fix.patches.map((p) => p.path);
-  if (paths.some((p) => p[0] === "palettes" && p[2] === "overrides")) return "Adjust step";
-  if (fix.patches.every(isLower)) return accept;
-  if (paths.every((p) => p[0] === "distance")) return "Accept the difference";
-  if (paths.every((p) => p[0] === "palettes")) return "Adjust color";
-  return fix.label;
+/** A contrast value in the model of its limit: "3.2:1" or "Lc 59". */
+const contrastLabel = (limit: Limit | undefined, value: number) => (limit?.model === "apca" ? `Lc ${Math.floor(value)}` : ratio(value));
+
+/** The label of a fix, in the words of the owner. A lower target shows the value that the fix sets. */
+function fixLabel(fix: Fix, config: Config): string {
+  const categories = categoriesOf(config);
+  const lowers = fix.patches.filter(isLower);
+  const accept = lowers.map((p) => contrastLabel(categories[p.path[1]!]?.limits?.[Number(p.path[3])], p.value as number)).join(" and ");
+  const paths = fix.patches.filter((p) => !isLower(p)).map((p) => p.path);
+  if (paths.length === 0) return lowers.length > 0 ? `Accept ${accept}` : fix.label;
+  const action = paths.some((p) => p[0] === "palettes" && p[2] === "overrides")
+    ? "Adjust step"
+    : paths.every((p) => p[0] === "distance")
+      ? "Accept the difference"
+      : paths.every((p) => p[0] === "palettes")
+        ? "Adjust color"
+        : undefined;
+  if (action === undefined) return fix.label;
+  return lowers.length > 0 ? `${action} and accept ${accept}` : action;
 }
 
 /** The contrast of a step with the page in a model: the smallest over the gamuts of the finding. */
@@ -195,11 +206,11 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
         key,
         message: `${capital(second!)} looks like ${first}.`,
         ...(solid !== undefined && solid >= 0 ? { step: solid + 1 } : {}),
-        fixes: [{ label: labelOf_(d.fix, "Accept the difference"), fix: d.fix }],
+        fixes: [{ label: fixLabel(d.fix, config), fix: d.fix }],
       };
-      if (!d.fix.patches.every((p) => p.path[0] === "distance")) {
-        const value = Number(/distance (\d+(?:\.\d+)?)/.exec(d.message)?.[1]);
-        if (Number.isFinite(value)) problem.fixes = [...problem.fixes, { label: "Accept the difference", fix: { label: "Accept the difference", patches: [{ path: ["distance", "minimum"], value: Math.floor(value) }] } }];
+      if (!d.fix.patches.every((p) => p.path[0] === "distance") && d.distance !== undefined) {
+        const accept: Fix = { label: "Accept the difference", patches: [{ path: ["distance", "minimum"], value: Math.floor(d.distance) }] };
+        problem.fixes = [...problem.fixes, { label: fixLabel(accept, config), fix: accept }];
       }
     } else {
       const line = d.palettes[0]!;
@@ -214,23 +225,24 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
       });
       const category = palette?.scales[d.mode ?? mode]?.srgb[(d.step ?? 1) - 1]?.category;
       const known = values.every((v) => v !== undefined) && shownValues.every((v) => v !== undefined) && limits.length > 0 && category !== undefined;
-      const smallest = known ? Math.min(...(shownValues as number[])) : undefined;
-      const lowest = known ? Math.min(...(values as number[])) : undefined;
+      // One value for each limit, in the model of that limit.
       const need = limits.map((l) => (l.model === "apca" ? `Lc ${l.min}` : `${l.min}:1`)).join(" and ");
-      const has = smallest === undefined ? "" : limits[0]?.model === "apca" ? `Lc ${Math.floor(smallest)}, ` : `${ratio(smallest)}, `;
+      const has = known ? `${limits.map((l, k) => contrastLabel(l, shownValues[k]!)).join(" and ")}, ` : "";
       const message =
         d.code === "order"
           ? `${where} ${d.step}: it cannot stay in order and reach ${need}`
           : `${where} ${d.step}: ${has}needs ${need}${limits.some((l) => l.against !== "page") ? " on its other steps" : ""}`;
-      const accept = lowest === undefined ? "Accept" : `Accept ${limits[0]?.model === "apca" ? `Lc ${Math.floor(lowest)}` : ratio(lowest)}`;
-      const fixes: { label: string; fix: Fix }[] = [{ label: labelOf_(d.fix, accept), fix: d.fix }];
+      const fixes: { label: string; fix: Fix }[] = [{ label: fixLabel(d.fix, config), fix: d.fix }];
       if (known && !d.fix.patches.every(isLower)) {
         const own = categories[category!]?.limits ?? [];
         const patches = limits.flatMap((limit, k) => {
           const index = own.findIndex((l) => l.against === limit.against && (l.model ?? "wcag") === (limit.model ?? "wcag") && l.min === limit.min);
           return index < 0 ? [] : [{ path: ["categories", category!, "limits", String(index), "min"], value: Math.floor(values[k]! * 100) / 100 }];
         });
-        if (patches.length === limits.length) fixes.push({ label: accept, fix: { label: accept, patches } });
+        if (patches.length === limits.length) {
+          const label = fixLabel({ label: "", patches }, config);
+          fixes.push({ label, fix: { label, patches } });
+        }
       }
       problem = { line, key, message, ...(d.step !== undefined && !isOther ? { step: d.step } : {}), fixes };
     }
