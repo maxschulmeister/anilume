@@ -336,6 +336,28 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   const light = isStacked ? all : [sat[1]! + 1, n - 1];
   const colors = isStacked ? all : [n, n];
   const cats = isStacked ? "cats stack" : "cats";
+  // Below 640 px of table width, Duplicate and Remove go after the other controls (the row "acts"), so that the Tab order follows the screen.
+  // Only one place shows at a time (styles/screen.css).
+  const duplicate = (
+    <button
+      type="button"
+      className="btn ghost"
+      onClick={() => {
+        const next = duplicatePalette(config, source);
+        update(() => next.config);
+        onAdded(next.name);
+      }}
+    >
+      <Icon name="copy" size={14} />
+      Duplicate
+    </button>
+  );
+  const remove = (
+    <button type="button" className="btn ghost" onClick={onRemove}>
+      <Icon name="trash" size={14} />
+      Remove
+    </button>
+  );
 
   return (
     <div ref={ref} className="work" aria-label={`Constraints of ${source}`} role="group">
@@ -348,7 +370,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
           ))}
         </Fragment>
       ))}
-      <div className="row det">
+      <div className="row det steps">
         <div />
         <span className="dl">Steps</span>
         <div className="cats">
@@ -361,20 +383,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
         <div />
       </div>
       <div className="row det hue">
-        <div>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              const next = duplicatePalette(config, source);
-              update(() => next.config);
-              onAdded(next.name);
-            }}
-          >
-            <Icon name="copy" size={14} />
-            Duplicate
-          </button>
-        </div>
+        <div>{duplicate}</div>
         <div />
         <div className={cats}>
           <Span from={strip[0]!} to={strip[1]!}>
@@ -399,12 +408,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
         <div />
       </div>
       <div className="row det vals">
-        <div>
-          <button type="button" className="btn ghost" onClick={onRemove}>
-            <Icon name="trash" size={14} />
-            Remove
-          </button>
-        </div>
+        <div>{remove}</div>
         <div />
         <div className={cats}>
           <Span from={sat[0]!} to={sat[1]!}>
@@ -432,6 +436,10 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
           </Span>
         </div>
         <div />
+      </div>
+      <div className="row det acts">
+        {duplicate}
+        {remove}
       </div>
     </div>
   );

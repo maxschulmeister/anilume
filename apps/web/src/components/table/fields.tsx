@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { parseHex } from "@/lib/hex";
 
 /**
@@ -146,7 +146,11 @@ export function ColorField({ hex, exact, readOnly, label, onColor }: { hex: stri
   );
 }
 
-/** A cell of the band that spans columns of the categories. */
+/** A cell of the band that spans columns of the categories. Below 640 px of table width it spans all of them (styles/screen.css). */
 export function Span({ from, to, children }: { from: number; to: number; children: ReactNode }) {
-  return <div style={{ gridColumn: `${from} / ${to + 1}`, minWidth: 0, display: "grid" }}>{children}</div>;
+  return (
+    <div className="span" style={{ "--from": from, "--to": to + 1 } as CSSProperties}>
+      {children}
+    </div>
+  );
 }
