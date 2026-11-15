@@ -17,11 +17,11 @@ describe("the text of a rule", () => {
     expect(formatRule("lightness", undefined)).toBe("Auto");
   });
 
-  test("a color with one exact value shows the values of its solid step", () => {
+  test("a color with one exact value shows the values of its solid step, as whole numbers", () => {
     const solid = { l: 0.543, c: 0.191, h: 266.8 };
-    expect(formatRule("hue", undefined, solid)).toBe("266.8°");
-    expect(formatRule("chroma", undefined, solid)).toBe("47.8%");
-    expect(formatRule("lightness", undefined, solid)).toBe("54.3%");
+    expect(formatRule("hue", undefined, solid)).toBe("267°");
+    expect(formatRule("chroma", undefined, solid)).toBe("48%");
+    expect(formatRule("lightness", undefined, solid)).toBe("54%");
   });
 });
 

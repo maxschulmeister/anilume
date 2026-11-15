@@ -1,4 +1,4 @@
-import type { Config, ShadcnRoles } from "@color/engine";
+import type { Config, Gamut, Mode, ShadcnRoles } from "@color/engine";
 import { createContext, useContext } from "react";
 import type { Work } from "@/hooks/use-config";
 import type { EngineState } from "@/lib/engine-protocol";
@@ -12,6 +12,9 @@ export interface AppState extends EngineState {
   readonly setRoles: (roles: ShadcnRoles) => void;
   /** Changes the config and the roles in one undo step, for example at a palette rename. */
   readonly edit: (change: (work: Work) => Work, key?: string) => void;
+  /** The mode that the table and the preview show: the mode of the app. */
+  readonly mode: Mode;
+  readonly gamut: Gamut;
 }
 
 export const AppContext = createContext<AppState | null>(null);

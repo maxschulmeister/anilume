@@ -14,7 +14,8 @@ const toValue = (property: Property, shown: number) => (property === "hue" ? sho
 
 /** The text of a rule. Undefined: "Auto". The solid gives the value of a palette with one color. */
 export function formatRule(property: Property, rule: Rule | undefined, solid?: Solid): string {
-  if (!rule) return solid ? `${show(property, solid[key[property]])}${unit[property]}` : "Auto";
+  // The values of a color with one exact value are measured, so they show as whole numbers.
+  if (!rule) return solid ? `${Math.round(show(property, solid[key[property]]))}${unit[property]}` : "Auto";
   if (rule.rule === "fix") return `${show(property, rule.value)}${unit[property]}`;
   if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : "Auto";
   const factor = rule.factor !== undefined && rule.factor !== 1 ? ` × ${rule.factor}` : "";

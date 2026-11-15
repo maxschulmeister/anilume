@@ -1,61 +1,60 @@
-import type { Config, ShadcnRoles } from "@color/engine";
-import { useCallback, useEffect, useMemo } from "react";
+import type { Config, Mode, ShadcnRoles } from "@color/engine";
+import { Tooltip } from "radix-ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppBar, type PanelView } from "@/components/app-bar";
 import { AppContext, type AppState } from "@/components/app-context";
-import { Editor } from "@/components/editor/editor";
-import { Exports } from "@/components/exports";
-import { Header } from "@/components/header";
-import { Preview } from "@/components/preview/preview";
-import { Scales } from "@/components/scales";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Warnings } from "@/components/warnings";
+import { Export } from "@/components/panel/export";
+import { Panel } from "@/components/panel/panel";
+import { Preview } from "@/components/panel/preview";
+import { Icon } from "@/components/parts";
+import { ColorTable } from "@/components/table/table";
+import { useAppearance } from "@/hooks/use-appearance";
 import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
-import { useMedia } from "@/hooks/use-media";
-import { defaultConfig } from "@/lib/defaults";
-
-export const tabs = ["editor", "preview", "scales", "warnings", "export"] as const;
-export type Tab = (typeof tabs)[number];
+import { useGamut, useMedia } from "@/hooks/use-media";
+import { isDark } from "@/lib/appearance";
 
 interface AppProps {
   /** The config and the roles in the link. */
   readonly link: Link;
-  readonly tab: Tab;
   readonly onLinkChange: (link: Link) => void;
-  readonly onTabChange: (tab: Tab) => void;
 }
 
 const isTextField = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-function Notice({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) {
+function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-negative-6 bg-negative-3 px-3 py-2 text-sm">
-      <div className="max-w-prose">
-        <p className="font-medium text-negative-11">{title}</p>
-        <p className="text-pretty">{children}</p>
-      </div>
+    <div role="alert" className="notice">
+      <Icon name="alert" size={14} />
+      <p>{children}</p>
       {action}
     </div>
   );
 }
 
-export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
+/** The main screen: every row is a color. The right panel shows the preview or the code. */
+export function App({ link, onLinkChange }: AppProps) {
   const { config, roles, edit, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
+  const [appearance, setAppearance] = useAppearance();
+  const mode: Mode = isDark(appearance, useMedia("(prefers-color-scheme: dark)")) ? "dark" : "light";
+  const gamut = useGamut();
   const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
-  const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles }), [engine, config, update, edit, roles, setRoles]);
-  // One undo step gives back the config and the roles.
-  const reset = () => edit(() => ({ config: defaultConfig, roles: {} }));
+  const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
+  const [work, setWork] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PanelView>("preview");
+  const [width, setWidth] = useState(560);
 
-  // On a wide screen the editor is always there. On a narrow screen it is one of the tabs.
-  const isWide = useMedia("(min-width: 64rem)");
-  const shown = isWide && tab === "editor" ? "preview" : tab;
+  // The color in work goes away when an undo removes it.
+  useEffect(() => {
+    if (work !== null && !config.palettes[work]) setWork(null);
+  }, [config, work]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isTextField(event.target) && !document.querySelector("[data-radix-popper-content-wrapper]")) setWork(null);
       // A text field has its own undo.
       if (!(event.metaKey || event.ctrlKey) || isTextField(event.target)) return;
       const key = event.key.toLowerCase();
@@ -68,97 +67,62 @@ export function App({ link, tab, onLinkChange, onTabChange }: AppProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [undo, redo]);
 
-  const count = engine.result?.diagnostics.length ?? 0;
-  const editor = (
-    <aside aria-label="Config editor">
-      <Editor />
-    </aside>
-  );
-
   return (
-    <TooltipProvider>
+    <Tooltip.Provider delayDuration={400}>
       <AppContext.Provider value={state}>
-        <a
-          href="#main"
-          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-30 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm"
-        >
-          Skip to the result
-        </a>
-        <Header isPending={engine.isPending} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onReset={reset} shareLink={shareLink} />
-        <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
-          {isWide && (
-            <div className="sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-r">{editor}</div>
-          )}
-          <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-4 p-4 outline-none lg:px-6">
-            {linkProblem && (
-              <Notice
-                title="The config in the link is not valid."
-                action={
-                  <Button variant="outline" size="sm" onClick={dismissLinkProblem}>
-                    Close message
-                  </Button>
-                }
-              >
-                {linkProblem} The app shows the last valid config.
-              </Notice>
-            )}
-            {engine.error && (
-              <Notice
-                title="The engine cannot use this config."
-                action={
-                  canUndo && (
-                    <Button variant="outline" size="sm" onClick={undo}>
-                      Undo the last change
-                    </Button>
-                  )
-                }
-              >
-                {engine.error}. {engine.result ? "The result below is from the last valid config." : ""}
-              </Notice>
-            )}
-            <Tabs value={shown} onValueChange={(value) => onTabChange(value as Tab)} className="gap-4">
-              <TabsList aria-label="Views" className="max-w-full justify-start overflow-x-auto">
-                {!isWide && <TabsTrigger value="editor" className="flex-none">Editor</TabsTrigger>}
-                <TabsTrigger value="preview" className="flex-none">Preview</TabsTrigger>
-                <TabsTrigger value="scales" className="flex-none">Scales</TabsTrigger>
-                <TabsTrigger value="warnings" className="flex-none">
-                  Warnings
-                  {count > 0 && (
-                    <span className="rounded-full bg-warning-9 px-1.5 text-[0.6875rem] leading-4 font-semibold text-neutral-12 tabular-nums dark:text-neutral-1">
-                      <span className="sr-only">: </span>
-                      {count}
-                    </span>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="export" className="flex-none">Export</TabsTrigger>
-              </TabsList>
-              {!isWide && (
-                <TabsContent value="editor" className="-mx-4">
-                  {editor}
-                </TabsContent>
+        <div className="screen">
+          <AppBar
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={undo}
+            onRedo={redo}
+            shareLink={shareLink}
+            onMode={setAppearance}
+            panel={panel}
+            onPanel={setPanel}
+          />
+          <div className="body">
+            <main
+              className="editor"
+              aria-label="Colors"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setWork(null);
+              }}
+            >
+              {linkProblem && (
+                <Notice
+                  action={
+                    <button type="button" className="btn xs" onClick={dismissLinkProblem}>
+                      Close
+                    </button>
+                  }
+                >
+                  The config in the link is not valid. {linkProblem} The app shows the last valid config.
+                </Notice>
               )}
-              {engine.result ? (
-                <>
-                  <TabsContent value="preview">
-                    <Preview />
-                  </TabsContent>
-                  <TabsContent value="scales">
-                    <Scales />
-                  </TabsContent>
-                  <TabsContent value="warnings">
-                    <Warnings />
-                  </TabsContent>
-                  <TabsContent value="export">
-                    <Exports />
-                  </TabsContent>
-                </>
-              ) : (
-                shown !== "editor" && engine.isPending && <p className="py-16 text-center text-sm text-muted-foreground">Calculating the colors…</p>
+              {engine.error && (
+                <Notice
+                  action={
+                    canUndo && (
+                      <button type="button" className="btn xs" onClick={undo}>
+                        Undo
+                      </button>
+                    )
+                  }
+                >
+                  The engine cannot use this config: {engine.error}. {engine.result ? "The colors are from the last valid config." : ""}
+                </Notice>
               )}
-            </Tabs>
-          </main>
+              <ColorTable work={work} onWork={setWork} />
+            </main>
+            {panel && (
+              <Panel width={width} onWidth={setWidth} label={panel === "preview" ? "Preview" : "Export"}>
+                {panel === "preview" ? <Preview /> : <Export />}
+              </Panel>
+            )}
+          </div>
         </div>
       </AppContext.Provider>
-    </TooltipProvider>
+    </Tooltip.Provider>
   );
 }

@@ -178,7 +178,7 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
   for (const [key, d] of seen) {
     const both = result.diagnostics.some((o) => o !== d && o.code === d.code && o.step === d.step && o.palettes.join() === d.palettes.join() && o.mode !== d.mode);
     const where = d.mode && d.mode !== mode && !both ? `${modeName[d.mode]}, step` : "Step";
-    let problem: Problem & { line: string };
+    let problem: { -readonly [K in keyof Problem]: Problem[K] } & { line: string };
     if (d.code === "distance") {
       const [first, second] = [...d.palettes].sort((a, b) => order.indexOf(a) - order.indexOf(b));
       const palette = byName.get(second!);

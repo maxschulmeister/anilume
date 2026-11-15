@@ -2,8 +2,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 /* The colors: made by the engine from src/theme/app-config.ts. */
 @import "./theme.generated.css";
+@import "./screen.css";
+@import "./preview.css";
 
 /*
  * Dark mode is on the page (the class "dark" on the html element) and in the dark preview.
@@ -14,7 +17,7 @@
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -23,8 +26,8 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --header-height: 3.25rem;
+  /* Corners are 4 px at most. */
+  --radius: 0.25rem;
 }
 
 /* The controls of the browser (a select, a scroll bar) follow the mode of their part of the page. */
