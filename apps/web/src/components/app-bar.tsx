@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, IconButton, Tip } from "@/components/parts";
 import { useCopy } from "@/hooks/use-copy";
+import { useMedia } from "@/hooks/use-media";
 import { defaultBackgrounds } from "@/lib/defaults";
 import { isColorBlindSafe, setBackground, setColorBlindSafe } from "@/lib/edits";
 import { parseHex } from "@/lib/hex";
-import type { PanelView } from "@/lib/layout";
+import { BAR_FULL, type PanelView } from "@/lib/layout";
 
 interface AppBarProps {
   readonly canUndo: boolean;
@@ -102,6 +103,9 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
   const { config, update, mode, isPending } = useApp();
   const { isCopied, hasFailed, copy } = useCopy();
   const safe = isColorBlindSafe(config);
+  // In a narrow window, Copy link and Preview show only their icon (styles/screen.css), so they get a tooltip.
+  const isCompact = useMedia(`(max-width: ${BAR_FULL - 0.02}px)`);
+  const tip = (label: string, button: React.ReactElement) => (isCompact ? <Tip label={label}>{button}</Tip> : button);
   return (
     <header className="top">
       <div className="l">
@@ -113,8 +117,10 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
         <h1 className="logo">Anilume</h1>
         <span className="vr" aria-hidden="true" />
         <span className="lbl">Background</span>
-        <BackgroundField mode="light" />
-        <BackgroundField mode="dark" />
+        <div className="tg">
+          <BackgroundField mode="light" />
+          <BackgroundField mode="dark" />
+        </div>
         {/* The region is always there, so that a screen reader tells each change. */}
         <span role="status" className="sr-only">
           {isPending ? "Calculating the colors" : ""}
@@ -137,20 +143,32 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
         </Tip>
         <span className="vr" aria-hidden="true" />
         {/* aria-disabled keeps the focus on the button when the last step is undone. */}
-        <IconButton icon="undo" label="Undo" keys={isMac ? "⌘Z" : "Ctrl+Z"} aria-disabled={!canUndo} onClick={onUndo} />
-        <IconButton icon="redo" label="Redo" keys={isMac ? "⇧⌘Z" : "Ctrl+Shift+Z"} aria-disabled={!canRedo} onClick={onRedo} />
+        <div className="tg">
+          <IconButton icon="undo" label="Undo" keys={isMac ? "⌘Z" : "Ctrl+Z"} aria-disabled={!canUndo} onClick={onUndo} />
+          <IconButton icon="redo" label="Redo" keys={isMac ? "⇧⌘Z" : "Ctrl+Shift+Z"} aria-disabled={!canRedo} onClick={onRedo} />
+        </div>
         <span className="vr" aria-hidden="true" />
-        <button type="button" className="btn ghost" onClick={() => void copy(shareLink())}>
-          <Icon name={isCopied ? "check" : "link"} size={14} />
-          <span aria-live="polite">{isCopied ? "Copied" : hasFailed ? "Copy failed" : "Copy link"}</span>
-        </button>
-        <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} aria-pressed={panel === "preview"} onClick={() => onPanel("preview")}>
-          <Icon name="panel" size={14} />
-          Preview
-        </button>
-        <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} aria-pressed={panel === "export"} onClick={() => onPanel("export")}>
-          Export
-        </button>
+        <div className="tg">
+          {tip(
+            "Copy link",
+            <button type="button" className="btn ghost" onClick={() => void copy(shareLink())}>
+              <Icon name={isCopied ? "check" : "link"} size={14} />
+              <span className="bt" aria-live="polite">
+                {isCopied ? "Copied" : hasFailed ? "Copy failed" : "Copy link"}
+              </span>
+            </button>,
+          )}
+          {tip(
+            "Preview",
+            <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} aria-pressed={panel === "preview"} onClick={() => onPanel("preview")}>
+              <Icon name="panel" size={14} />
+              <span className="bt">Preview</span>
+            </button>,
+          )}
+          <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} aria-pressed={panel === "export"} onClick={() => onPanel("export")}>
+            Export
+          </button>
+        </div>
       </div>
     </header>
   );

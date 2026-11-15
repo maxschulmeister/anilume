@@ -5,6 +5,9 @@ export const PANEL = 360;
 /** From this window width, the panel is next to the table. Below it, the table or the panel fills the window. */
 export const SPLIT = TABLE + PANEL;
 
+/** From this window width, the app bar shows all of its text. Below it, Copy link and Preview show only their icon. */
+export const BAR_FULL = 1100;
+
 export type PanelView = "preview" | "export" | null;
 
 /** The width of the panel: the width that the user wants, but not more than the window leaves next to the table. */

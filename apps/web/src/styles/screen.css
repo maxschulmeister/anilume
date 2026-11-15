@@ -301,6 +301,66 @@ select:disabled {
 .switch[aria-checked="true"]::after {
   left: 14px;
 }
+.top .tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/*
+ * A narrow window: the bar wraps to more rows, and each group of controls (.tg) stays on one row.
+ * Below 1100 px (BAR_FULL in src/lib/layout.ts), Copy link and Preview show only their icon and "Background" goes.
+ */
+@media (max-width: 1099.98px) {
+  .top {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 6px 16px;
+  }
+  .top .l,
+  .top .r {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .top .lbl {
+    display: none;
+  }
+  .top .bt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .top .btn.ghost {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+/* The controls of the bar fill three rows from 320 px. */
+@media (max-width: 559.98px) {
+  .top {
+    padding: 6px 12px;
+  }
+  .top .l,
+  .top .r,
+  .top .tg {
+    gap: 6px;
+  }
+  .top .vr {
+    display: none;
+  }
+  .logo {
+    margin: 0;
+  }
+  .cf {
+    gap: 5px;
+    padding: 0 6px;
+  }
+}
 
 /* Body */
 .body {
