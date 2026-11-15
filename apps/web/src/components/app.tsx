@@ -53,7 +53,9 @@ export function App({ link, onLinkChange }: AppProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isTextField(event.target) && !document.querySelector("[data-radix-popper-content-wrapper]")) setWork(null);
+      // Escape closes only the top layer: a popover, a menu or a tooltip handles it first and marks it as handled.
+      // A field that resets its text also marks it.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[data-radix-popper-content-wrapper]")) setWork(null);
       // A text field has its own undo.
       if (!(event.metaKey || event.ctrlKey) || isTextField(event.target)) return;
       const key = event.key.toLowerCase();

@@ -60,7 +60,9 @@ export function ValueField({
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") apply();
-          if (event.key === "Escape") {
+          // Escape resets a changed text. With nothing to reset, Escape goes on and closes the band.
+          if (event.key === "Escape" && (text !== value || message !== undefined)) {
+            event.preventDefault();
             setText(value);
             setMessage(undefined);
           }

@@ -551,8 +551,7 @@
   visibility: hidden;
 }
 .line:hover .rm,
-.line:focus-within .rm,
-.work .rm {
+.line:focus-within .rm {
   visibility: visible;
 }
 
@@ -577,6 +576,10 @@
 }
 .row.det.vals {
   min-height: 36px;
+}
+/* Duplicate and Remove: the icon aligns with the name. */
+.row.det .btn.ghost {
+  margin-left: -10px;
 }
 .dl {
   font-size: 12px;

@@ -33,6 +33,8 @@ import { solidOf } from "@/lib/oklch";
 import { columnsOf, hexOf, linesOf, problemsOf, type Cell, type Column, type Line, type Problem } from "@/lib/table";
 
 const MAX_COLORS = 12;
+/** The focus target "+ Color". */
+const ADD = "+";
 
 /** The steps of one column: runs of steps are one rounded group; empty slots stay empty. */
 function StepColumn({ slots, marked }: { slots: readonly (Cell | null)[]; marked: ReadonlySet<number> }) {
@@ -68,12 +70,13 @@ interface LineProps {
   readonly problems: readonly Problem[];
   readonly inWork: boolean;
   readonly onSelect: () => void;
-  readonly onRemove: () => void;
+  /** A closed row: remove the color. In the band: close the band. */
+  readonly onEnd: () => void;
   readonly onRename: (to: string) => string | undefined;
 }
 
-/** One color: the name, the color field, the steps and the remove button. */
-function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineProps) {
+/** One color: the name, the color field, the steps, and remove (a closed row) or close (the band). */
+function LineRow({ line, problems, inWork, onSelect, onEnd, onRename }: LineProps) {
   const { config, update } = useApp();
   const palette = config.palettes[line.source];
   const marked = new Set(problems.flatMap((p) => (p.step === undefined ? [] : [p.step])));
@@ -81,6 +84,7 @@ function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineP
   return (
     <div
       className="row line"
+      data-source={line.source}
       onClick={(event) => {
         if (!inWork && !(event.target as HTMLElement).closest("input, button:not(.nm), [role=dialog]")) onSelect();
       }}
@@ -121,7 +125,14 @@ function LineRow({ line, problems, inWork, onSelect, onRemove, onRename }: LineP
           <StepColumn key={i} slots={slots} marked={marked} />
         ))}
       </div>
-      <div>{line.isFirst && <IconButton icon="x" small label={`Remove ${line.source}`} className="rm" onClick={onRemove} />}</div>
+      <div>
+        {line.isFirst &&
+          (inWork ? (
+            <IconButton icon="x" small label="Close" onClick={onEnd} />
+          ) : (
+            <IconButton icon="trash" small label={`Remove ${line.source}`} className="rm" onClick={onEnd} />
+          ))}
+      </div>
     </div>
   );
 }
@@ -249,24 +260,32 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
 }
 
 /** The color in work: its rows and its constraints. Each control fills whole columns, so that it aligns with the steps. */
-function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }: {
+function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onSelect, onAdded, onRename }: {
   source: string;
+  /** A new color: scroll to show all of its band. */
+  reveal: boolean;
   lines: readonly Line[];
   columns: readonly Column[];
   problems: Record<string, Problem[]>;
   onRemove: () => void;
+  onClose: () => void;
   onSelect: (name: string) => void;
+  onAdded: (name: string) => void;
   onRename: (from: string, to: string) => string | undefined;
 }) {
   const { config, update, result } = useApp();
   const palette = config.palettes[source];
   const members = result?.palettes.filter((p) => p.source === source) ?? [];
-  // A new color goes into work at the end of the list: show all of its band, also when its rows come with the result.
   const ref = useRef<HTMLDivElement>(null);
+  // An open band puts the focus on its name. The page does not move.
+  useEffect(() => {
+    ref.current?.querySelector<HTMLInputElement>(".nm-in")?.focus({ preventScroll: true });
+  }, []);
+  // A new color goes into work at the end of the list: show all of its band, also when its rows come with the result.
   // A block body: scrollIntoView returns a Promise in new browsers, and an effect must return nothing or a cleanup function.
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-  }, [lines.length]);
+    if (reveal) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [reveal, lines.length]);
   if (!palette) return null;
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
@@ -313,7 +332,7 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
     <div ref={ref} className="work" aria-label={`Constraints of ${source}`} role="group">
       {lines.map((line) => (
         <Fragment key={line.name}>
-          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onRemove={onRemove} onRename={(to) => onRename(source, to)} />
+          <LineRow line={line} problems={problems[line.name] ?? []} inWork onSelect={() => onSelect(source)} onEnd={onClose} onRename={(to) => onRename(source, to)} />
           {(problems[line.name] ?? []).map((problem) => (
             <ProblemRow key={problem.key} problem={problem} />
           ))}
@@ -332,8 +351,21 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
         <div />
       </div>
       <div className="row det hue">
+        <div>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              const next = duplicatePalette(config, source);
+              update(() => next.config);
+              onAdded(next.name);
+            }}
+          >
+            <Icon name="copy" size={14} />
+            Duplicate
+          </button>
+        </div>
         <div />
-        <span className="dl">Hue</span>
         <div className={cats}>
           <Span from={strip[0]!} to={strip[1]!}>
             <HueStrip
@@ -358,20 +390,12 @@ function Band({ source, lines, columns, problems, onRemove, onSelect, onRename }
       </div>
       <div className="row det vals">
         <div>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              const next = duplicatePalette(config, source);
-              update(() => next.config);
-              onSelect(next.name);
-            }}
-          >
-            <Icon name="copy" size={14} />
-            Duplicate
+          <button type="button" className="btn ghost" onClick={onRemove}>
+            <Icon name="trash" size={14} />
+            Remove
           </button>
         </div>
-        <span className="dl">Color</span>
+        <div />
         <div className={cats}>
           <Span from={sat[0]!} to={sat[1]!}>
             {field("chroma", "Saturation")}
@@ -443,7 +467,7 @@ function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="btn bordered">
+        <button type="button" className="btn bordered add">
           <Icon name="plus" size={14} />
           Color
         </button>
@@ -483,7 +507,34 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
     return [...out];
   }, [lines]);
 
+  // The focus after a close or a remove: the name of a row, or "+ Color".
+  const container = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<string | null>(null);
+  const lastWork = useRef(work);
+  const [reveal, setReveal] = useState<string | null>(null);
+  useEffect(() => {
+    const closed = lastWork.current !== null && work === null ? lastWork.current : null;
+    lastWork.current = work;
+    const target = focusAfter.current ?? closed;
+    focusAfter.current = null;
+    const root = container.current;
+    // A closed band gives the focus to its row only when the focus was in the table.
+    if (target === null || !root || (document.activeElement !== document.body && !root.contains(document.activeElement))) return;
+    const next = target === ADD ? root.querySelector<HTMLElement>(".add") : root.querySelector<HTMLElement>(`.line[data-source="${CSS.escape(target)}"] button.nm`);
+    next?.focus({ preventScroll: true });
+  });
+  const open = (name: string) => {
+    setReveal(null);
+    onWork(name);
+  };
+  const added = (name: string) => {
+    setReveal(name);
+    onWork(name);
+  };
+
   const remove = (source: string) => {
+    const index = groups.findIndex(([name]) => name === source);
+    focusAfter.current = groups[index + 1]?.[0] ?? groups[index - 1]?.[0] ?? ADD;
     update((c) => removeKeepingFollowers(c, source, result).config);
     if (work === source) onWork(null);
   };
@@ -497,7 +548,7 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
 
   const style = { "--cols": columns.map((c) => `minmax(0, ${c.cells}fr)`).join(" ") } as CSSProperties;
   return (
-    <div style={style}>
+    <div ref={container} style={style}>
       <div className="row head">
         <span className="th">Color</span>
         <div />
@@ -519,11 +570,23 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
       </div>
       {groups.map(([source, group]) =>
         source === work ? (
-          <Band key={source} source={source} lines={group} columns={columns} problems={problems} onRemove={() => remove(source)} onSelect={onWork} onRename={rename} />
+          <Band
+            key={source}
+            source={source}
+            lines={group}
+            columns={columns}
+            problems={problems}
+            reveal={reveal === source}
+            onRemove={() => remove(source)}
+            onClose={() => onWork(null)}
+            onSelect={open}
+            onAdded={added}
+            onRename={rename}
+          />
         ) : (
           group.map((line) => (
             <Fragment key={line.name}>
-              <LineRow line={line} problems={problems[line.name] ?? []} inWork={false} onSelect={() => onWork(source)} onRemove={() => remove(source)} onRename={(to) => rename(source, to)} />
+              <LineRow line={line} problems={problems[line.name] ?? []} inWork={false} onSelect={() => open(source)} onEnd={() => remove(source)} onRename={(to) => rename(source, to)} />
               {(problems[line.name] ?? []).map((problem) => (
                 <ProblemRow key={problem.key} problem={problem} />
               ))}
@@ -533,7 +596,7 @@ export function ColorTable({ work, onWork }: { work: string | null; onWork: (nam
       )}
       <div className="row" style={{ minHeight: 56, paddingTop: 12 }}>
         <div style={{ gridColumn: "1 / 3" }}>
-          <AddColor onAdded={onWork} />
+          <AddColor onAdded={added} />
         </div>
       </div>
     </div>
