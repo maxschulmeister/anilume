@@ -17,12 +17,13 @@ bun run typecheck
 
 ## What the app does
 
-- **Editor.** Palettes (a color, or a rule for hue, chroma and lightness), presets, categories on the ladder (add, rename, remove), contrast limits, page backgrounds, distance options and strict mode.
-- **Preview.** An example interface in light and dark mode at the same time.
-- **Scales.** Each step of each palette, with its contrast against the page background (WCAG 2 and APCA).
-- **Warnings.** Each diagnostic of the engine, with a button that applies its fix.
-- **Export.** CSS variables, Tailwind CSS v4, shadcn/ui and the JSON config. You can copy or download each. In the shadcn/ui export, you select the palette of each role: primary, neutral, destructive and the 5 chart colors. The preview shows the same roles.
-- **App mode.** The app itself has a light and a dark mode. The menu in the header has System, Light and Dark. The previews show light and dark mode of your palettes in each app mode.
+One screen. Every row is a color with constraints.
+
+- **App bar.** The page background of light and dark mode (a step of your palettes or a hex value), Light and Dark (the mode of the app, the table and the preview), Color-blind safe (status colors without red and green, and the check of similar colors includes color blindness), undo, redo, Copy link, Preview and Export.
+- **Table.** A column for each category, from light to dark. The width of a column is its range on the 12-step ladder. The header has the shared number of steps of each category (hover for − and +) and its name (click for the name, the range, the main step, the contrast target and Remove). A row has the name, a summary of the constraints, the color and the steps. Text steps show their contrast with the page.
+- **Color in work.** A click on a row shows its constraints: the steps of each category (the shared number or its own), the hue (a value, a range to include, ranges to exclude, or another color to follow), saturation, lightness and the number of colors. Duplicate and remove are there too.
+- **Problems.** A problem shows under its row, with its fixes: Adjust step, Adjust color, Accept (a lower target or a smaller difference).
+- **Right panel.** The preview in your theme, in shadcn/ui cards. Click a token tile to choose the palette of its shadcn/ui role. Export shows the code in the same place: CSS, Tailwind, shadcn/ui and JSON, to copy or to download. Drag the left edge to change the width.
 
 ## How it works
 
@@ -31,6 +32,7 @@ bun run typecheck
 | Link | `src/lib/url.ts` | The config is in the `c` parameter of the link: compressed JSON in base64url, with the version prefix `v1.`. The default config has no parameter. A bad link shows a message, and the app shows the last valid config (from local storage) or the default config. The chosen shadcn/ui roles are in the `r` parameter, for example `primary.brand_charts.a.b.c.d.e`. A part of `r` that is not valid is ignored. |
 | Undo | `src/lib/history.ts`, `src/hooks/use-config.ts` | Each edit is an undo step. Fast edits of one control (a drag, a typed number) are one step. The history keeps the config and the chosen roles together, so an undo of a palette rename or of Reset gives both back. |
 | Edits | `src/lib/edits.ts` | Each edit is a function from a config to a new config. An edit removes a key when its value is the default. |
+| Table | `src/lib/table.ts`, `src/lib/constraints.ts` | The columns, the rows and the problems from the config and the engine result. The constraints of a color as text, and the text of a field as a rule. |
 | Engine | `src/lib/engine-protocol.ts`, `src/lib/engine.worker.ts` | The engine runs in a Web Worker. While the worker is busy, only the newest config waits. The last good result stays on the screen. |
 | Roles | `src/lib/roles.ts` | `selectRoles` gives the palette of each shadcn/ui role: the chosen palette, else the default of `toShadcn`. A choice that names a palette that is not there uses the default. The export and the preview use this selection. The preview does not fail when a palette or a category is missing. |
 | App mode | `src/lib/appearance.ts`, `src/hooks/use-appearance.ts`, `index.html` | The mode is in local storage (`color:appearance`); the system mode has no entry. Dark mode is the class `dark` on the `html` element. A script in `index.html` sets it before the first paint, with the same rule (a test compares them). The dark variant in `src/styles/app.css` leaves out a light preview in a dark page. |
@@ -38,11 +40,7 @@ bun run typecheck
 
 ## Components
 
-The interface uses shadcn/ui (Radix base, style `radix-nova`) and Tailwind CSS v4. Add a component with the shadcn CLI from `apps/web`:
-
-```sh
-bunx shadcn@latest add <component>
-```
+The screen uses Radix primitives (popover, dropdown menu, tooltip) with the styles of `src/styles/screen.css`. The preview uses `src/styles/preview.css` with the shadcn/ui variables of your theme. The chrome is neutral: it uses only the neutral steps of the app theme.
 
 ## Rules for changes
 
