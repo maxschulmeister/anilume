@@ -11,8 +11,7 @@ import { ColorTable } from "@/components/table/table";
 import { useAppearance } from "@/hooks/use-appearance";
 import { useConfig, type Link } from "@/hooks/use-config";
 import { useEngine } from "@/hooks/use-engine";
-import { useGamut, useMedia } from "@/hooks/use-media";
-import { isDark } from "@/lib/appearance";
+import { useGamut } from "@/hooks/use-media";
 
 interface AppProps {
   /** The config and the roles in the link. */
@@ -37,15 +36,14 @@ function Notice({ children, action }: { children: React.ReactNode; action?: Reac
 export function App({ link, onLinkChange }: AppProps) {
   const { config, roles, edit, undo, redo, canUndo, canRedo, shareLink, linkProblem, dismissLinkProblem } = useConfig(link, onLinkChange);
   const engine = useEngine(config);
-  const [appearance, setAppearance] = useAppearance();
-  const mode: Mode = isDark(appearance, useMedia("(prefers-color-scheme: dark)")) ? "dark" : "light";
+  const [, setAppearance, dark] = useAppearance();
+  const mode: Mode = dark ? "dark" : "light";
   const gamut = useGamut();
   const update = useCallback((change: (config: Config) => Config, key?: string) => edit((work) => ({ ...work, config: change(work.config) }), key), [edit]);
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelView>("preview");
-  const [width, setWidth] = useState(560);
 
   // The color in work goes away when an undo removes it.
   useEffect(() => {
@@ -116,7 +114,7 @@ export function App({ link, onLinkChange }: AppProps) {
               <ColorTable work={work} onWork={setWork} />
             </main>
             {panel && (
-              <Panel width={width} onWidth={setWidth} label={panel === "preview" ? "Preview" : "Export"}>
+              <Panel label={panel === "preview" ? "Preview" : "Export"}>
                 {panel === "preview" ? <Preview /> : <Export />}
               </Panel>
             )}

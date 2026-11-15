@@ -1,11 +1,16 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 const MIN = 360;
 const STEP = 16;
 
-/** The right panel. Its left edge drags to change its width; the arrow keys do the same. */
-export function Panel({ width, onWidth, label, children }: { width: number; onWidth: (width: number) => void; label: string; children: ReactNode }) {
+/**
+ * The right panel. Its left edge drags to change its width; the arrow keys do the same.
+ * The width is its own state, so a drag renders only the panel.
+ */
+export function Panel({ label, children }: { label: string; children: ReactNode }) {
+  const [width, onWidth] = useState(560);
   const start = useRef<{ x: number; width: number } | null>(null);
+  const stop = () => (start.current = null);
   const max = () => Math.round(window.innerWidth * 0.7);
   const clamp = (value: number) => Math.min(Math.max(Math.round(value), MIN), max());
   return (
@@ -26,7 +31,9 @@ export function Panel({ width, onWidth, label, children }: { width: number; onWi
         onPointerMove={(event) => {
           if (start.current) onWidth(clamp(start.current.width + start.current.x - event.clientX));
         }}
-        onPointerUp={() => (start.current = null)}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onLostPointerCapture={stop}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft") onWidth(clamp(width + STEP));
           if (event.key === "ArrowRight") onWidth(clamp(width - STEP));
