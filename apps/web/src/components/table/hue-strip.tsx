@@ -10,10 +10,23 @@ const gradient = `linear-gradient(to right in oklch, ${Array.from({ length: 13 }
 const at = (deg: number) => `${(deg / 360) * 100}%`;
 const width = ([from, to]: HueRange) => `${((to - from) / 360) * 100}%`;
 const deg = (value: number) => `${Math.round(value)}°`;
+const same = (a: HueRange, b: HueRange) => a[0] === b[0] && a[1] === b[1];
+
+/** The attributes of a slider for one hue. */
+const slider = (label: string, value: number) => ({
+  role: "slider",
+  tabIndex: 0,
+  "aria-label": label,
+  "aria-valuemin": 0,
+  "aria-valuemax": 360,
+  "aria-valuenow": Math.round(value),
+  "aria-valuetext": deg(value),
+});
 
 /** What a drag changes: the value, or a part of the included range ("in") or of an excluded range (its index). */
 type Target = "value" | "in" | number;
 type Part = "from" | "to" | "move";
+/** The value goes through the drag as the range [value, 0]. */
 interface Drag {
   readonly target: Target;
   readonly part: Part;
@@ -21,6 +34,10 @@ interface Drag {
   readonly x: number;
   /** The distance from the pointer to the thumb, so that the thumb does not jump when the drag starts on it. */
   readonly offset: number;
+  /** The strip does not move during a drag. */
+  readonly box: DOMRect;
+  /** The drag started on the × of an excluded range: without a move, it removes the range. */
+  readonly isRemove: boolean;
   last: HueRange;
 }
 
@@ -49,8 +66,10 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
   const [local, setLocal] = useState<{ target: Target; part: Part; range: HueRange } | null>(null);
   const range = rule?.rule === "spread" ? rule.range : undefined;
   const exclude = rule?.rule === "spread" ? (rule.exclude ?? []) : [];
-  const shown = (target: Target, given: HueRange): HueRange => (local?.target === target ? local.range : given);
-  const thumb = value === undefined ? undefined : shown("value", [value, value])[0];
+  /** The values of the config. */
+  const given = (target: Target): HueRange | undefined => (target === "value" ? (value === undefined ? undefined : [value, 0]) : target === "in" ? range : exclude[target]);
+  const shown = (target: Target, current: HueRange): HueRange => (local?.target === target ? local.range : current);
+  const thumb = value === undefined ? undefined : shown("value", [value, 0])[0];
 
   const commit = (target: Target, next: HueRange) => {
     if (target === "value") onValue(next[0]);
@@ -60,45 +79,42 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
   const end = () => {
     const d = drag.current;
     drag.current = null;
-    // The last value goes to the config at once, together with the end of the local values.
-    if (d && d.last !== d.start) commit(d.target, d.last);
-    setLocal(null);
+    if (d?.isRemove && same(d.last, d.start) && typeof d.target === "number") onRemoveExclude(d.target);
+    // The local values end in a transition, after the transition of the last move: the mark does not jump back.
+    startTransition(() => setLocal(null));
   };
 
-  const move = (d: Drag, x: number, box: DOMRect) => {
-    const delta = Math.round(((x - d.x) / box.width) * 360);
+  const move = (d: Drag, x: number) => {
+    const delta = Math.round(((x - d.x) / d.box.width) * 360);
     const next: HueRange =
-      d.target === "value" ? [hueAt(x - d.offset - box.left, box.width), 0] : d.part === "move" ? moveRange(d.start, delta) : resizeRange(d.start, d.part, delta);
-    if (next[0] === d.last[0] && next[1] === d.last[1]) return;
+      d.target === "value" ? [hueAt(x - d.offset - d.box.left, d.box.width), 0] : d.part === "move" ? moveRange(d.start, delta) : resizeRange(d.start, d.part, delta);
+    if (same(next, d.last)) return;
     d.last = next;
     setLocal({ target: d.target, part: d.part, range: next });
     // The strip renders first; the rest of the screen follows when it can.
     startTransition(() => commit(d.target, next));
   };
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !root.current) return;
-    const element = (event.target as HTMLElement).closest<HTMLElement>("[data-drag]");
-    // Without a value, only the ranges and their handles can move: a free part of the strip does nothing.
-    const [name, part] = (element?.dataset.drag ?? (thumb !== undefined ? "value:move" : "")).split(":") as [string, Part];
-    if (!name) return;
+  /**
+   * Starts a drag of a mark. `on`: the pointer is on the thumb, so the value does not change until it moves;
+   * or on the × of an excluded range, which moves the range as its body does.
+   */
+  const begin = (target: Target, part: Part, on?: "thumb" | "remove") => (event: PointerEvent<HTMLElement>) => {
+    const start = given(target);
+    // A mark handles the event first; the strip then gets it again and does nothing.
+    if (event.button !== 0 || event.defaultPrevented || !root.current || !start) return;
     event.preventDefault();
-    const target: Target = name === "value" || name === "in" ? name : Number(name);
     const box = root.current.getBoundingClientRect();
-    const onThumb = element?.classList.contains("val") ?? false;
     root.current.setPointerCapture(event.pointerId);
-    // A slider gets the focus, so that the arrow keys work after a click.
-    (element?.matches("[role=slider]") ? element : root.current.querySelector<HTMLElement>(".val"))?.focus({ preventScroll: true });
-    const start: HueRange = target === "value" ? [thumb!, 0] : target === "in" ? range! : exclude[target]!;
-    const offset = onThumb ? event.clientX - (box.left + (thumb! / 360) * box.width) : 0;
-    const d: Drag = { target, part, start, x: event.clientX, offset, last: start };
+    // A slider gets the focus, so that the arrow keys work after a click, and a text field with the focus
+    // does not apply its old text later. A range gets it on its first handle.
+    const mark = event.currentTarget;
+    (mark.matches("[role=slider]") ? mark : (mark.closest(".rng")?.querySelector<HTMLElement>(".hd") ?? root.current.querySelector<HTMLElement>(".val")))?.focus({ preventScroll: true });
+    const d: Drag = { target, part, start, x: event.clientX, offset: on === "thumb" ? event.clientX - (box.left + (start[0] / 360) * box.width) : 0, box, isRemove: on === "remove", last: start };
     drag.current = d;
     // A click on a free part of the strip sets the value there.
-    if (target === "value") move(d, event.clientX, box);
+    if (target === "value" && on !== "thumb") move(d, event.clientX);
     else setLocal({ target, part, range: start });
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (drag.current && root.current) move(drag.current, event.clientX, root.current.getBoundingClientRect());
   };
 
   const onKey = (target: Target, part: "from" | "to", current: HueRange) => (event: KeyboardEvent) => {
@@ -110,20 +126,14 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
 
   /** A handle at one end of a range: a slider for the keyboard. Its hit area goes 16 px out and up to 8 px in. */
   const handle = (target: "in" | number, part: "from" | "to", current: HueRange, label: string) => {
-    const inside = `min(8px, ${((widthOf(current) / 360) * 100) / 2}%)`;
+    const inside = `min(8px, ${at(widthOf(current) / 2)})`;
     const left = part === "from" ? `calc(${at(current[0])} - 24px + ${inside})` : `calc(${at(current[1])} - ${inside})`;
     return (
       <div
         className={`hd ${part}`}
-        data-drag={`${target}:${part}`}
-        role="slider"
-        tabIndex={0}
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={360}
-        aria-valuenow={Math.round(current[part === "from" ? 0 : 1])}
-        aria-valuetext={deg(current[part === "from" ? 0 : 1])}
+        {...slider(label, current[part === "from" ? 0 : 1])}
         style={{ left, "--in": inside } as CSSProperties}
+        onPointerDown={begin(target, part)}
         onKeyDown={onKey(target, part, current)}
       />
     );
@@ -141,8 +151,9 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
       data-dragging={local ? (local.part === "move" && local.target !== "value" ? "move" : "end") : undefined}
       role="group"
       aria-label="Hue"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
+      // Without a value, a free part of the strip does nothing: only the ranges and their handles move.
+      onPointerDown={begin("value", "move")}
+      onPointerMove={(event) => drag.current && move(drag.current, event.clientX)}
       onPointerUp={end}
       onPointerCancel={end}
       onLostPointerCapture={end}
@@ -157,7 +168,7 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
         return (
           <div key={`x${index}`} className="rng">
             {partsOf(current).map((part, i) => (
-              <div key={i} className={`ex${edges(part)}`} data-drag={`${index}:move`} style={{ left: at(part[0]), width: width(part) }}>
+              <div key={i} className={`ex${edges(part)}`} onPointerDown={begin(index, "move")} style={{ left: at(part[0]), width: width(part) }}>
                 <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
                   <line x1="0" y1="100" x2="100" y2="0" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" opacity="0.5" />
                 </svg>
@@ -170,7 +181,9 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
               className="rmx"
               aria-label={`Remove the excluded range ${Math.round(current[0])}–${Math.round(current[1])}°`}
               style={{ left: `clamp(12px, ${at(hueMiddle(current))}, calc(100% - 12px))` }}
-              onClick={() => onRemoveExclude(index)}
+              onPointerDown={begin(index, "move", "remove")}
+              // A click of the pointer ends as a drag with no move; this is the click of the keyboard.
+              onClick={(event) => event.detail === 0 && onRemoveExclude(index)}
             >
               <Icon name="x" size={12} />
             </button>
@@ -181,7 +194,7 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
         <div className="rng">
           {partsOf(included).map((part, i, all) => (
             // A range that wraps past 360 is one frame: it is open at the ends of the strip.
-            <div key={i} className={`incl${all.length > 1 ? (i === 0 ? " open-r" : " open-l") : ""}`} data-drag="in:move" style={{ left: at(part[0]), width: width(part) }} />
+            <div key={i} className={`incl${all.length > 1 ? (i === 0 ? " open-r" : " open-l") : ""}`} onPointerDown={begin("in", "move")} style={{ left: at(part[0]), width: width(part) }} />
           ))}
           {handle("in", "from", included, "Hue range, from")}
           {handle("in", "to", included, "Hue range, to")}
@@ -194,15 +207,9 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
       {thumb !== undefined && (
         <div
           className="val"
-          data-drag="value:move"
-          role="slider"
-          tabIndex={0}
-          aria-label="Hue"
-          aria-valuemin={0}
-          aria-valuemax={360}
-          aria-valuenow={Math.round(thumb)}
-          aria-valuetext={deg(thumb)}
+          {...slider("Hue", thumb)}
           style={{ left: at(thumb) }}
+          onPointerDown={begin("value", "move", "thumb")}
           onKeyDown={onKey("value", "from", [thumb, 0])}
         />
       )}
