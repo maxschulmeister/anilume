@@ -480,7 +480,11 @@ select:disabled {
 }
 .nm-in:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 1px;
+}
+/* Room for the focus ring of the name. */
+.nm-field + small {
+  margin-top: 3px;
 }
 
 /* The color field: the color of the user is outlined, an automatic color is quiet. */
@@ -994,7 +998,8 @@ select:disabled {
   margin-left: -3px;
   z-index: 1;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--out);
+  /* A hairline, not a halo: the dot stays visible on its own hue, and it does not look like a handle. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 55%, transparent);
   pointer-events: none;
 }
 .strip .first {
