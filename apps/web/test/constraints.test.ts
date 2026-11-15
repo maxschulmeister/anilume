@@ -9,6 +9,9 @@ describe("the text of a rule", () => {
     expect(formatRule("hue", fix(267))).toBe("267°");
     expect(formatRule("hue", spread([70, 80]))).toBe("70–80°");
     expect(formatRule("hue", spread())).toBe("Auto");
+    // Only excluded ranges: the same text as in the summary.
+    expect(formatRule("hue", spread(undefined, { exclude: [[350, 40], [215, 300]] }))).toBe("not red, blue");
+    expect(formatRule("hue", spread([70, 80], { exclude: [[350, 40]] }))).toBe("70–80°");
     expect(formatRule("hue", relate("brand", { offset: 30 }))).toBe("brand + 30°");
     expect(formatRule("hue", relate("brand", { offset: -30 }))).toBe("brand − 30°");
     expect(formatRule("chroma", fix(0.192))).toBe("48%");
@@ -72,6 +75,14 @@ describe("the text of a field gives a rule", () => {
     expect(parse("hue", "not red, blue")).toEqual({ ok: true, rule: spread(undefined, { exclude: [[5, 40], [217.5, 275]] }) });
     expect(parse("hue", "not yellow", spread([60, 200], { exclude: [[1, 2]] }))).toEqual({ ok: true, rule: spread([60, 200], { exclude: [[75, 120]] }) });
     expect(parse("hue", "not red, brown")).toMatchObject({ ok: false, message: expect.stringMatching(/red, orange, yellow/) });
+  });
+
+  test("a name in “not” is each excluded range of the color with that name; the text of a rule gives the same rule", () => {
+    // Two ranges have the name red; they are not the range of the name.
+    const current = spread(undefined, { exclude: [[355, 20], [25, 40], [215, 300]] });
+    expect(formatRule("hue", current)).toBe("not red, blue");
+    expect(parse("hue", formatRule("hue", current), current)).toEqual({ ok: true, rule: current });
+    expect(parse("hue", "not blue, green", current)).toEqual({ ok: true, rule: spread(undefined, { exclude: [[215, 300], [120, 165]] }) });
   });
 
   test("a color with the name of a hue: the field follows the color", () => {

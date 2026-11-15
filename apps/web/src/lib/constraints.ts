@@ -18,7 +18,7 @@ export function formatRule(property: Property, rule: Rule | undefined, solid?: S
   // The values of a color with one exact value are measured, so they show as whole numbers.
   if (!rule) return solid ? `${Math.round(show(property, solid[solidKey[property]]))}${unit[property]}` : "Auto";
   if (rule.rule === "fix") return `${show(property, rule.value)}${unit[property]}`;
-  if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : "Auto";
+  if (rule.rule === "spread") return rule.range ? `${show(property, rule.range[0])}–${show(property, rule.range[1])}${unit[property]}` : rule.exclude?.length ? notText(rule.exclude) : "Auto";
   const factor = rule.factor !== undefined && rule.factor !== 1 ? ` × ${rule.factor}` : "";
   const offset = rule.offset ? ` ${rule.offset < 0 ? "−" : "+"} ${show(property, Math.abs(rule.offset))}${unit[property]}` : "";
   return `${rule.palette}${factor}${offset}`;
@@ -64,10 +64,15 @@ export function parseRule(property: Property, text: string, config: Config, name
     const not = /^not\s+(.+)$/i.exec(value);
     if (not) {
       const names = not[1]!.toLowerCase().split(/\s*,\s*|\s+and\s+|\s+/).filter(Boolean);
-      const ranges = names.map(hueRange);
-      if (ranges.some((r) => r === undefined)) return bad(`Use the names ${hueNames.map(([n]) => n).join(", ")}.`);
-      const range = current?.rule === "spread" ? current.range : undefined;
-      return { ok: true, rule: spread(range, { exclude: ranges as [number, number][] }) };
+      if (names.some((n) => !hueRange(n))) return bad(`Use the names ${hueNames.map(([n]) => n).join(", ")}.`);
+      const [range, now] = current?.rule === "spread" ? [current.range, current.exclude ?? []] : [undefined, []];
+      // A name is each excluded range of the color with that name, so that the text of a rule gives the same rule.
+      // Without such a range, it is the range of the name.
+      const ranges = names.flatMap((n) => {
+        const own = now.filter((r) => hueName(r) === n);
+        return own.length > 0 ? own : [hueRange(n)!];
+      });
+      return { ok: true, rule: spread(range, { exclude: ranges }) };
     }
     // A color with the same name goes first: the field follows that color.
     const named = hueRange(value.toLowerCase());
@@ -118,6 +123,9 @@ export function hueName(range: readonly [number, number]): string {
   return hueNames.reduce((best, item) => (hueDistance(item[1], middle) < hueDistance(best[1], middle) ? item : best))[0];
 }
 
+/** The text of excluded hue ranges: “not red, blue”. */
+const notText = (exclude: readonly (readonly [number, number])[]) => `not ${[...new Set(exclude.map(hueName))].join(", ")}`;
+
 /** A short text of the constraints of a color, for the quiet line under its name. */
 export function summaryOf(palette: PaletteConfig): string {
   if (palette.color !== undefined) return "Exact";
@@ -127,7 +135,7 @@ export function summaryOf(palette: PaletteConfig): string {
   if (hue?.rule === "fix") parts.push(`Hue ${formatRule("hue", hue)}`);
   if (hue?.rule === "relate") parts.push(hue.offset ? `Follows ${formatRule("hue", hue)}` : `Follows ${hue.palette}`);
   if (hue?.rule === "spread" && hue.range) parts.push(`Hue ${formatRule("hue", hue)}`);
-  if (hue?.rule === "spread" && hue.exclude?.length) parts.push(`not ${[...new Set(hue.exclude.map(hueName))].join(", ")}`);
+  if (hue?.rule === "spread" && hue.exclude?.length) parts.push(notText(hue.exclude));
   // With a free hue, a saturation or a lightness that is not Auto tells the most about the color.
   // A color with a hue constraint keeps the short text: a neutral "Follows brand".
   if (hue?.rule === "spread" && !hue.range) {

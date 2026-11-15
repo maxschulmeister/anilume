@@ -3,7 +3,8 @@ import { parseHex } from "@/lib/hex";
 
 /**
  * A field of the color in work: a label at the left and the value at the right.
- * The value applies on Enter and when the field loses the focus. A bad value shows the message of `commit`.
+ * The typed text applies on Enter and when the field loses the focus. A bad text shows the message of `commit`.
+ * Without a typed text, the field shows the value, also when another control changes it.
  */
 export function ValueField({
   label,
@@ -23,15 +24,19 @@ export function ValueField({
   isName?: boolean;
 }) {
   const id = useId();
-  const [text, setText] = useState(value);
+  /** The text that the user typed and that is not applied. */
+  const [draft, setDraft] = useState<string>();
   const [message, setMessage] = useState<string>();
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value);
-  }, [value]);
+  const text = draft ?? value;
+  const reset = () => {
+    setDraft(undefined);
+    setMessage(undefined);
+  };
   const apply = () => {
-    if (text === value) return setMessage(undefined);
-    setMessage(commit(text));
+    if (draft === undefined || draft === value) return reset();
+    const problem = commit(draft);
+    setMessage(problem);
+    if (problem === undefined) setDraft(undefined);
   };
   const input = (
     <input
@@ -43,22 +48,15 @@ export function ValueField({
       autoComplete="off"
       aria-invalid={message !== undefined}
       aria-describedby={message ? `${id}-error` : undefined}
-      onFocus={(event) => {
-        focused.current = true;
-        event.target.select();
-      }}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => {
-        focused.current = false;
-        apply();
-      }}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={apply}
       onKeyDown={(event) => {
         if (event.key === "Enter") apply();
-        // Escape resets a changed text. With nothing to reset, Escape goes on and closes the band.
-        if (event.key === "Escape" && (text !== value || message !== undefined)) {
+        // Escape resets a typed text. With nothing to reset, Escape goes on and closes the band.
+        if (event.key === "Escape" && (draft !== undefined || message !== undefined)) {
           event.preventDefault();
-          setText(value);
-          setMessage(undefined);
+          reset();
         }
       }}
     />
@@ -81,7 +79,7 @@ export function ValueField({
     );
   return (
     <div className="vf">
-      <div className={`in${quiet && text === value ? " quiet" : ""}`} data-invalid={message !== undefined}>
+      <div className={`in${quiet && draft === undefined ? " quiet" : ""}`} data-invalid={message !== undefined}>
         <label htmlFor={id}>{label}</label>
         {input}
       </div>
