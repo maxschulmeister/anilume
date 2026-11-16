@@ -1,7 +1,12 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PANEL, panelWidth, TABLE } from "@/lib/layout";
 
 const STEP = 16;
+
+const onResize = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+};
 
 /**
  * The right panel. Its left edge drags to change its width; the arrow keys do the same.
@@ -17,10 +22,21 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
   };
   const start = useRef<{ x: number; width: number } | null>(null);
   const stop = () => (start.current = null);
-  // The drag and the keys start from the width on the screen and keep the same limit as the stylesheet.
-  const clamp = (value: number) => panelWidth(value, window.innerWidth);
+  // The drag, the keys and the values for a screen reader use the width on the screen and the limit of the stylesheet.
+  const windowWidth = useSyncExternalStore(onResize, () => window.innerWidth);
+  const clamp = (value: number) => panelWidth(value, windowWidth);
+  // The panel goes away with the focus in it (the window got narrow): the focus goes to its button in the app bar.
+  const root = useRef<HTMLElement>(null);
+  const view = useRef(label);
+  view.current = label;
+  useLayoutEffect(
+    () => () => {
+      if (root.current?.contains(document.activeElement)) document.querySelector<HTMLElement>(`.top [data-panel="${view.current}"]`)?.focus();
+    },
+    [],
+  );
   return (
-    <aside className="panel" style={{ "--want": `${width}px` } as CSSProperties} aria-label={label}>
+    <aside ref={root} className="panel" style={{ "--want": `${width}px` } as CSSProperties} aria-label={label}>
       <div
         className="grip"
         role="separator"
@@ -28,7 +44,7 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
         aria-label="Width of the panel"
         aria-valuenow={clamp(width)}
         aria-valuemin={PANEL}
-        aria-valuemax={window.innerWidth - TABLE}
+        aria-valuemax={windowWidth - TABLE}
         tabIndex={0}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);

@@ -160,12 +160,12 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
           )}
           {tip(
             "Preview",
-            <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} aria-pressed={panel === "preview"} onClick={() => onPanel("preview")}>
+            <button type="button" className={`btn ghost${panel === "preview" ? " pressed" : ""}`} data-panel="Preview" aria-pressed={panel === "preview"} onClick={() => onPanel("preview")}>
               <Icon name="panel" size={14} />
               <span className="bt">Preview</span>
             </button>,
           )}
-          <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} aria-pressed={panel === "export"} onClick={() => onPanel("export")}>
+          <button type="button" className={`btn primary${panel === "export" ? " pressed" : ""}`} data-panel="Export" aria-pressed={panel === "export"} onClick={() => onPanel("export")}>
             Export
           </button>
         </div>

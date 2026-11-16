@@ -364,11 +364,11 @@ select:disabled {
   min-width: 0;
   overflow: auto;
   padding: 6px 0 40px;
-  /* The table changes its layout below 640 px of its own width, not of the window width. */
+  /*
+   * The table changes its layout by its own width, not the window width. It needs 640 px; a scroll bar of the editor
+   * can take some of that, so the rows change to two lines only below 620 px.
+   */
   container: editor / inline-size;
-}
-.editor > * {
-  min-width: 640px;
 }
 .notice {
   margin: 4px 16px 8px 24px;
@@ -469,14 +469,17 @@ select:disabled {
 .count button:disabled {
   opacity: 0.4;
 }
-/* A hover or the focus opens the count. Without a hover (touch), a tap gives the focus: else the tap that opens it also hits −. */
-.count:focus-within {
+/*
+ * A hover, or the focus on − or +, opens the count. Without a hover (touch), a tap gives the count the focus and
+ * that opens it: else the tap that opens it also hits −.
+ */
+.count:has(:focus) {
   background: var(--soft2);
 }
-.count:focus-within > span {
+.count:has(:focus) > span {
   padding-right: 3px;
 }
-.count:focus-within button {
+.count:has(:focus) button {
   width: 24px;
   opacity: 1;
 }
@@ -488,6 +491,18 @@ select:disabled {
     padding-right: 3px;
   }
   .count:hover button {
+    width: 24px;
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .count:focus {
+    background: var(--soft2);
+  }
+  .count:focus > span {
+    padding-right: 3px;
+  }
+  .count:focus button {
     width: 24px;
     opacity: 1;
   }
@@ -736,7 +751,7 @@ select:disabled {
 .row.det .btn.ghost {
   margin-left: -10px;
 }
-/* Duplicate and Remove after the other controls: only below 640 px of table width. */
+/* Duplicate and Remove after the other controls: only below 620 px of table width. */
 .row.det.acts {
   display: none;
 }
@@ -1386,6 +1401,21 @@ select:disabled {
 }
 
 /*
+ * Below 1200 px the last column can be narrower than its open count (the number, − and +). On one line with its name,
+ * the count then goes to the left by what does not fit, so that it does not cover "Add a category".
+ */
+@media (max-width: 1199.98px) {
+  @container editor (min-width: 620px) {
+    .cats > .ch:last-child {
+      container-type: inline-size;
+    }
+    .cats > .ch:last-child .count {
+      translate: min(0px, calc(100cqi - 100%));
+    }
+  }
+}
+
+/*
  * Below 1200 px, a table narrower than 920 px has no room for the controls of the color in work in their columns
  * (the number of colors needs about 100 px). Each control is a row of its own, as with fewer than 3 columns.
  */
@@ -1412,15 +1442,12 @@ select:disabled {
 }
 
 /*
- * The table below 640 px of its own width. A color row has two lines: the name, the color and the row button,
+ * The table below 620 px of its own width. A color row has two lines: the name, the color and the row button,
  * then the steps at the full width. The header puts the counts and the names above their columns.
  * The color in work puts each control on a line of its own, as with fewer than 3 columns (.cats.stack).
  * The steps of the rows, the header and the band use the same grid, so their edges stay equal.
  */
-@container editor (max-width: 639.98px) {
-  .editor > * {
-    min-width: 0;
-  }
+@container editor (max-width: 619.98px) {
   .notice {
     margin: 4px 12px 8px;
   }
@@ -1543,7 +1570,7 @@ select:disabled {
     margin-top: 20px;
   }
   /* The name shares a line with the count: the open − and + leave too little of it, so it hides until the count closes. */
-  @container editor (min-width: 640px) {
+  @container editor (min-width: 620px) {
     .count:focus-within + .cname {
       visibility: hidden;
     }

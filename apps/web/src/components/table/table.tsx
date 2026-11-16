@@ -292,6 +292,16 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   useEffect(() => {
     if (reveal) ref.current?.scrollIntoView({ block: "nearest" });
   }, [reveal, lines.length]);
+  // When the window changes the table to the other layout, the focus goes with the button to its other place.
+  useEffect(() => {
+    const onResize = () => {
+      const from = document.activeElement;
+      if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from) || from.offsetParent) return;
+      ref.current.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   if (!palette) return null;
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
@@ -343,6 +353,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
     <button
       type="button"
       className="btn ghost"
+      data-act="duplicate"
       onClick={() => {
         const next = duplicatePalette(config, source);
         update(() => next.config);
@@ -354,7 +365,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
     </button>
   );
   const remove = (
-    <button type="button" className="btn ghost" onClick={onRemove}>
+    <button type="button" className="btn ghost" data-act="remove" onClick={onRemove}>
       <Icon name="trash" size={14} />
       Remove
     </button>
