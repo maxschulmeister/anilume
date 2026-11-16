@@ -295,12 +295,15 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   // When the window changes the table to the other layout, the focus goes with the button to its other place.
   // In the next frame: the resize can also change the pane, and the table shows only after that.
   useEffect(() => {
-    const onResize = () =>
+    const onResize = () => {
+      // The button with the focus, before the browser takes the focus from a button that is not shown.
+      const from = document.activeElement;
+      if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from)) return;
       requestAnimationFrame(() => {
-        const from = document.activeElement;
-        if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from) || from.offsetParent) return;
-        ref.current.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
+        if (from.offsetParent || (document.activeElement !== from && document.activeElement !== document.body)) return;
+        ref.current?.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
       });
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
