@@ -293,12 +293,14 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
     if (reveal) ref.current?.scrollIntoView({ block: "nearest" });
   }, [reveal, lines.length]);
   // When the window changes the table to the other layout, the focus goes with the button to its other place.
+  // In the next frame: the resize can also change the pane, and the table shows only after that.
   useEffect(() => {
-    const onResize = () => {
-      const from = document.activeElement;
-      if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from) || from.offsetParent) return;
-      ref.current.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
-    };
+    const onResize = () =>
+      requestAnimationFrame(() => {
+        const from = document.activeElement;
+        if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from) || from.offsetParent) return;
+        ref.current.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
+      });
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);

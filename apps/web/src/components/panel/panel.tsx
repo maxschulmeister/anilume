@@ -26,12 +26,18 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
   const windowWidth = useSyncExternalStore(onResize, () => window.innerWidth);
   const clamp = (value: number) => panelWidth(value, windowWidth);
   // The panel goes away with the focus in it (the window got narrow): the focus goes to its button in the app bar.
+  // A menu of the panel is not in the panel (Radix puts it at the end of the page): the open trigger is.
   const root = useRef<HTMLElement>(null);
   const view = useRef(label);
   view.current = label;
   useLayoutEffect(
     () => () => {
-      if (root.current?.contains(document.activeElement)) document.querySelector<HTMLElement>(`.top [data-panel="${view.current}"]`)?.focus();
+      const focus = document.activeElement;
+      const isInMenu = focus?.closest("[data-radix-popper-content-wrapper]") && root.current?.querySelector('[aria-expanded="true"]');
+      if (!root.current?.contains(focus) && !isInMenu) return;
+      // After this change of the page: an open menu keeps the focus in it until it is gone.
+      const button = `.top [data-panel="${view.current}"]`;
+      queueMicrotask(() => document.querySelector<HTMLElement>(button)?.focus());
     },
     [],
   );
