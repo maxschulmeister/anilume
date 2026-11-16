@@ -9,14 +9,17 @@
   background: var(--sidebar);
   color: var(--foreground);
   font: 400 13px/20px var(--font-sans);
+  container-type: inline-size;
 }
+/* Two columns of cards when each can be 220 px wide, else one. */
 .pv-cards {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: flex-start;
 }
 .pv-col {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -47,11 +50,18 @@
   color: var(--muted-foreground);
   margin-top: -10px;
 }
+/* 7 tiles in a row, or fewer when a tile gets narrower than 60 px, so that the names stay readable. */
 .pv-toks {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(60px, (100% - 48px) / 7), 1fr));
   gap: 10px 8px;
   margin-top: 2px;
+}
+/* A narrow preview: tiles of 76 px or more, so that "destructive" fits. */
+@container (max-width: 479.98px) {
+  .pv-toks {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
 }
 .pv-tok {
   min-width: 0;
@@ -296,4 +306,11 @@ label.pv-row {
   text-align: center;
   font-size: 12.5px;
   color: var(--fg2);
+}
+
+/* Touch: the label of the switch is a hit area of 24 px or more. */
+@media (pointer: coarse) {
+  label.pv-row {
+    min-height: 24px;
+  }
 }

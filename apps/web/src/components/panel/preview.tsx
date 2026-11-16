@@ -55,7 +55,7 @@ function Tile({ token, role }: { token: string; role?: Role | number }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" style={{ width: 180 }} sideOffset={4} align="start">
+        <DropdownMenu.Content className="menu" collisionPadding={8} style={{ width: 180 }} sideOffset={4} align="start">
           <DropdownMenu.RadioGroup value={current ?? ""} onValueChange={(name) => setRoles(choose(name))}>
             {rolePalettes(result).map((palette) => (
               <DropdownMenu.RadioItem key={palette.name} value={palette.name}>

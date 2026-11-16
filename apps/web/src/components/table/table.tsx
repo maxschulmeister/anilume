@@ -181,7 +181,7 @@ function StepsSelect({ source, column }: { source: string; column: Column }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" sideOffset={4} align="start">
+        <DropdownMenu.Content className="menu" collisionPadding={8} sideOffset={4} align="start">
           <DropdownMenu.RadioGroup value={isOwn ? String(value) : "shared"} onValueChange={(next) => set(next === "shared" ? undefined : Number(next))}>
             <DropdownMenu.RadioItem value="shared">
               <MenuCheck />
@@ -228,6 +228,7 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
       <Popover.Portal>
         <Popover.Content
           className="pop"
+          collisionPadding={8}
           sideOffset={6}
           align="end"
           aria-label="Add a hue range"
@@ -291,6 +292,21 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   useEffect(() => {
     if (reveal) ref.current?.scrollIntoView({ block: "nearest" });
   }, [reveal, lines.length]);
+  // When the window changes the table to the other layout, the focus goes with the button to its other place.
+  // In the next frame: the resize can also change the pane, and the table shows only after that.
+  useEffect(() => {
+    const onResize = () => {
+      // The button with the focus, before the browser takes the focus from a button that is not shown.
+      const from = document.activeElement;
+      if (!(from instanceof HTMLElement) || !from.dataset.act || !ref.current?.contains(from)) return;
+      requestAnimationFrame(() => {
+        if (from.offsetParent || (document.activeElement !== from && document.activeElement !== document.body)) return;
+        ref.current?.querySelectorAll<HTMLElement>(`[data-act="${from.dataset.act}"]`).forEach((to) => to.offsetParent && to.focus());
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   if (!palette) return null;
   const solid = palette.color !== undefined ? solidOf(palette.color) : undefined;
   const n = columns.length;
@@ -336,6 +352,29 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   const light = isStacked ? all : [sat[1]! + 1, n - 1];
   const colors = isStacked ? all : [n, n];
   const cats = isStacked ? "cats stack" : "cats";
+  // Below 640 px of table width, Duplicate and Remove go after the other controls (the row "acts"), so that the Tab order follows the screen.
+  // Only one place shows at a time (styles/screen.css).
+  const duplicate = (
+    <button
+      type="button"
+      className="btn ghost"
+      data-act="duplicate"
+      onClick={() => {
+        const next = duplicatePalette(config, source);
+        update(() => next.config);
+        onAdded(next.name);
+      }}
+    >
+      <Icon name="copy" size={14} />
+      Duplicate
+    </button>
+  );
+  const remove = (
+    <button type="button" className="btn ghost" data-act="remove" onClick={onRemove}>
+      <Icon name="trash" size={14} />
+      Remove
+    </button>
+  );
 
   return (
     <div ref={ref} className="work" aria-label={`Constraints of ${source}`} role="group">
@@ -348,7 +387,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
           ))}
         </Fragment>
       ))}
-      <div className="row det">
+      <div className="row det steps">
         <div />
         <span className="dl">Steps</span>
         <div className="cats">
@@ -361,20 +400,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
         <div />
       </div>
       <div className="row det hue">
-        <div>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              const next = duplicatePalette(config, source);
-              update(() => next.config);
-              onAdded(next.name);
-            }}
-          >
-            <Icon name="copy" size={14} />
-            Duplicate
-          </button>
-        </div>
+        <div>{duplicate}</div>
         <div />
         <div className={cats}>
           <Span from={strip[0]!} to={strip[1]!}>
@@ -399,12 +425,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
         <div />
       </div>
       <div className="row det vals">
-        <div>
-          <button type="button" className="btn ghost" onClick={onRemove}>
-            <Icon name="trash" size={14} />
-            Remove
-          </button>
-        </div>
+        <div>{remove}</div>
         <div />
         <div className={cats}>
           <Span from={sat[0]!} to={sat[1]!}>
@@ -432,6 +453,10 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
           </Span>
         </div>
         <div />
+      </div>
+      <div className="row det acts">
+        {duplicate}
+        {remove}
       </div>
     </div>
   );
@@ -486,6 +511,7 @@ function AddColor({ onAdded }: { onAdded: (name: string) => void }) {
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           className="menu"
+          collisionPadding={8}
           style={{ width: 240 }}
           sideOffset={6}
           align="start"
