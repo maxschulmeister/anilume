@@ -178,7 +178,8 @@ select:disabled {
   border-bottom: 1px solid var(--line);
 }
 .top .l,
-.top .r {
+.top .r,
+.top .tg {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -301,11 +302,6 @@ select:disabled {
 .switch[aria-checked="true"]::after {
   left: 14px;
 }
-.top .tg {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 /*
  * A narrow window: the bar wraps to more rows, and each group of controls (.tg) stays on one row.
  * Below 1100 px (BAR_FULL in src/lib/layout.ts), Copy link and Preview show only their icon and "Background" goes.
@@ -327,12 +323,7 @@ select:disabled {
     display: none;
   }
   .top .bt {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    @apply sr-only;
   }
   .top .btn.ghost {
     width: 28px;
@@ -1304,6 +1295,12 @@ select:disabled {
  * The right panel. --want is the width that the user wants; the panel leaves 640 px for the table (src/lib/layout.ts).
  * Below 1000 px the table or the panel fills the window, and the panel has no grip.
  */
+/* Not inherited: a drag of the grip recalculates only the panel, not its content. */
+@property --want {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 560px;
+}
 .panel {
   flex: none;
   position: relative;
@@ -1402,6 +1399,15 @@ select:disabled {
       row-gap: 6px;
       padding: 3px 0;
     }
+    /* Duplicate and Remove are next to each other: on the last line of the hue row and the first line of the next row. */
+    .row.det.hue > :first-child {
+      align-self: end;
+      padding-bottom: 3px;
+    }
+    .row.det.vals > :first-child {
+      align-self: start;
+      padding-top: 3px;
+    }
   }
 }
 
@@ -1472,10 +1478,6 @@ select:disabled {
     position: relative;
     z-index: 2;
   }
-  /* The name is on a line of its own: it stays when the count is open. */
-  .ch > .count:focus-within + .cname {
-    visibility: visible;
-  }
   /* The color in work */
   .row.det.steps > .dl {
     grid-area: 1 / 1;
@@ -1487,14 +1489,10 @@ select:disabled {
   .row.det.vals > :first-child {
     display: none;
   }
+  /* The block for a table narrower than 920 px above also applies here: each control is a row of its own. */
   .row.det.hue > .cats,
   .row.det.vals > .cats {
     grid-area: 1 / 1 / 2 / -1;
-    row-gap: 6px;
-    padding: 3px 0;
-  }
-  .span {
-    grid-column: 1 / -1;
   }
   .row.det.acts {
     display: flex;
@@ -1544,9 +1542,11 @@ select:disabled {
   .row.det.hue .strip {
     margin-top: 20px;
   }
-  /* In a narrow column the open − and + leave too little of the name: the name hides until the count closes. */
-  .count:focus-within + .cname {
-    visibility: hidden;
+  /* The name shares a line with the count: the open − and + leave too little of it, so it hides until the count closes. */
+  @container editor (min-width: 640px) {
+    .count:focus-within + .cname {
+      visibility: hidden;
+    }
   }
   .grip::before {
     inset: -4px -10px;

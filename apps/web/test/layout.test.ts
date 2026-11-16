@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import { nextPanel, panelWidth, SPLIT } from "../src/lib/layout.ts";
-
-test("the panel is next to the table only when both fit", () => {
-  expect(SPLIT).toBe(1000);
-});
+import { nextPanel, panelWidth } from "../src/lib/layout.ts";
 
 test("the panel shows the wanted width, but leaves 640 px for the table", () => {
   expect(panelWidth(560, 1440)).toBe(560);

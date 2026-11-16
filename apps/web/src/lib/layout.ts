@@ -17,7 +17,7 @@ export const panelWidth = (wanted: number, windowWidth: number) => Math.round(Ma
  * The panel after a press on Preview or Export. A press on the pressed button hides its view.
  * The pressed Export goes back to the preview; in one pane it goes back to the table.
  */
-export function nextPanel(current: PanelView, pressed: "preview" | "export", isSplit: boolean): PanelView {
+export function nextPanel(current: PanelView, pressed: NonNullable<PanelView>, isSplit: boolean): PanelView {
   if (current !== pressed) return pressed;
   return pressed === "export" && isSplit ? "preview" : null;
 }

@@ -18,7 +18,6 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
   const start = useRef<{ x: number; width: number } | null>(null);
   const stop = () => (start.current = null);
   // The drag and the keys start from the width on the screen and keep the same limit as the stylesheet.
-  const shown = () => panelWidth(width, window.innerWidth);
   const clamp = (value: number) => panelWidth(value, window.innerWidth);
   return (
     <aside className="panel" style={{ "--want": `${width}px` } as CSSProperties} aria-label={label}>
@@ -27,13 +26,13 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
         role="separator"
         aria-orientation="vertical"
         aria-label="Width of the panel"
-        aria-valuenow={shown()}
+        aria-valuenow={clamp(width)}
         aria-valuemin={PANEL}
         aria-valuemax={window.innerWidth - TABLE}
         tabIndex={0}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
-          start.current = { x: event.clientX, width: shown() };
+          start.current = { x: event.clientX, width: clamp(width) };
         }}
         onPointerMove={(event) => {
           if (start.current) onWidth(clamp(start.current.width + start.current.x - event.clientX));
@@ -42,8 +41,8 @@ export function Panel({ label, widthRef, children }: { label: string; widthRef: 
         onPointerCancel={stop}
         onLostPointerCapture={stop}
         onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") onWidth(clamp(shown() + STEP));
-          if (event.key === "ArrowRight") onWidth(clamp(shown() - STEP));
+          if (event.key === "ArrowLeft") onWidth(clamp(clamp(width) + STEP));
+          if (event.key === "ArrowRight") onWidth(clamp(clamp(width) - STEP));
         }}
       />
       {children}

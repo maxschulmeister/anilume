@@ -18,7 +18,7 @@ interface AppBarProps {
   readonly shareLink: () => string;
   readonly onMode: (mode: Mode) => void;
   readonly panel: PanelView;
-  readonly onPanel: (pressed: "preview" | "export") => void;
+  readonly onPanel: (pressed: NonNullable<PanelView>) => void;
 }
 
 /** A page background: a color field that opens the steps of the palettes and a hex field. */

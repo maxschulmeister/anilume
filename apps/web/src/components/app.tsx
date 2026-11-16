@@ -50,7 +50,13 @@ export function App({ link, onLinkChange }: AppProps) {
   // Below 1000 px the table or the panel fills the window. The table shows first.
   const isSplit = useMedia(`(min-width: ${SPLIT}px)`);
   const [panel, setPanel] = useState<PanelView>(() => (isSplit ? "preview" : null));
-  const onPanel = useCallback((pressed: "preview" | "export") => setPanel((current) => nextPanel(current, pressed, isSplit)), [isSplit]);
+  // Also when the window gets narrow (or the page zooms in) with the panel open. (State that follows the window, without an effect.)
+  const [wasSplit, setWasSplit] = useState(isSplit);
+  if (wasSplit !== isSplit) {
+    setWasSplit(isSplit);
+    if (!isSplit) setPanel(null);
+  }
+  const onPanel = useCallback((pressed: NonNullable<PanelView>) => setPanel((current) => nextPanel(current, pressed, isSplit)), [isSplit]);
   const panelWidth = useRef(560);
 
   // The color in work goes away when an undo removes it.
