@@ -96,9 +96,11 @@ function forJson(message: string, config: Config): string {
   const role = /^(The shadcn theme needs a (\w+) palette): (.+), or name one in the roles$/.exec(message);
   if (role) {
     const [, needs, name, hint] = role;
-    // The gray follows the first palette of the config, so that the example works when the agent copies it.
-    const first = Object.keys(config.palettes)[0] ?? "brand";
-    const add = name === "neutral" ? `add a gray palette, for example "neutral": ${JSON.stringify(neutral.tinted(first))}` : hint!;
+    // The gray follows the first palette without a count (a palette with a count cannot be followed), so that the
+    // example works when the agent copies it. Without such a palette, a pure gray.
+    const first = Object.entries(config.palettes).find(([, palette]) => palette.count === undefined)?.[0];
+    const gray = first === undefined ? neutral.pure() : neutral.tinted(first);
+    const add = name === "neutral" ? `add a gray palette, for example "neutral": ${JSON.stringify(gray)}` : hint!;
     return `${needs}. ${add[0]!.toUpperCase()}${add.slice(1)}, or use roles=${name}.<name>.`;
   }
   return message;

@@ -292,7 +292,16 @@ describe("errors", () => {
     expect(json(await theme(config, "&format=shadcn")).message).toContain(JSON.stringify(neutral.tinted("primary")));
   });
 
-  test("an engine thread that fails: 500 with a JSON message, not the error page of the server", async () => {
+  test("the gray of the message follows the first palette without a count, or is a pure gray", async () => {
+    const counted = { palettes: { chart: categorical(5), primary: { color: "#3d63dd" }, negative: semantics.classic().negative } };
+    expect(json(await theme(counted, "&format=shadcn")).message).toContain(JSON.stringify(neutral.tinted("primary")));
+    // Only palettes with a count (the primary role named by hand): a pure gray.
+    const charts = { palettes: { a: categorical(5), b: categorical(5) } };
+    const message = json(await theme(charts, "&format=shadcn&roles=primary.b-1_destructive.b-2")).message;
+    expect(message).toContain(JSON.stringify(neutral.pure()));
+  });
+
+    test("an engine thread that fails: 500 with a JSON message, not the error page of the server", async () => {
     const broken: Run = () => Promise.reject(new Error("The engine thread stopped."));
     const answer = await theme(small, "", broken);
     expect(answer.status).toBe(500);
