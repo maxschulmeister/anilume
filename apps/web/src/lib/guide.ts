@@ -87,7 +87,7 @@ The answer (200):
 
 - \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. Each step has its number, its category and its sRGB hex color in light and dark mode. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`category\`.
 - \`roles\`: the palettes that the shadcn/ui code uses.
-- An error gives 400 (413 for a config that is too long): \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
+- An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 
 ## Config
 

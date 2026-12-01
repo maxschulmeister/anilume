@@ -4,7 +4,7 @@ import { handleRequest } from "./engine-protocol.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
 import { problemsOf } from "./table.ts";
-import { decodeRoles, encodeConfig, encodeRoles, MAX_JSON_LENGTH, readConfigJson } from "./url.ts";
+import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
 
 // The local API for agents. The dev server and the preview server send their requests here (see vite.config.ts).
 // It only calculates: it does not write files and does not change an open app.
@@ -43,7 +43,6 @@ const ENCODE_HINT = " Encode the config with encodeURIComponent: a # or & that i
 
 function theme(text: string | null, query: URLSearchParams, host: string, isGet: boolean): Answer {
   if (text === null || text === "") return fail(400, isGet ? "Give the config in the config parameter: /api/theme?config=<URL-encoded JSON>." : "Send the config as JSON in the body.");
-  if (text.length > MAX_JSON_LENGTH) return fail(413, `The config is too long. Use ${MAX_JSON_LENGTH} characters or fewer.`);
   const formatId = query.get("format");
   const format = exportFormats.find((f) => f.id === formatId);
   if (formatId !== null && !format) return fail(400, `Use format=${exportFormats.map((f) => f.id).join(", ").replace(/, (?=[^,]*$)/, " or ")}.`);

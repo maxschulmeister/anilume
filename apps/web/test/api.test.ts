@@ -5,7 +5,7 @@ import { respond } from "../src/lib/api.ts";
 import { defaultConfig } from "../src/lib/defaults.ts";
 import { exportRoles, selectRoles } from "../src/lib/roles.ts";
 import { problemsOf } from "../src/lib/table.ts";
-import { decodeConfig, decodeRoles } from "../src/lib/url.ts";
+import { decodeConfig, decodeRoles, readConfigJson } from "../src/lib/url.ts";
 
 const HOST = "localhost:5187";
 const get = (path: string) => respond("GET", path, undefined, HOST)!;
@@ -171,12 +171,14 @@ describe("errors", () => {
     expect(json(answer).message).toMatch(/cycle/i);
   });
 
-  test("a config that is too long: 413", () => {
+  test("a config that is too long: 400 with the message of the link check", () => {
     const long = JSON.stringify({ palettes: { brand: { color: "#3d63dd" } }, $schema: "x".repeat(20_000) });
+    const message = readConfigJson(long);
+    expect(message).toEqual({ ok: false, message: expect.stringContaining("20000") });
     const answer = respond("POST", "/api/theme", long, HOST)!;
-    expect(answer.status).toBe(413);
-    expect(json(answer).message).toContain("20000");
-    expect(get(`/api/theme?config=${encodeURIComponent(long)}`).status).toBe(413);
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual(message);
+    expect(get(`/api/theme?config=${encodeURIComponent(long)}`)).toEqual(answer);
   });
 
   test("another method: 405", () => {
