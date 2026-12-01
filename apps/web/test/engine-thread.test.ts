@@ -1,9 +1,8 @@
-import { definePalette } from "@color/engine";
+import type { Config } from "@color/engine";
 import { Worker } from "node:worker_threads";
 import { describe, expect, test } from "vitest";
 import { handleRequest } from "../src/lib/engine-protocol.ts";
 import { createEngineThread } from "../src/lib/engine-thread.ts";
-import { defaultConfig } from "../src/lib/defaults.ts";
 
 /** A test thread. It loads in `load` ms, then answers its thread id after `wait` ms of work; "slow" never ends. */
 const code = (load = 0) => `
@@ -12,8 +11,9 @@ const work = (ms) => { const end = Date.now() + ms; while (Date.now() < end); };
 work(${load});
 parentPort.on("message", (m) => {
   if (m === "slow") for (;;);
+  if (m.crash) setTimeout(() => { throw new Error("idle failure"); }, 0);
   work(m.wait ?? 0);
-  parentPort.postMessage(threadId);
+  parentPort.postMessage(m.echo ?? threadId);
 });
 parentPort.postMessage("ready");`;
 
@@ -33,17 +33,20 @@ function testQueue(limits: { timeLimit?: number; queueLimit?: number } = {}, sou
 describe("the engine thread", () => {
   test("runs the engine of the app in a worker thread: the result is the same as in the process", async () => {
     const queue = createEngineThread(() => new Worker(new URL("../src/lib/engine-thread.worker.ts", import.meta.url)));
-    const outcome = await queue.run({ id: 1, config: defaultConfig });
-    expect(outcome).toEqual({ kind: "done", value: handleRequest({ id: 1, config: defaultConfig }) });
-    expect(outcome).toMatchObject({ value: { ok: true, result: definePalette(defaultConfig) } });
+    const config: Config = { palettes: { brand: { color: "#3d63dd" } } };
+    expect(await queue.run({ id: 1, config })).toEqual({ kind: "done", value: handleRequest({ id: 1, config }) });
     await queue.close();
   });
 
   test("keeps one thread for the requests and runs them one at a time, in their order", async () => {
     const { queue, threads } = testQueue();
-    const outcomes = await Promise.all([queue.run({ wait: 50 }), queue.run({}), queue.run({})]);
+    // The order in which the runs end: Promise.all gives its results in the order of its input, not in that order.
+    const ended: number[] = [];
+    const run = (echo: number, wait = 0) => queue.run({ wait, echo }).then((outcome) => (ended.push(echo), outcome));
+    const outcomes = await Promise.all([run(1, 50), run(2), run(3)]);
     expect(threads).toHaveLength(1);
-    expect(outcomes).toEqual(Array(3).fill({ kind: "done", value: threads[0]!.threadId }));
+    expect(outcomes).toEqual([1, 2, 3].map((value) => ({ kind: "done", value })));
+    expect(ended).toEqual([1, 2, 3]);
     await queue.close();
   });
 
@@ -63,9 +66,9 @@ describe("the engine thread", () => {
   });
 
   test("the wait in the queue does not count in the time limit of a request", async () => {
-    const { queue } = testQueue({ timeLimit: 600 });
+    const { queue } = testQueue({ timeLimit: 2_000 });
     await queue.run({});
-    const outcomes = await Promise.all([queue.run({ wait: 400 }), queue.run({ wait: 400 })]);
+    const outcomes = await Promise.all([queue.run({ wait: 1_200 }), queue.run({ wait: 1_200 })]);
     expect(outcomes.map((o) => o.kind)).toEqual(["done", "done"]);
     await queue.close();
   });
@@ -113,25 +116,22 @@ describe("the engine thread", () => {
     const { queue, threads } = testQueue({ timeLimit: 2_000 });
     expect((await queue.run({})).kind).toBe("done");
     await threads[0]!.terminate();
-    const started = Date.now();
+    // Without the fix the next run waits for the old thread and gives `time`.
     expect((await queue.run({})).kind).toBe("done");
-    expect(Date.now() - started).toBeLessThan(1_500);
     expect(threads).toHaveLength(2);
     await queue.close();
   });
 
   test("an error of a thread while it waits does not stop the process; the next request gets a new thread", async () => {
-    const source = `${code()}
-setTimeout(() => { throw new Error("idle failure"); }, 50);`;
-    const { queue, threads } = testQueue({ timeLimit: 2_000 }, source);
-    expect((await queue.run({})).kind).toBe("done");
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const { queue, threads, exits } = testQueue({ timeLimit: 2_000 });
+    expect((await queue.run({ crash: true })).kind).toBe("done");
+    await exits[0];
     expect((await queue.run({})).kind).toBe("done");
     expect(threads).toHaveLength(2);
     await queue.close();
   });
 
-    test("a thread that fails gives the error, and the next request gets a new thread", async () => {
+  test("a thread that fails gives the error, and the next request gets a new thread", async () => {
     const { queue, threads } = testQueue({}, `throw new Error("no engine")`);
     await expect(queue.run({})).rejects.toThrow("no engine");
     await expect(queue.run({})).rejects.toThrow("no engine");

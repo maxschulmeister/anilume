@@ -4,8 +4,8 @@ import type { EngineRequest, EngineResponse } from "./engine-protocol.ts";
 import { TIME_LIMIT_MS, type Outcome } from "./engine-thread.ts";
 import { LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { guide } from "./guide.ts";
-import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
-import { round } from "./oklch.ts";
+import { exportCode, exportFormats, exportRoles, rolePalettes, selectRoles, singleRoles } from "./roles.ts";
+import { roundSolid } from "./oklch.ts";
 import { columnsOf, labelOf, problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
 
@@ -30,6 +30,9 @@ export interface Answer {
 const JSON_TYPE = "application/json; charset=utf-8";
 const PATHS = "Use GET /llms.txt (the guide), GET /api/schema, GET /api/theme?config=<URL-encoded JSON> or POST /api/theme.";
 
+/** "a, b or c". */
+const orList = (items: readonly string[]) => items.join(", ").replace(/, (?=[^,]*$)/, " or ");
+
 const answer = (status: number, value: unknown): Answer => ({ status, type: JSON_TYPE, body: JSON.stringify(value) });
 const fail = (status: number, message: string) => answer(status, { ok: false, message });
 
@@ -52,12 +55,11 @@ function palettesOf(config: Config, result: PaletteResult) {
     const dark = palette.scales.dark?.srgb ?? [];
     const categories: Record<string, number[]> = {};
     light.forEach((step, i) => (categories[step.category] ??= []).push(i + 1));
-    const { l, c, h } = palette.solid;
     return {
       name: palette.name,
       source: palette.source,
       // OKLCH of the main step (light mode): to change one value of a color, use these as fix rules.
-      solid: { l: round(l, 3), c: round(c, 3), h: round(h, 1) },
+      solid: roundSolid(palette.solid),
       categories,
       light: light.map((step) => step.color),
       dark: dark.map((step) => step.color),
@@ -119,7 +121,7 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
   if (text === null || text === "") return fail(400, isGet ? "Give the config in the config parameter: /api/theme?config=<URL-encoded JSON>." : "Send the config as JSON in the body.");
   const formatId = query.get("format");
   const format = exportFormats.find((f) => f.id === formatId);
-  if (formatId !== null && !format) return fail(400, `Use format=${exportFormats.map((f) => f.id).join(", ").replace(/, (?=[^,]*$)/, " or ")}.`);
+  if (formatId !== null && !format) return fail(400, `Use format=${orList(exportFormats.map((f) => f.id))}.`);
   const mode = query.get("mode") ?? "light";
   if (mode !== "light" && mode !== "dark") return fail(400, "Use mode=light or dark.");
   const read = readConfigJson(text);
@@ -127,13 +129,8 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
   const config = read.config;
   const limit = limitProblem(config);
   if (limit) return fail(400, limit);
-  let outcome: Outcome<EngineResponse>;
-  try {
-    outcome = await runEngine({ id: 0, config });
-  } catch (error) {
-    // The thread failed (not the config): a JSON answer, not the error page of the server.
-    return fail(500, `${(error as Error).message} Send the request again.`);
-  }
+  // A failure of the thread (not of the config) rejects: the plugin gives a JSON 500 (vite.config.ts).
+  const outcome = await runEngine({ id: 0, config });
   if (outcome.kind === "time") return fail(400, `The config takes more than ${TIME_LIMIT_MS / 1000} s to calculate. Use fewer palettes, steps or contrast limits.`);
   if (outcome.kind === "busy") return fail(503, "The server calculates other configs. Send the request again after some seconds.");
   // The same run as in the worker of the app: an engine error becomes a message.
@@ -141,10 +138,11 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
   if (!run.ok) return fail(400, forJson(run.error, config));
   const result = run.result;
   const roles = decodeRoles(query.get("roles") ?? undefined);
-  // The app uses the default for a role whose palette is not there. An agent must know that its choice did not apply.
-  const names = result.palettes.map((palette) => palette.name);
-  const unknown = [roles.primary, roles.neutral, roles.destructive, ...(roles.charts ?? [])].find((name) => name !== undefined && !names.includes(name));
-  if (unknown) return fail(400, `The roles name "${unknown}", but the theme has no such palette. Use ${names.join(", ").replace(/, (?=[^,]*$)/, " or ")}.`);
+  // The app uses the default for a role whose palette it cannot use (not there, or without steps). An agent must know
+  // that its choice did not apply. The same list as the app: `rolePalettes`.
+  const names = rolePalettes(result).map((palette) => palette.name);
+  const unknown = [...singleRoles.map((role) => roles[role]), ...(roles.charts ?? [])].find((name) => name !== undefined && !names.includes(name));
+  if (unknown) return fail(400, `The roles name "${unknown}", but the theme has no palette "${unknown}" with steps. ${names.length > 0 ? `Use ${orList(names)}.` : "No palette has steps."}`);
   if (format) {
     try {
       return { status: 200, type: `${format.type}; charset=utf-8`, body: exportCode(format.id, config, result, roles) };

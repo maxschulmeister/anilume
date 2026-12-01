@@ -46,7 +46,6 @@ const agentApi = (): Plugin => {
         response.end(answer.body);
       })().catch((error: Error) => {
         // The API did not load, or a request failed: a JSON answer for the agent, not the error page of the server.
-        if (response.headersSent) return next(error);
         response.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
         response.end(JSON.stringify({ ok: false, message: `${error.message} Send the request again.` }));
       });
