@@ -1,4 +1,4 @@
-import { configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
+import { applyFix, configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
 import { MAX_COLORS } from "./defaults.ts";
@@ -55,10 +55,10 @@ function palettesOf(config: Config, result: PaletteResult) {
   });
 }
 
-/** The problems of the app, as a list. A fix has its label and its patches. */
+/** The problems of the app, as a list. A fix has its label and the full config after the fix, as the app makes it. */
 const problemsList = (config: Config, result: PaletteResult, mode: Mode) =>
   Object.entries(problemsOf(config, result, mode)).flatMap(([palette, problems]) =>
-    problems.map(({ message, step, fixes }) => ({ palette, message, step, fixes: fixes.map(({ label, fix }) => ({ label, patches: fix.patches })) })),
+    problems.map(({ message, step, fixes }) => ({ palette, message, step, fixes: fixes.map(({ label, fix }) => ({ label, config: applyFix(config, fix) })) })),
   );
 
 /** A # that is not encoded starts the fragment of a link, so the server gets only a part of the config. */

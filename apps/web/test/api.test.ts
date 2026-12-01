@@ -1,4 +1,4 @@
-import { categorical, configSchema, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
+import { applyFix, categorical, configSchema, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond } from "../src/lib/api.ts";
@@ -90,16 +90,28 @@ describe("GET /api/theme", () => {
 });
 
 describe("problems", () => {
-  test("the problems are those of the app, with the same text and the labels and patches of the fixes", () => {
+  test("the problems are those of the app, with the same text; each fix has its label and the config after the fix", () => {
     const body = json(theme(override));
     const app = problemsOf(override, definePalette(override), "light");
     expect(body.problems).toEqual(
       Object.entries(app).flatMap(([palette, problems]) =>
-        problems.map(({ message, step, fixes }) => ({ palette, message, step, fixes: fixes.map(({ label, fix }) => ({ label, patches: fix.patches })) })),
+        problems.map(({ message, step, fixes }) => ({ palette, message, step, fixes: fixes.map(({ label, fix }) => ({ label, config: applyFix(override, fix) })) })),
       ),
     );
     expect(body.problems[0]).toMatchObject({ palette: "brand", message: "Step 11: 3.2:1, needs 4.5:1", step: 11 });
     expect(body.problems[0].fixes.map((f: { label: string }) => f.label)).toEqual(["Adjust step", "Accept 3.2:1"]);
+  });
+
+  test("the config of a fix solves the problem", () => {
+    const [adjust] = json(theme(override)).problems[0].fixes;
+    expect(json(theme(adjust.config)).problems).toEqual([]);
+  });
+
+  test("the config of an Accept fix keeps the default categories when the config has none", () => {
+    const accept = json(theme(override)).problems[0].fixes[1].config;
+    expect(Object.keys(accept.categories)).toEqual(Object.keys(radixCategories));
+    expect(accept.categories.text.limits).toEqual([{ against: "page", min: expect.closeTo(3.2, 0) }]);
+    expect(json(theme(accept)).problems).toEqual([]);
   });
 
   test("mode=dark gives the text of the app in dark mode", () => {

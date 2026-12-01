@@ -84,7 +84,7 @@ The answer (200):
     "categories": { "background": [1, 2], ..., "solid": [9, 10], "text": [11, 12] },
     "light": ["<hex of step 1>", ...], "dark": [...],
     "contrast": { "light": { "11": "6.0", "12": "13.2" }, "dark": { "11": "9.1", "12": "14.5" } } }, ...],
-  "problems": [{ "palette": "brand", "message": "Step 11: 3.2:1, needs 4.5:1", "step": 11, "fixes": [{ "label": "Adjust step", "patches": [...] }] }],
+  "problems": [{ "palette": "brand", "message": "Step 11: 3.2:1, needs 4.5:1", "step": 11, "fixes": [{ "label": "Adjust step", "config": { ... } }] }],
   "roles": { "primary": "brand", "neutral": "neutral", "destructive": "negative", "charts": [...] } }
 \`\`\`
 
@@ -142,7 +142,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 
 ## Problems
 
-Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) and \`fixes\`. A fix has a \`label\` and \`patches\`. A patch \`{ "path": ["palettes", "brand", "adjust"], "value": true }\` sets the value at the path of the config. A patch without \`value\` removes the key. Apply all the patches of one fix, then check again. A fix can need one more step.
+Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) and \`fixes\`. A fix has a \`label\` and a \`config\`: the full config after the fix, the same as the app makes it. To apply a fix, use its \`config\` as the new config and check again. Do not change the config by hand to do a fix. A fix can need one more step.
 
 - "Adjust color" or "Adjust step" changes colors. Use it.
 - "Accept ..." lowers a contrast target or the minimum distance. Ask the user first, or tell the user which problems stay.
