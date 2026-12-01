@@ -1,0 +1,164 @@
+import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
+import { hueNames, hueRange } from "./constraints.ts";
+import { defaultConfig, MAX_STEPS } from "./defaults.ts";
+import { MAX_JSON_LENGTH } from "./url.ts";
+
+// The guide for agents at /llms.txt. The values that come from the code (the default config, the presets,
+// the categories, the hue names, the limits) are put in when the request comes, so the guide does not drift.
+// A test runs each example config through the API.
+
+const json = (value: unknown) => JSON.stringify(value);
+const ranges = (set: Record<string, { hue?: unknown }>) =>
+  Object.entries(set)
+    .map(([name, palette]) => `${name} ${json((palette.hue as { range: unknown }).range)}`)
+    .join(", ");
+
+const pure = neutral.pure();
+const tinted = neutral.tinted("brand");
+const charts = categorical(5);
+
+/** Complete example configs. Each one gives no problems. */
+export const examples: readonly { readonly words: string; readonly config: unknown }[] = [
+  {
+    words: "Orange brand #ea580c, a pure gray, status colors, 6 chart colors without red.",
+    config: {
+      palettes: {
+        brand: { color: "#ea580c" },
+        neutral: pure,
+        ...semantics.classic(),
+        chart: { ...categorical(6), hue: { rule: "spread", exclude: [hueRange("red")] } },
+      },
+    },
+  },
+  {
+    words: "Green brand #16a34a, a gray with a brand tint, color-blind safe status colors, dark page #0d1117.",
+    config: {
+      palettes: { brand: { color: "#16a34a" }, neutral: tinted, ...semantics.withoutRedGreen() },
+      distance: { deficiencies: true },
+      contexts: { dark: "#0d1117" },
+    },
+  },
+  {
+    words: "Purple brand #7c3aed, a gray, text with AAA contrast (7:1), 4 border steps.",
+    config: {
+      palettes: { brand: { color: "#7c3aed" }, gray: tinted },
+      shape: { ...radix12, border: 4 },
+      categories: { ...radixCategories, text: { ...radixCategories.text!, limits: [{ against: "page", min: 7 }] } },
+    },
+  },
+];
+
+/** The guide as Markdown text. `base` is the address of the app, for example `http://localhost:5173`. */
+export function guide(base: string): string {
+  const hues = hueNames.map(([name]) => `${name} ${json(hueRange(name))}`).join(", ");
+  return `# Anilume
+
+> Anilume makes a color theme from a short JSON config. Each palette gets steps from the page color to the text color, in light and dark mode, with contrast checks. This server has an API for agents. Use it to make a theme from the words of the user, and give the user a link that opens the theme in the app.
+
+## Steps
+
+1. Write a config from the words of the user. See "From words to a config" and "Examples".
+2. Check the config with the API: \`GET ${base}/api/theme?config=<URL-encoded JSON>\`.
+3. Read \`problems\`. Change the config, or apply a fix (see "Problems"). Check again. Stop when \`problems\` is empty, or when the user accepts the problems that stay.
+4. Tell the user the main colors: the first step of the \`solid\` category of each palette.
+5. Give the user the \`link\` of the answer. It opens the app with the config. The user can change the theme there.
+6. When the user asks for code, add \`&format=css\`, \`tailwind\`, \`shadcn\` or \`json\` to the same request.
+
+## API
+
+- \`GET ${base}/api/theme?config=<URL-encoded JSON>\`. Encode the JSON with \`encodeURIComponent\`, or use \`curl -G --data-urlencode config@theme.json ${base}/api/theme\`. A \`#\` that is not encoded cuts the config.
+- \`POST ${base}/api/theme\` with the config as the body. Use it for a long config: a GET link must be shorter than about 16000 characters.
+- Optional query parameters for both:
+  - \`format\`: \`css\`, \`tailwind\`, \`shadcn\` or \`json\`. The answer is the code as text.
+  - \`roles\`: the palettes of the shadcn/ui roles, for example \`primary.brand_neutral.gray_destructive.negative_charts.a.b.c.d.e\`. Give only the roles to change.
+  - \`mode\`: \`light\` (default) or \`dark\`. A problem of the other mode names its mode.
+- \`GET ${base}/api/schema\`: the JSON Schema of the config, with each field.
+- A config has ${MAX_JSON_LENGTH} characters or fewer.
+
+The answer (200):
+
+\`\`\`
+{ "ok": true,
+  "link": "${base}/?c=v1....",
+  "palettes": [{ "name": "brand", "source": "brand", "steps": [{ "step": 1, "category": "background", "light": "<hex>", "dark": "<hex>" }, ...] }, ...],
+  "problems": [{ "palette": "brand", "message": "Step 11: 3.2:1, needs 4.5:1", "step": 11, "fixes": [{ "label": "Adjust step", "patches": [...] }] }],
+  "roles": { "primary": "brand", "neutral": "neutral", "destructive": "negative", "charts": [...] } }
+\`\`\`
+
+- \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. Each step has its number, its category and its sRGB hex color in light and dark mode. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`category\`.
+- \`roles\`: the palettes that the shadcn/ui code uses.
+- An error gives 400 (413 for a config that is too long): \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
+
+## Config
+
+\`palettes\` is necessary. \`contexts\`, \`shape\`, \`categories\` and \`distance\` are optional. Colors are OKLCH: hue in degrees (0–360), chroma 0 to 0.5 (gray below 0.04, vivid about 0.15–0.25), lightness 0 to 1.
+
+The default config of the app:
+
+\`\`\`json
+${json(defaultConfig)}
+\`\`\`
+
+### A palette
+
+A name starts with a letter and has only letters, digits and hyphens. It becomes a CSS name: \`--brand-9\`.
+
+- \`"color": "#0f766e"\`: the solid step is this color (hue, chroma and lightness). Use it for each color that the user gives.
+- \`"hue"\`, \`"chroma"\`, \`"lightness"\`: a rule for each one. Without a rule, the engine uses the natural chroma and lightness of the hue.
+  - \`{ "rule": "fix", "value": 145 }\`: this value.
+  - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
+  - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`. The ends of an excluded range can be used, so make it a little wider.
+- \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`.
+- \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`.
+- \`"adjust": true\`: the contrast checks can also move the solid step of a given \`color\`.
+- \`"overrides": { "light": { "11": "#1a1a1a" } }\`: a color for one step, by step number.
+
+### Categories, shape and page
+
+- The default categories, on a ladder of 12 steps: \`${json(radixCategories)}\`. A \`limit\` is \`{ "against": "page" or a category, "min": 4.5, "model": "wcag" or "apca" }\` (\`model\` default: wcag). The engine moves a step until it passes its limits.
+- \`"categories"\` replaces all the default categories. Write all five, and change only what the user asks.
+- \`"shape"\`: the number of steps of each category for all palettes. Default: \`${json(radix12)}\`. The steps of a category spread over its range. The app shows 0 to ${MAX_STEPS} steps in each category.
+- \`"contexts": { "light": "#ffffff", "dark": "#111111" }\`: the page color of each mode (these are the defaults). Give one or both.
+- \`"distance": { "deficiencies": true, "minimum": 10 }\`: \`deficiencies\` also compares colors with color vision deficiencies. Two palettes that are nearer than \`minimum\` (default 10) give a problem.
+
+## From words to a config
+
+- "Brand #0f766e": \`"brand": { "color": "#0f766e" }\`. Each other color that the user gives: a palette with \`color\`.
+- "A brand around hue 300": \`"brand": { "hue": { "rule": "fix", "value": 300 } }\`. Add a chroma or lightness rule only when the user gives one.
+- "A gray", "neutral": \`"neutral": ${json(tinted)}\` (the brand hue, a small tint). "Pure gray": \`${json(pure)}\`.
+- "A warm gray": a small chroma and a warm hue, \`{ "hue": { "rule": "fix", "value": 70 }, "chroma": { "rule": "fix", "value": 0.01 } }\`. "A cool gray": hue 250. "A gray like the brand, but warmer": \`"hue": { "rule": "relate", "palette": "brand", "offset": <degrees toward 70> }\` and a small chroma.
+- "Status colors": ${ranges(semantics.classic())}. Each one: \`{ "hue": { "rule": "spread", "range": [...] } }\`.
+- "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`.
+- "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": { "rule": "spread", "range": [0.5, 0.85] }\`.
+- "Without red", "no green": add the range of the name to \`exclude\` of the hue. The hue names (the app uses the same): ${hues}.
+- "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": the user selects Dark in the app. The link does not keep the mode.
+- "Text with APCA 75 on the page": the five categories, with \`"limits": [{ "against": "page", "min": 75, "model": "apca" }]\` on \`text\`. "AAA": \`"min": 7\`.
+- "3 steps of background": \`"shape"\` with \`"background": 3\` and the other default numbers.
+- "No other colors": only the palettes that the user names.
+
+## Problems
+
+Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) and \`fixes\`. A fix has a \`label\` and \`patches\`. A patch \`{ "path": ["palettes", "brand", "adjust"], "value": true }\` sets the value at the path of the config. A patch without \`value\` removes the key. Apply all the patches of one fix, then check again. A fix can need one more step.
+
+- "Adjust color" or "Adjust step" changes colors. Use it.
+- "Accept ..." lowers a contrast target or the minimum distance. Ask the user first, or tell the user which problems stay.
+- "Looks like brand.": two palettes are too similar. Change a hue or a range, or use the fix.
+
+## Link
+
+- Give the user the \`link\` of the answer: \`${base}/?c=v1.<compressed config>\`. Add nothing to it.
+- Without the API: \`${base}/?config=<URL-encoded JSON>\`. The app checks the config, shows an error notice for a bad one, and then changes the link to the \`?c=\` format.
+- \`&r=<roles>\` keeps the shadcn/ui roles, in the format of the \`roles\` parameter.
+
+## Code
+
+- \`format=css\`: CSS variables, \`--brand-1\` to \`--brand-12\` and alpha colors \`--brand-a1\`. Light on \`:root\`, dark on \`.dark\`.
+- \`format=tailwind\`: the CSS and Tailwind v4 colors (\`bg-brand-9\`). Put it after \`@import "tailwindcss";\`.
+- \`format=shadcn\`: the shadcn/ui color variables. They replace the colors in \`globals.css\`. They need a gray, a negative (destructive) and 5 chart palettes, or the \`roles\` parameter.
+- \`format=json\`: the config.
+
+## Examples
+
+${examples.map(({ words, config }) => `"${words}"\n\n\`\`\`json\n${json(config)}\n\`\`\``).join("\n\n")}
+`;
+}

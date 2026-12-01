@@ -1,0 +1,45 @@
+import { semantics } from "@color/engine";
+import { describe, expect, test } from "vitest";
+import { respond } from "../src/lib/api.ts";
+import { defaultConfig } from "../src/lib/defaults.ts";
+import { examples } from "../src/lib/guide.ts";
+
+const HOST = "127.0.0.1:5188";
+const answer = respond("GET", "/llms.txt", undefined, HOST)!;
+const text = answer.body;
+const blocks = [...text.matchAll(/```json\n(.*)\n```/g)].map((match) => JSON.parse(match[1]!));
+
+test("GET /llms.txt gives the guide as plain text, with the address of the request", () => {
+  expect(answer.status).toBe(200);
+  expect(answer.type).toBe("text/plain; charset=utf-8");
+  expect(text).toMatch(/^# Anilume\n/);
+  expect(text).toContain(`GET http://${HOST}/api/theme?config=<URL-encoded JSON>`);
+  expect(text).toContain(`POST http://${HOST}/api/theme`);
+  expect(text).toContain(`GET http://${HOST}/api/schema`);
+  expect(text).not.toMatch(/undefined|\[object Object\]/);
+});
+
+test("the guide is short", () => {
+  expect(text.split("\n").length).toBeLessThan(250);
+});
+
+test("the guide has the default config of the app and the ranges of the status presets", () => {
+  expect(blocks[0]).toEqual(defaultConfig);
+  for (const set of [semantics.classic(), semantics.withoutRedGreen()])
+    for (const [name, palette] of Object.entries(set)) expect(text).toContain(`${name} ${JSON.stringify((palette.hue as { range: unknown }).range)}`);
+});
+
+test("the guide has the hue names of the app", () => {
+  expect(text).toContain('red [5,40], orange [40,75], yellow [75,120], green [120,165], teal [165,217.5], blue [217.5,275], purple [275,322.5], pink [322.5,5]');
+});
+
+describe("each example of the guide", () => {
+  test("is in the guide", () => {
+    expect(blocks.slice(1)).toEqual(examples.map((e) => e.config));
+  });
+
+  test.each(examples.map((e) => [e.words, e.config] as const))("%s: the API gives no problems", (_, config) => {
+    const body = JSON.parse(respond("POST", "/api/theme", JSON.stringify(config), HOST)!.body);
+    expect(body).toMatchObject({ ok: true, problems: [] });
+  });
+});

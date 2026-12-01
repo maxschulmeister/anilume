@@ -95,7 +95,7 @@ export function parseRule(property: Property, text: string, config: Config, name
 }
 
 /** Common names of hue ranges, at their center on the OKLCH hue circle. */
-const hueNames: readonly [string, number][] = [
+export const hueNames: readonly [string, number][] = [
   ["red", 25],
   ["orange", 55],
   ["yellow", 95],
@@ -110,7 +110,7 @@ const hueNames: readonly [string, number][] = [
 export const hueMiddle = ([from, to]: readonly [number, number]) => (from + ((to - from + 360) % 360) / 2) % 360;
 
 /** The range of a hue name: from the middle to the center before it, to the middle to the next center. */
-function hueRange(name: string): [number, number] | undefined {
+export function hueRange(name: string): [number, number] | undefined {
   const i = hueNames.findIndex(([n]) => n === name);
   if (i < 0) return undefined;
   const at = (k: number) => hueNames[(k + hueNames.length) % hueNames.length]![1];

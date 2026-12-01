@@ -1,5 +1,6 @@
 import { configSchema, toCss, toJson, toShadcn, toTailwind, type Config, type Mode, type PaletteResult } from "@color/engine";
 import { handleRequest } from "./engine-protocol.ts";
+import { guide } from "./guide.ts";
 import { exportRoles, selectRoles } from "./roles.ts";
 import { problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, MAX_JSON_LENGTH, readConfigJson } from "./url.ts";
@@ -76,6 +77,7 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
  */
 export function respond(method: string, url: string, body: string | undefined, host: string): Answer | undefined {
   const { pathname, searchParams } = new URL(url, "http://localhost");
+  if (pathname === "/llms.txt" && method === "GET") return { status: 200, type: "text/plain; charset=utf-8", body: guide(`http://${host}`) };
   if (pathname !== "/api" && !pathname.startsWith("/api/")) return undefined;
   if (pathname === "/api/schema") return method === "GET" ? answer(200, configSchema) : fail(405, "Use GET.");
   if (pathname !== "/api/theme") return fail(404, `This path is not known. ${PATHS}`);
