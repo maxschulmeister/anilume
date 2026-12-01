@@ -40,9 +40,13 @@ describe("the engine thread", () => {
 
   test("keeps one thread for the requests and runs them one at a time, in their order", async () => {
     const { queue, threads } = testQueue();
-    const outcomes = await Promise.all([queue.run({ wait: 50, echo: 1 }), queue.run({ echo: 2 }), queue.run({ echo: 3 })]);
+    // The order in which the runs end: Promise.all gives its results in the order of its input, not in that order.
+    const ended: number[] = [];
+    const run = (echo: number, wait = 0) => queue.run({ wait, echo }).then((outcome) => (ended.push(echo), outcome));
+    const outcomes = await Promise.all([run(1, 50), run(2), run(3)]);
     expect(threads).toHaveLength(1);
     expect(outcomes).toEqual([1, 2, 3].map((value) => ({ kind: "done", value })));
+    expect(ended).toEqual([1, 2, 3]);
     await queue.close();
   });
 

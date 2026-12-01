@@ -304,6 +304,12 @@ describe("errors", () => {
     expect(json(answer).message).not.toContain("empty,");
   });
 
+  test("a role when no palette has steps: no empty list in the message", async () => {
+    const empty = { color: "#e5484d", shape: { background: 0, component: 0, border: 0, solid: 0, text: 0 } };
+    const answer = await theme({ palettes: { empty } }, "&roles=primary.empty");
+    expect(json(answer)).toEqual({ ok: false, message: 'The roles name "empty", but the theme has no palette "empty" with steps. No palette has steps.' });
+  });
+
   test("a thread that fails: respond rejects, and the plugin gives a JSON 500 (vite.config.ts)", async () => {
     const broken: Run = () => Promise.reject(new Error("The engine thread stopped."));
     await expect(theme(small, "", broken)).rejects.toThrow("The engine thread stopped.");
