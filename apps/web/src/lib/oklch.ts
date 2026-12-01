@@ -6,6 +6,9 @@ import Color from "colorjs.io";
 /** A number with this many digits after the point. */
 export const round = (value: number, digits = 0) => Number(value.toFixed(digits));
 
+/** The values of a solid step as the rules of a palette keep them: lightness and chroma to 3 digits, hue to 1. */
+export const roundSolid = ({ l, c, h }: Solid) => ({ l: round(l, 3), c: round(c, 3), h: round(h, 1) });
+
 /** The key of each property in a solid color. */
 export const solidKey = { hue: "h", chroma: "c", lightness: "l" } as const satisfies Record<Property, keyof Solid>;
 

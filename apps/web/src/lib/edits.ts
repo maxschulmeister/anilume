@@ -18,7 +18,7 @@ import {
 } from "@color/engine";
 import { defaultConfig, LADDER_STEPS } from "./defaults.ts";
 import { clamp, wrapHue, type HueRange } from "./hue.ts";
-import { round, solidKey, solidOf } from "./oklch.ts";
+import { round, solidKey, solidOf, roundSolid } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
 // an edit removes a key when its value is the default, so the link stays short.
@@ -123,13 +123,8 @@ export function toColor(config: Config, name: string, color: string): Config {
 export function toRules(config: Config, name: string): Config {
   const color = config.palettes[name]?.color;
   if (color === undefined) return config;
-  const solid = solidOf(color);
-  return updatePalette(config, name, ({ color: _color, ...rest }) => ({
-    ...rest,
-    hue: fix(round(solid.h, 1)),
-    chroma: fix(round(solid.c, 3)),
-    lightness: fix(round(solid.l, 3)),
-  }));
+  const solid = roundSolid(solidOf(color));
+  return updatePalette(config, name, ({ color: _color, ...rest }) => ({ ...rest, hue: fix(solid.h), chroma: fix(solid.c), lightness: fix(solid.l) }));
 }
 
 export function setCount(config: Config, name: string, count: number): Config {
