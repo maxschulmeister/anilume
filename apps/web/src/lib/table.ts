@@ -62,7 +62,7 @@ const positionsOf = (column: Column, count: number) =>
   count === 1 ? [column.main] : Array.from({ length: count }, (_, i) => column.range[0] + ((column.range[1] - column.range[0]) * i) / (count - 1));
 
 /** The label of the contrast with the page, in the model of the first target against the page. */
-function labelOf(column: Column, step: Step): string | undefined {
+export function labelOf(column: Column, step: Step): string | undefined {
   const limit = column.limits.find((l) => l.against === "page");
   if (!limit) return undefined;
   return limit.model === "apca" ? `Lc ${Math.round(Math.abs(step.contrast.apca))}` : step.contrast.wcag.toFixed(1);

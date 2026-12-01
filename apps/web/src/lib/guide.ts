@@ -80,12 +80,16 @@ The answer (200):
 \`\`\`
 { "ok": true,
   "link": "${base}/?c=v1....",
-  "palettes": [{ "name": "brand", "source": "brand", "steps": [{ "step": 1, "category": "background", "light": "<hex>", "dark": "<hex>" }, ...] }, ...],
+  "palettes": [{ "name": "brand", "source": "brand",
+    "categories": { "background": [1, 2], ..., "solid": [9, 10], "text": [11, 12] },
+    "light": ["<hex of step 1>", ...], "dark": [...],
+    "contrast": { "light": { "11": "6.0", "12": "13.2" }, "dark": { "11": "9.1", "12": "14.5" } } }, ...],
   "problems": [{ "palette": "brand", "message": "Step 11: 3.2:1, needs 4.5:1", "step": 11, "fixes": [{ "label": "Adjust step", "patches": [...] }] }],
   "roles": { "primary": "brand", "neutral": "neutral", "destructive": "negative", "charts": [...] } }
 \`\`\`
 
-- \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. Each step has its number, its category and its sRGB hex color in light and dark mode. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`category\`.
+- \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. \`categories\` gives the step numbers of each category. \`light\` and \`dark\` are the sRGB hex colors of the steps in each mode: step n is item n − 1. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`categories\`.
+- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again.
 - \`roles\`: the palettes that the shadcn/ui code uses.
 - An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 

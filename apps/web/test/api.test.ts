@@ -1,10 +1,10 @@
-import { categorical, configSchema, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
+import { categorical, configSchema, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond } from "../src/lib/api.ts";
 import { defaultConfig, MAX_COLORS } from "../src/lib/defaults.ts";
 import { exportRoles, selectRoles } from "../src/lib/roles.ts";
-import { problemsOf } from "../src/lib/table.ts";
+import { linesOf, problemsOf } from "../src/lib/table.ts";
 import { decodeConfig, decodeRoles, readConfigJson } from "../src/lib/url.ts";
 
 const HOST = "localhost:5187";
@@ -48,20 +48,34 @@ describe("GET /api/theme", () => {
     expect(link.searchParams.has("r")).toBe(false);
   });
 
-  test("each palette has its source and its steps in light and dark as hex, with the step number and the category", () => {
+  test("each palette has its source, the step numbers of each category, and its steps in light and dark as hex", () => {
     const result = definePalette(defaultConfig);
     const brand = body.palettes[0];
+    expect(Object.keys(brand)).toEqual(["name", "source", "categories", "light", "dark", "contrast"]);
     expect(brand.source).toBe("brand");
-    expect(brand.steps).toHaveLength(12);
-    expect(brand.steps[8]).toEqual({ step: 9, category: "solid", light: result.palettes[0]!.scales.light!.srgb[8]!.color, dark: result.palettes[0]!.scales.dark!.srgb[8]!.color });
-    expect(brand.steps[8].light).toBe("#3d63dd");
+    expect(brand.categories).toEqual({ background: [1, 2], component: [3, 4, 5], border: [6, 7, 8], solid: [9, 10], text: [11, 12] });
+    expect(brand.light).toEqual(result.palettes[0]!.scales.light!.srgb.map((s) => s.color));
+    expect(brand.dark).toEqual(result.palettes[0]!.scales.dark!.srgb.map((s) => s.color));
+    expect(brand.light[8]).toBe("#3d63dd");
     const chart = body.palettes[6];
-    expect(chart).toMatchObject({ name: "distinct-1", source: "distinct" });
-    expect(chart.steps.map((s: { step: number; category: string }) => [s.step, s.category])).toEqual([
-      [1, "solid"],
-      [2, "text"],
-    ]);
-    for (const palette of body.palettes) for (const step of palette.steps) expect([step.light, step.dark]).toEqual([expect.stringMatching(/^#[0-9a-f]{6}$/), expect.stringMatching(/^#[0-9a-f]{6}$/)]);
+    expect(chart).toMatchObject({ name: "distinct-1", source: "distinct", categories: { solid: [1], text: [2] } });
+    for (const palette of body.palettes) for (const hex of [...palette.light, ...palette.dark]) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  test("the contrast of each step with a limit against the page is the label of the table, in light and dark", () => {
+    const result = definePalette(defaultConfig);
+    for (const mode of ["light", "dark"] as const) {
+      const table = linesOf(defaultConfig, result, mode, "srgb").map((line) =>
+        Object.fromEntries(line.slots.flat().flatMap((cell) => (cell?.label === undefined ? [] : [[String(cell.number), cell.label]]))),
+      );
+      expect(body.palettes.map((p: { contrast: Record<string, unknown> }) => p.contrast[mode])).toEqual(table);
+    }
+    expect(body.palettes[0].contrast.light).toEqual({ "11": expect.stringMatching(/^\d+\.\d$/), "12": expect.stringMatching(/^\d+\.\d$/) });
+  });
+
+  test("an APCA limit gives an Lc value", () => {
+    const apca: Config = { palettes: { brand: { color: "#3d63dd" } }, categories: { ...radixCategories, text: { ...radixCategories.text!, limits: [{ against: "page", min: 75, model: "apca" }] } } };
+    expect(json(theme(apca)).palettes[0].contrast.dark).toEqual({ "11": expect.stringMatching(/^Lc \d+$/), "12": expect.stringMatching(/^Lc \d+$/) });
   });
 
   test("the answer names the palette of each shadcn/ui role", () => {

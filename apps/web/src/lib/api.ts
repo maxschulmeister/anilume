@@ -1,10 +1,10 @@
-import { configSchema, type Config, type Mode, type PaletteResult } from "@color/engine";
+import { configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
 import { MAX_COLORS } from "./defaults.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
-import { problemsOf } from "./table.ts";
+import { columnsOf, labelOf, problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
 
 // The local API for agents. The dev server and the preview server send their requests here (see vite.config.ts).
@@ -25,13 +25,35 @@ const PATHS = "Use GET /llms.txt (the guide), GET /api/schema, GET /api/theme?co
 const answer = (status: number, value: unknown): Answer => ({ status, type: JSON_TYPE, body: JSON.stringify(value) });
 const fail = (status: number, message: string) => answer(status, { ok: false, message });
 
-/** The steps of each palette in light and dark mode, as sRGB hex. */
-const palettesOf = (result: PaletteResult) =>
-  result.palettes.map((palette) => {
+/**
+ * Each palette in a short form: the step numbers of each category, the steps in light and dark mode as sRGB hex,
+ * and the contrast of each step whose category has a target against the page, with the label of the table.
+ */
+function palettesOf(config: Config, result: PaletteResult) {
+  const columns = new Map(columnsOf(config).map((column) => [column.name, column]));
+  const contrast = (steps: readonly Step[]) =>
+    Object.fromEntries(
+      steps.flatMap((step, i) => {
+        const column = columns.get(step.category);
+        const label = column && labelOf(column, step);
+        return label === undefined ? [] : [[String(i + 1), label]];
+      }),
+    );
+  return result.palettes.map((palette) => {
+    const light = palette.scales.light?.srgb ?? [];
     const dark = palette.scales.dark?.srgb ?? [];
-    const steps = (palette.scales.light?.srgb ?? []).map((step, i) => ({ step: i + 1, category: step.category, light: step.color, dark: dark[i]?.color }));
-    return { name: palette.name, source: palette.source, steps };
+    const categories: Record<string, number[]> = {};
+    light.forEach((step, i) => (categories[step.category] ??= []).push(i + 1));
+    return {
+      name: palette.name,
+      source: palette.source,
+      categories,
+      light: light.map((step) => step.color),
+      dark: dark.map((step) => step.color),
+      contrast: { light: contrast(light), dark: contrast(dark) },
+    };
   });
+}
 
 /** The problems of the app, as a list. A fix has its label and its patches. */
 const problemsList = (config: Config, result: PaletteResult, mode: Mode) =>
@@ -71,7 +93,7 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   link.searchParams.set("c", encodeConfig(config));
   const r = encodeRoles(roles);
   if (r !== undefined) link.searchParams.set("r", r);
-  return answer(200, { ok: true, link: link.href, palettes: palettesOf(result), problems: problemsList(config, result, mode), roles: exportRoles(selectRoles(result, roles)) });
+  return answer(200, { ok: true, link: link.href, palettes: palettesOf(config, result), problems: problemsList(config, result, mode), roles: exportRoles(selectRoles(result, roles)) });
 }
 
 /**
