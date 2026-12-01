@@ -14,17 +14,19 @@ interface Search {
   readonly config?: string | undefined;
 }
 
+/** A config value of the link as text. The router reads JSON in a value, so a value can be a number or an object here. */
+const asText = (value: unknown) => (value === undefined || typeof value === "string" ? value : JSON.stringify(value));
+
 const rootRoute = createRootRoute();
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   // Each key is set, also to undefined: the router keeps the raw value of a key that is not there.
-  // The router reads a value such as 123 as a number. As text, it gets the message for a bad link.
+  // A config value that is not text gets the checks of the link as text: for example 123 gets the message for a bad link.
   validateSearch: (search: Record<string, unknown>): Search => ({
-    c: search.c === undefined || typeof search.c === "string" ? search.c : JSON.stringify(search.c),
+    c: asText(search.c),
     r: typeof search.r === "string" ? search.r : undefined,
-    // The router reads JSON in a value, so a config is an object here. As text, it gets the checks of the link.
-    config: search.config === undefined || typeof search.config === "string" ? search.config : JSON.stringify(search.config),
+    config: asText(search.config),
   }),
   component: Index,
 });
