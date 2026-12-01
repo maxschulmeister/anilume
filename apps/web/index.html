@@ -6,6 +6,8 @@
     <!-- The app sets the content: the page background of the mode. -->
     <meta name="theme-color" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The guide for agents: the API of the dev server and the preview server. -->
+    <link rel="help" type="text/plain" href="/llms.txt" />
     <title>Anilume</title>
     <script>
       // The mode of the app, set before the first paint. The rule is the same as in src/lib/appearance.ts.
@@ -22,6 +24,7 @@
     </script>
   </head>
   <body>
+    <noscript>Anilume makes color themes. This app needs JavaScript. Agents: read /llms.txt for the guide and the API.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
