@@ -1,12 +1,14 @@
 import { ConfigError, parseConfig, validateCategories, type Config, type ShadcnRoles } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
-import { NAME } from "./edits";
-import { CHART_COUNT, singleRoles, type Role } from "./roles";
+import { NAME } from "./edits.ts";
+import { CHART_COUNT, singleRoles, type Role } from "./roles.ts";
 
 /** The version of the link format. It also keeps the value from looking like JSON to the router. */
 const PREFIX = "v1.";
 /** Longer values are refused before they are inflated. */
 const MAX_LENGTH = 20_000;
+/** The longest config that the app and the API read as plain JSON. */
+export const MAX_JSON_LENGTH = 20_000;
 
 export type Decoded = { readonly ok: true; readonly config: Config } | { readonly ok: false; readonly message: string };
 
@@ -34,6 +36,22 @@ export function decodeConfig(text: string): Decoded {
   } catch {
     return { ok: false, message: "The link is damaged." };
   }
+  return checked(json);
+}
+
+/** Reads a plain JSON config, for example from `?config=` in a link. A bad value gives a message, not an error. */
+export function readConfigJson(text: string): Decoded {
+  if (text.length > MAX_JSON_LENGTH) return { ok: false, message: `The config is too long. Use ${MAX_JSON_LENGTH} characters or fewer.` };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (error) {
+    return { ok: false, message: `The config is not valid JSON: ${(error as Error).message}.` };
+  }
+  return checked(json);
+}
+
+function checked(json: unknown): Decoded {
   try {
     return { ok: true, config: checkConfig(json) };
   } catch (error) {

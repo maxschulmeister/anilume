@@ -1,7 +1,7 @@
-import { categorical, definePalette, neutral, semantics, toShadcn, type PaletteResult } from "@color/engine";
+import { categorical, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { chooseChart, chooseRole, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
+import { chooseChart, chooseRole, exportCode, exportFormats, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
 
 const result = definePalette(defaultConfig);
 
@@ -175,5 +175,29 @@ describe("chosen roles", () => {
     expect(renameRoles({}, "teal", "sea", false)).toEqual({});
     // A palette without a count does not take along another palette whose name has a number.
     expect(renameRoles({ primary: "teal-2" }, "teal", "sea", false)).toEqual({ primary: "teal-2" });
+  });
+});
+
+describe("exportCode", () => {
+  test("the formats of Export", () => {
+    expect(exportFormats.map((f) => f.id)).toEqual(["css", "tailwind", "shadcn", "json"]);
+  });
+
+  test.each([
+    ["css", toCss(result)],
+    ["tailwind", toTailwind(result)],
+    ["shadcn", toShadcn(result, exportRoles(selectRoles(result)))],
+    ["json", toJson(defaultConfig)],
+  ] as const)("%s gives the code of the engine", (format, code) => {
+    expect(exportCode(format, defaultConfig, result, {})).toBe(code);
+  });
+
+  test("shadcn uses the chosen roles", () => {
+    expect(exportCode("shadcn", defaultConfig, result, { primary: "neutral" })).toBe(toShadcn(result, exportRoles(selectRoles(result, { primary: "neutral" }))));
+  });
+
+  test("shadcn without a palette for a role gives the error of the engine", () => {
+    const brandOnly = { palettes: { brand: { color: "#3d63dd" } } };
+    expect(() => exportCode("shadcn", brandOnly, definePalette(brandOnly), {})).toThrow(/needs a destructive palette/);
   });
 });

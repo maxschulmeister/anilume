@@ -1,18 +1,8 @@
-import { toCss, toJson, toShadcn, toTailwind } from "@color/engine";
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon } from "@/components/parts";
 import { useCopy } from "@/hooks/use-copy";
-import { exportRoles, selectRoles } from "@/lib/roles";
-
-const formats = [
-  { id: "css", label: "CSS", file: "colors.css", type: "text/css" },
-  { id: "tailwind", label: "Tailwind", file: "tailwind-colors.css", type: "text/css" },
-  { id: "shadcn", label: "shadcn/ui", file: "shadcn-theme.css", type: "text/css" },
-  { id: "json", label: "JSON", file: "color.json", type: "application/json" },
-] as const;
-
-type FormatId = (typeof formats)[number]["id"];
+import { exportCode, exportFormats as formats, type ExportFormat } from "@/lib/roles";
 
 function download(text: string, file: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -27,7 +17,7 @@ function download(text: string, file: string, type: string) {
 /** The code of the theme in each format, to copy or to download. */
 export function Export() {
   const { result, resultConfig, config, roles } = useApp();
-  const [id, setId] = useState<FormatId>("css");
+  const [id, setId] = useState<ExportFormat>("css");
   const { isCopied, hasFailed, copy } = useCopy();
   // The output belongs to the result. While the engine works on a newer config, copy and download wait.
   const isStale = resultConfig !== config;
@@ -35,10 +25,7 @@ export function Export() {
   const output = useMemo((): { text: string } | { problem: string } | null => {
     if (!result || !resultConfig) return null;
     try {
-      if (id === "css") return { text: toCss(result) };
-      if (id === "tailwind") return { text: toTailwind(result) };
-      if (id === "shadcn") return { text: toShadcn(result, exportRoles(selectRoles(result, roles))) };
-      return { text: toJson(resultConfig) };
+      return { text: exportCode(id, resultConfig, result, roles) };
     } catch (error) {
       return { problem: error instanceof Error ? error.message : String(error) };
     }

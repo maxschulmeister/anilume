@@ -10,25 +10,31 @@ interface Search {
   readonly c?: string | undefined;
   /** The shadcn/ui roles, as made by `encodeRoles`. */
   readonly r?: string | undefined;
+  /** A plain JSON config, for example from an agent. The app reads it once and writes `c`. */
+  readonly config?: string | undefined;
 }
+
+/** A config value of the link as text. The router reads JSON in a value, so a value can be a number or an object here. */
+const asText = (value: unknown) => (value === undefined || typeof value === "string" ? value : JSON.stringify(value));
 
 const rootRoute = createRootRoute();
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   // Each key is set, also to undefined: the router keeps the raw value of a key that is not there.
-  // The router reads a value such as 123 as a number. As text, it gets the message for a bad link.
+  // A config value that is not text gets the checks of the link as text: for example 123 gets the message for a bad link.
   validateSearch: (search: Record<string, unknown>): Search => ({
-    c: search.c === undefined || typeof search.c === "string" ? search.c : JSON.stringify(search.c),
+    c: asText(search.c),
     r: typeof search.r === "string" ? search.r : undefined,
+    config: asText(search.config),
   }),
   component: Index,
 });
 
 /** The link holds the state: the config and the shadcn/ui roles. A change replaces the entry in the browser history. */
 function Index() {
-  const { c, r } = indexRoute.useSearch();
-  const link = useMemo(() => ({ c, r }), [c, r]);
+  const { c, r, config } = indexRoute.useSearch();
+  const link = useMemo(() => ({ c, r, config }), [c, r, config]);
   const navigate = indexRoute.useNavigate();
   // Only the search changes, so the page keeps its scroll position.
   const set = useCallback(

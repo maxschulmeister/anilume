@@ -1,7 +1,7 @@
 import { definePalette, parseConfig } from "@color/engine";
 import { expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { decodeConfig, decodeRoles, encodeConfig, encodeRoles } from "../src/lib/url.ts";
+import { decodeConfig, decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "../src/lib/url.ts";
 
 test("a config comes back from its link text", () => {
   const text = encodeConfig(defaultConfig);
@@ -49,6 +49,23 @@ test("the default config is valid for the engine", () => {
 test("a link with a category that the engine cannot use gives a message", () => {
   const decoded = decodeConfig(encodeConfig({ categories: { text: { range: [12, 11], main: 11 } }, palettes: { brand: { color: "#3d63dd" } } }));
   expect(decoded).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
+});
+
+test("a plain JSON config from the link (?config=) is read with the same checks", () => {
+  expect(readConfigJson(JSON.stringify(defaultConfig))).toEqual({ ok: true, config: defaultConfig });
+  expect(readConfigJson('{"palettes":{"1st":{}}}')).toEqual({ ok: false, message: expect.stringContaining('the name "1st" must start with a letter') });
+  expect(readConfigJson('{"categories":{"text":{"range":[12,11],"main":11}},"palettes":{"brand":{"color":"#3d63dd"}}}')).toEqual({
+    ok: false,
+    message: 'Category "text" must have range start <= main <= range end',
+  });
+});
+
+test.each([
+  ["{palettes", "The config is not valid JSON"],
+  ["", "The config is not valid JSON"],
+  [JSON.stringify({ palettes: { brand: { color: "#3d63dd" } }, $schema: "x".repeat(20_000) }), "The config is too long"],
+])("a bad plain JSON config %#: a message", (text, message) => {
+  expect(readConfigJson(text)).toEqual({ ok: false, message: expect.stringContaining(message) });
 });
 
 test("the roles come back from their link text", () => {
