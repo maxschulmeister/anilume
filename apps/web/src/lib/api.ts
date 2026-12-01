@@ -9,6 +9,9 @@ import { decodeRoles, encodeConfig, encodeRoles, MAX_JSON_LENGTH, readConfigJson
 // The local API for agents. The dev server and the preview server send their requests here (see vite.config.ts).
 // It only calculates: it does not write files and does not change an open app.
 
+/** The longest body of a request. The plugin stops to read a body after it. */
+export { MAX_JSON_LENGTH } from "./url.ts";
+
 export interface Answer {
   readonly status: number;
   readonly type: string;
