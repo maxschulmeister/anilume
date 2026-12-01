@@ -57,16 +57,16 @@ export function guide(base: string): string {
   const hues = hueNames.map(([name]) => `${name} ${json(hueRange(name))}`).join(", ");
   return `# Anilume
 
-> Anilume makes a color theme from a short JSON config. Each palette gets steps from the page color to the text color, in light and dark mode, with contrast checks. This server has an API for agents. Use it to make a theme from the words of the user, and give the user a link that opens the theme in the app.
+> Anilume makes a color theme from a short JSON config. Each palette gets steps from the page color to the text color, in light and dark mode, with contrast checks. This server has an API for agents. Use it to make a theme from the words of the user. The API gives the colors and the code: you do not need a browser, and the user does not need to open a page.
 
 ## Steps
 
 1. Write a config from the words of the user. See "From words to a config" and "Examples".
 2. Check the config with the API: \`GET ${base}/api/theme?config=<URL-encoded JSON>\`.
 3. Read \`problems\`. Change the config, or apply a fix (see "Problems"). Check again. Stop when \`problems\` is empty, or when the user accepts the problems that stay.
-4. Tell the user the main colors: the first step of the \`solid\` category of each palette.
-5. Give the user the \`link\` of the answer. It opens the app with the config. The user can change the theme there.
-6. When the user asks for code, add \`&format=css\`, \`tailwind\`, \`shadcn\` or \`json\` to the same request.
+4. Get the code: add \`&format=css\`, \`tailwind\`, \`shadcn\` or \`json\` to the same request (see "Code"). Use it in the task of the user, for example write it into a file of the project. The colors as hex are in \`palettes\` of the answer.
+5. Tell the user the main colors: the first step of the \`solid\` category of each palette.
+6. Also give the user the \`link\` of the answer. The user does not have to open it: it is for the user who wants to see the theme or change it in the app.
 
 ## API
 
