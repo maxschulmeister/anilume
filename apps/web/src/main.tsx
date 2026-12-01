@@ -10,6 +10,8 @@ interface Search {
   readonly c?: string | undefined;
   /** The shadcn/ui roles, as made by `encodeRoles`. */
   readonly r?: string | undefined;
+  /** A plain JSON config, for example from an agent. The app reads it once and writes `c`. */
+  readonly config?: string | undefined;
 }
 
 const rootRoute = createRootRoute();
@@ -21,14 +23,16 @@ const indexRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): Search => ({
     c: search.c === undefined || typeof search.c === "string" ? search.c : JSON.stringify(search.c),
     r: typeof search.r === "string" ? search.r : undefined,
+    // The router reads JSON in a value, so a config is an object here. As text, it gets the checks of the link.
+    config: search.config === undefined || typeof search.config === "string" ? search.config : JSON.stringify(search.config),
   }),
   component: Index,
 });
 
 /** The link holds the state: the config and the shadcn/ui roles. A change replaces the entry in the browser history. */
 function Index() {
-  const { c, r } = indexRoute.useSearch();
-  const link = useMemo(() => ({ c, r }), [c, r]);
+  const { c, r, config } = indexRoute.useSearch();
+  const link = useMemo(() => ({ c, r, config }), [c, r, config]);
   const navigate = indexRoute.useNavigate();
   // Only the search changes, so the page keeps its scroll position.
   const set = useCallback(
