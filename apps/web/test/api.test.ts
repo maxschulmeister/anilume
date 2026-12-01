@@ -1,0 +1,202 @@
+import { categorical, configSchema, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
+import { describe, expect, test } from "vitest";
+import { respond } from "../src/lib/api.ts";
+import { defaultConfig } from "../src/lib/defaults.ts";
+import { exportRoles, selectRoles } from "../src/lib/roles.ts";
+import { problemsOf } from "../src/lib/table.ts";
+import { decodeConfig, decodeRoles } from "../src/lib/url.ts";
+
+const HOST = "localhost:5187";
+const get = (path: string) => respond("GET", path, undefined, HOST)!;
+const theme = (config: unknown, more = "") => get(`/api/theme?config=${encodeURIComponent(JSON.stringify(config))}${more}`);
+const json = (answer: { body: string }) => JSON.parse(answer.body);
+
+const small: Config = { palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand"), negative: semantics.classic().negative, chart: categorical(5) } };
+// Step 11 of brand is set by hand, with too little contrast on the white page.
+const override: Config = { palettes: { brand: { color: "#3d63dd", overrides: { light: { "11": "#6f8ae8" } } }, neutral: neutral.tinted("brand") } };
+
+describe("GET /api/theme", () => {
+  const answer = theme(defaultConfig);
+  const body = json(answer);
+
+  test("a good config gives the link, the palettes and no problems", () => {
+    expect(answer.status).toBe(200);
+    expect(answer.type).toBe("application/json; charset=utf-8");
+    expect(body.ok).toBe(true);
+    expect(body.problems).toEqual([]);
+    expect(body.palettes.map((p: { name: string }) => p.name)).toEqual([
+      "brand",
+      "neutral",
+      "negative",
+      "warning",
+      "positive",
+      "info",
+      "distinct-1",
+      "distinct-2",
+      "distinct-3",
+      "distinct-4",
+      "distinct-5",
+    ]);
+  });
+
+  test("the link opens the app with the config, on the host of the request", () => {
+    const link = new URL(body.link);
+    expect(link.origin).toBe(`http://${HOST}`);
+    expect(link.pathname).toBe("/");
+    expect(decodeConfig(link.searchParams.get("c")!)).toEqual({ ok: true, config: defaultConfig });
+    expect(link.searchParams.has("r")).toBe(false);
+  });
+
+  test("each palette has its source and its steps in light and dark as hex, with the step number and the category", () => {
+    const result = definePalette(defaultConfig);
+    const brand = body.palettes[0];
+    expect(brand.source).toBe("brand");
+    expect(brand.steps).toHaveLength(12);
+    expect(brand.steps[8]).toEqual({ step: 9, category: "solid", light: result.palettes[0]!.scales.light!.srgb[8]!.color, dark: result.palettes[0]!.scales.dark!.srgb[8]!.color });
+    expect(brand.steps[8].light).toBe("#3d63dd");
+    const chart = body.palettes[6];
+    expect(chart).toMatchObject({ name: "distinct-1", source: "distinct" });
+    expect(chart.steps.map((s: { step: number; category: string }) => [s.step, s.category])).toEqual([
+      [1, "solid"],
+      [2, "text"],
+    ]);
+    for (const palette of body.palettes) for (const step of palette.steps) expect([step.light, step.dark]).toEqual([expect.stringMatching(/^#[0-9a-f]{6}$/), expect.stringMatching(/^#[0-9a-f]{6}$/)]);
+  });
+
+  test("the answer names the palette of each shadcn/ui role", () => {
+    expect(body.roles).toEqual({ primary: "brand", neutral: "neutral", destructive: "negative", charts: ["distinct-1", "distinct-2", "distinct-3", "distinct-4", "distinct-5"] });
+  });
+
+  test("chosen roles go into the link and into the answer", () => {
+    const chosen = json(theme(small, "&roles=primary.neutral"));
+    expect(chosen.roles.primary).toBe("neutral");
+    expect(decodeRoles(new URL(chosen.link).searchParams.get("r")!)).toEqual({ primary: "neutral" });
+  });
+});
+
+describe("problems", () => {
+  test("the problems are those of the app, with the same text and the labels and patches of the fixes", () => {
+    const body = json(theme(override));
+    const app = problemsOf(override, definePalette(override), "light");
+    expect(body.problems).toEqual(
+      Object.entries(app).flatMap(([palette, problems]) =>
+        problems.map(({ message, step, fixes }) => ({ palette, message, step, fixes: fixes.map(({ label, fix }) => ({ label, patches: fix.patches })) })),
+      ),
+    );
+    expect(body.problems[0]).toMatchObject({ palette: "brand", message: "Step 11: 3.2:1, needs 4.5:1", step: 11 });
+    expect(body.problems[0].fixes.map((f: { label: string }) => f.label)).toEqual(["Adjust step", "Accept 3.2:1"]);
+  });
+
+  test("mode=dark gives the text of the app in dark mode", () => {
+    const body = json(theme(override, "&mode=dark"));
+    expect(body.problems[0].message).toBe("Light mode, step 11: 3.2:1, needs 4.5:1");
+  });
+
+  test("two colors that look the same", () => {
+    const near: Config = { palettes: { brand: { color: "#3d63dd" }, info: { hue: { rule: "fix", value: 262 } } } };
+    const [problem] = json(theme(near)).problems;
+    expect(problem).toMatchObject({ palette: "info", message: "Looks like brand." });
+    expect(problem.fixes.map((f: { label: string }) => f.label)).toEqual(["Adjust color", "Accept the difference"]);
+  });
+});
+
+describe("POST /api/theme", () => {
+  test("the config is the body; the answer is the same as for GET", () => {
+    const post = respond("POST", "/api/theme?roles=primary.neutral", JSON.stringify(override), HOST)!;
+    expect(post).toEqual(theme(override, "&roles=primary.neutral"));
+  });
+
+  test("an empty body gives a message", () => {
+    const answer = respond("POST", "/api/theme", "", HOST)!;
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({ ok: false, message: expect.stringContaining("Send the config as JSON") });
+  });
+});
+
+describe("formats", () => {
+  const result = definePalette(small);
+  test.each([
+    ["css", "text/css; charset=utf-8", toCss(result)],
+    ["tailwind", "text/css; charset=utf-8", toTailwind(result)],
+    ["shadcn", "text/css; charset=utf-8", toShadcn(result, exportRoles(selectRoles(result)))],
+    ["json", "application/json; charset=utf-8", toJson(small)],
+  ])("format=%s gives the export of the app", (format, type, text) => {
+    expect(theme(small, `&format=${format}`)).toEqual({ status: 200, type, body: text });
+  });
+
+  test("format=shadcn uses the chosen roles", () => {
+    expect(theme(small, "&format=shadcn&roles=primary.neutral").body).toBe(toShadcn(result, exportRoles(selectRoles(result, { primary: "neutral" }))));
+  });
+
+  test("format=shadcn without a palette for a role gives the message of the export", () => {
+    const answer = theme({ palettes: { brand: { color: "#3d63dd" } } }, "&format=shadcn");
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({ ok: false, message: expect.stringContaining("needs a destructive palette") });
+  });
+});
+
+describe("errors", () => {
+  test.each([
+    ["no config", "/api/theme", "Give the config in the config parameter"],
+    ["bad JSON", "/api/theme?config=%7Bpalettes", "The config is not valid JSON"],
+    ["an unknown format", `/api/theme?config=${encodeURIComponent(JSON.stringify(small))}&format=scss`, "Use format=css, tailwind, shadcn or json"],
+    ["an unknown mode", `/api/theme?config=${encodeURIComponent(JSON.stringify(small))}&mode=dim`, "Use mode=light or dark"],
+  ])("%s: 400 with a message", (_, path, message) => {
+    const answer = get(path);
+    expect(answer.status).toBe(400);
+    expect(answer.type).toBe("application/json; charset=utf-8");
+    expect(json(answer)).toEqual({ ok: false, message: expect.stringContaining(message) });
+  });
+
+  test("a GET config with a # that is not encoded: the message says to encode it", () => {
+    const answer = get('/api/theme?config={"palettes":{"brand":{"color":"#3d63dd"}}}');
+    expect(json(answer).message).toMatch(/not valid JSON.*encodeURIComponent/);
+  });
+
+  test("a config that is not valid: 400 with the message of the engine", () => {
+    const answer = theme({ palettes: { "1st": {} } });
+    expect(answer.status).toBe(400);
+    expect(json(answer).message).toContain('the name "1st" must start with a letter');
+  });
+
+  test("categories that the app cannot use: 400 with the message of the link check", () => {
+    const answer = theme({ categories: { text: { range: [12, 11], main: 11 } }, palettes: { brand: { color: "#3d63dd" } } });
+    expect(json(answer)).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
+  });
+
+  test("a config that the engine cannot calculate: 400 with the message of the engine", () => {
+    const answer = theme({ palettes: { a: { hue: { rule: "relate", palette: "b" } }, b: { hue: { rule: "relate", palette: "a" } } } });
+    expect(answer.status).toBe(400);
+    expect(json(answer).message).toMatch(/cycle/i);
+  });
+
+  test("a config that is too long: 413", () => {
+    const long = JSON.stringify({ palettes: { brand: { color: "#3d63dd" } }, $schema: "x".repeat(20_000) });
+    const answer = respond("POST", "/api/theme", long, HOST)!;
+    expect(answer.status).toBe(413);
+    expect(json(answer).message).toContain("20000");
+    expect(get(`/api/theme?config=${encodeURIComponent(long)}`).status).toBe(413);
+  });
+
+  test("another method: 405", () => {
+    expect(respond("DELETE", "/api/theme", undefined, HOST)!.status).toBe(405);
+  });
+
+  test("an unknown API path: 404 with the paths that are there", () => {
+    const answer = get("/api/colors");
+    expect(answer.status).toBe(404);
+    expect(json(answer).message).toContain("/llms.txt");
+  });
+});
+
+test("GET /api/schema gives the JSON schema of the config", () => {
+  const answer = get("/api/schema");
+  expect(answer.status).toBe(200);
+  expect(JSON.parse(answer.body)).toEqual(configSchema);
+});
+
+test("other paths are not for the API", () => {
+  expect(respond("GET", "/", undefined, HOST)).toBeUndefined();
+  expect(respond("GET", "/src/main.tsx", undefined, HOST)).toBeUndefined();
+  expect(respond("GET", "/apis", undefined, HOST)).toBeUndefined();
+});
