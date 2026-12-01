@@ -27,6 +27,7 @@ export type Outcome<T> = { readonly kind: "done"; readonly value: T } | { readon
 export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = TIME_LIMIT_MS, queueLimit = QUEUE_LIMIT } = {}) {
   let worker: Worker | undefined;
   let stale = false;
+  let closed = false;
   let queued = 0;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -61,11 +62,26 @@ export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = T
       thread.on("message", onMessage).on("error", onError).on("exit", onExit);
     });
 
+  /**
+   * A new thread. Its own listeners stay until it ends: a thread that ends or fails while it waits for a request is
+   * no thread any more (the next request makes a new one), and its error does not stop the process.
+   */
+  const open = () => {
+    const thread = start();
+    const forget = () => {
+      if (worker === thread) worker = undefined;
+    };
+    thread.on("error", forget).once("exit", forget);
+    return thread;
+  };
+
   const runNow = async (input: In): Promise<Outcome<Out>> => {
+    // After close, a request in the queue does not start a thread: the server has stopped.
+    if (closed) return { kind: "busy" };
     if (stale) stop();
     stale = false;
     if (!worker) {
-      worker = start();
+      worker = open();
       await receive(worker);
     }
     worker.postMessage(input);
@@ -74,7 +90,7 @@ export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = T
 
   return {
     run(input: In): Promise<Outcome<Out>> {
-      if (queued >= queueLimit) return Promise.resolve({ kind: "busy" });
+      if (closed || queued >= queueLimit) return Promise.resolve({ kind: "busy" });
       queued++;
       const outcome = last.then(() => runNow(input)).finally(() => queued--);
       last = outcome.catch(() => undefined);
@@ -84,8 +100,9 @@ export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = T
     reset() {
       stale = true;
     },
-    /** Stops the thread. */
+    /** Stops the thread. The requests in the queue get `busy`, and no new thread starts. */
     async close() {
+      closed = true;
       const thread = worker;
       worker = undefined;
       await thread?.terminate();

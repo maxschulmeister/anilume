@@ -96,7 +96,42 @@ describe("the engine thread", () => {
     await exits[0];
   });
 
-  test("a thread that fails gives the error, and the next request gets a new thread", async () => {
+  test("close with requests in the queue: they get `busy`, and no new thread starts", async () => {
+    const { queue, threads, exits } = testQueue({ timeLimit: 60_000 });
+    const running = queue.run("slow");
+    const waiting = [queue.run({}), queue.run({})];
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await queue.close();
+    await expect(Promise.all(waiting)).resolves.toEqual([{ kind: "busy" }, { kind: "busy" }]);
+    await expect(running).rejects.toThrow();
+    expect(await queue.run({})).toEqual({ kind: "busy" });
+    await Promise.all(exits);
+    expect(threads).toHaveLength(1);
+  });
+
+  test("a thread that stops while it waits: the next request gets a new thread at once, not a time limit", async () => {
+    const { queue, threads } = testQueue({ timeLimit: 2_000 });
+    expect((await queue.run({})).kind).toBe("done");
+    await threads[0]!.terminate();
+    const started = Date.now();
+    expect((await queue.run({})).kind).toBe("done");
+    expect(Date.now() - started).toBeLessThan(1_500);
+    expect(threads).toHaveLength(2);
+    await queue.close();
+  });
+
+  test("an error of a thread while it waits does not stop the process; the next request gets a new thread", async () => {
+    const source = `${code()}
+setTimeout(() => { throw new Error("idle failure"); }, 50);`;
+    const { queue, threads } = testQueue({ timeLimit: 2_000 }, source);
+    expect((await queue.run({})).kind).toBe("done");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((await queue.run({})).kind).toBe("done");
+    expect(threads).toHaveLength(2);
+    await queue.close();
+  });
+
+    test("a thread that fails gives the error, and the next request gets a new thread", async () => {
     const { queue, threads } = testQueue({}, `throw new Error("no engine")`);
     await expect(queue.run({})).rejects.toThrow("no engine");
     await expect(queue.run({})).rejects.toThrow("no engine");

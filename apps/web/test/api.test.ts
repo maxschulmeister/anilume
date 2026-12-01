@@ -287,7 +287,20 @@ describe("errors", () => {
     expect(json(await theme(config, "&format=shadcn"))).toEqual({ ok: false, message });
   });
 
-  test("a count at the limit of the app is good", async () => {
+  test("the gray of the message follows the first palette of the config", async () => {
+    const config = { palettes: { primary: { color: "#3d63dd" }, negative: semantics.classic().negative, chart: categorical(5) } };
+    expect(json(await theme(config, "&format=shadcn")).message).toContain(JSON.stringify(neutral.tinted("primary")));
+  });
+
+  test("an engine thread that fails: 500 with a JSON message, not the error page of the server", async () => {
+    const broken: Run = () => Promise.reject(new Error("The engine thread stopped."));
+    const answer = await theme(small, "", broken);
+    expect(answer.status).toBe(500);
+    expect(answer.type).toBe("application/json; charset=utf-8");
+    expect(json(answer)).toEqual({ ok: false, message: "The engine thread stopped. Send the request again." });
+  });
+
+    test("a count at the limit of the app is good", async () => {
     expect((await theme({ palettes: { chart: categorical(MAX_COLORS) } })).status).toBe(200);
   });
 

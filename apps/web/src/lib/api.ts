@@ -88,7 +88,7 @@ function limitProblem(config: Config): string | undefined {
 }
 
 /** Messages of the engine that name a JavaScript function or a library, in words for a JSON config. */
-function forJson(message: string): string {
+function forJson(message: string, config: Config): string {
   const color = /^Could not parse (.+) as a color/.exec(message);
   if (color) return `"${color[1]}" is not a color. Use a CSS color, for example #0f766e.`;
   const charts = /^(The shadcn theme needs 5 chart palettes and has \d+): add categorical\(5\), or name 5 in the roles$/.exec(message);
@@ -96,7 +96,9 @@ function forJson(message: string): string {
   const role = /^(The shadcn theme needs a (\w+) palette): (.+), or name one in the roles$/.exec(message);
   if (role) {
     const [, needs, name, hint] = role;
-    const add = name === "neutral" ? `add a gray palette, for example "neutral": ${JSON.stringify(neutral.tinted("brand"))}` : hint!;
+    // The gray follows the first palette of the config, so that the example works when the agent copies it.
+    const first = Object.keys(config.palettes)[0] ?? "brand";
+    const add = name === "neutral" ? `add a gray palette, for example "neutral": ${JSON.stringify(neutral.tinted(first))}` : hint!;
     return `${needs}. ${add[0]!.toUpperCase()}${add.slice(1)}, or use roles=${name}.<name>.`;
   }
   return message;
@@ -123,12 +125,18 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
   const config = read.config;
   const limit = limitProblem(config);
   if (limit) return fail(400, limit);
-  const outcome = await runEngine({ id: 0, config });
+  let outcome: Outcome<EngineResponse>;
+  try {
+    outcome = await runEngine({ id: 0, config });
+  } catch (error) {
+    // The thread failed (not the config): a JSON answer, not the error page of the server.
+    return fail(500, `${(error as Error).message} Send the request again.`);
+  }
   if (outcome.kind === "time") return fail(400, `The config takes more than ${TIME_LIMIT_MS / 1000} s to calculate. Use fewer palettes, steps or contrast limits.`);
   if (outcome.kind === "busy") return fail(503, "The server calculates other configs. Send the request again after some seconds.");
   // The same run as in the worker of the app: an engine error becomes a message.
   const run = outcome.value;
-  if (!run.ok) return fail(400, forJson(run.error));
+  if (!run.ok) return fail(400, forJson(run.error, config));
   const result = run.result;
   const roles = decodeRoles(query.get("roles") ?? undefined);
   // The app uses the default for a role whose palette is not there. An agent must know that its choice did not apply.
@@ -139,7 +147,7 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
     try {
       return { status: 200, type: `${format.type}; charset=utf-8`, body: exportCode(format.id, config, result, roles) };
     } catch (error) {
-      return fail(400, forJson((error as Error).message));
+      return fail(400, forJson((error as Error).message, config));
     }
   }
   const link = new URL(`http://${host}/`);
