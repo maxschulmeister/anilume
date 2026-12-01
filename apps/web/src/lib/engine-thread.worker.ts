@@ -4,3 +4,5 @@ import { parentPort } from "node:worker_threads";
 import { handleRequest, type EngineRequest } from "./engine-protocol.ts";
 
 parentPort!.on("message", (request: EngineRequest) => parentPort!.postMessage(handleRequest(request)));
+// The engine has loaded: the time limit of a run starts after this message.
+parentPort!.postMessage("ready");

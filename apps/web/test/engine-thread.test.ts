@@ -5,22 +5,24 @@ import { handleRequest } from "../src/lib/engine-protocol.ts";
 import { createEngineThread } from "../src/lib/engine-thread.ts";
 import { defaultConfig } from "../src/lib/defaults.ts";
 
-// A test thread: it answers its thread id after `wait` ms of work; "slow" never ends.
-const CODE = `
+/** A test thread. It loads in `load` ms, then answers its thread id after `wait` ms of work; "slow" never ends. */
+const code = (load = 0) => `
 const { parentPort, threadId } = require("node:worker_threads");
+const work = (ms) => { const end = Date.now() + ms; while (Date.now() < end); };
+work(${load});
 parentPort.on("message", (m) => {
   if (m === "slow") for (;;);
-  const end = Date.now() + (m.wait ?? 0);
-  while (Date.now() < end);
+  work(m.wait ?? 0);
   parentPort.postMessage(threadId);
-});`;
+});
+parentPort.postMessage("ready");`;
 
 /** A thread queue of test threads; `threads` gets each thread that the queue starts, `exits` the end of each one. */
-function testQueue(limits: { timeLimit?: number; queueLimit?: number } = {}, code = CODE) {
+function testQueue(limits: { timeLimit?: number; queueLimit?: number } = {}, source = code()) {
   const threads: Worker[] = [];
   const exits: Promise<unknown>[] = [];
   const queue = createEngineThread<unknown, number>(() => {
-    const worker = new Worker(code, { eval: true });
+    const worker = new Worker(source, { eval: true });
     threads.push(worker);
     exits.push(new Promise((resolve) => worker.once("exit", resolve)));
     return worker;
@@ -51,6 +53,12 @@ describe("the engine thread", () => {
     await exits[0];
     expect(await queue.run({})).toEqual({ kind: "done", value: threads[1]!.threadId });
     expect(threads).toHaveLength(2);
+    await queue.close();
+  });
+
+  test("the start of a thread does not count in the time limit (the engine loads in about 0.5 s)", async () => {
+    const { queue } = testQueue({ timeLimit: 300 }, code(500));
+    expect((await queue.run({})).kind).toBe("done");
     await queue.close();
   });
 

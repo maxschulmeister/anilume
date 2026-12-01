@@ -18,9 +18,10 @@ export const QUEUE_LIMIT = 4;
 export type Outcome<T> = { readonly kind: "done"; readonly value: T } | { readonly kind: "time" } | { readonly kind: "busy" };
 
 /**
- * Runs requests in one worker thread, one at a time, in their order. `start` makes the thread at the first request.
- * A run longer than `timeLimit` stops the thread; the next request makes a new one. The wait in the queue does not
- * count in the time limit. When `queueLimit` requests are in the queue, a request gets `busy` at once.
+ * Runs requests in one worker thread, one at a time, in their order. `start` makes the thread at the first request;
+ * the thread sends one message when it has loaded. A run longer than `timeLimit` stops the thread; the next request
+ * makes a new one. The start of a thread and the wait in the queue do not count in the time limit. When `queueLimit`
+ * requests are in the queue, a request gets `busy` at once.
  */
 export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = TIME_LIMIT_MS, queueLimit = QUEUE_LIMIT } = {}) {
   let worker: Worker | undefined;
@@ -33,11 +34,9 @@ export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = T
     worker = undefined;
   };
 
-  const runNow = (input: In) =>
+  /** The next message of the thread, or `time` after `ms`. An error or an exit of the thread stops it and rejects. */
+  const receive = (thread: Worker, ms = Infinity) =>
     new Promise<Outcome<Out>>((resolve, reject) => {
-      if (stale) stop();
-      stale = false;
-      const thread = (worker ??= start());
       const end = () => {
         clearTimeout(timer);
         thread.off("message", onMessage).off("error", onError).off("exit", onExit);
@@ -52,14 +51,25 @@ export function createEngineThread<In, Out>(start: () => Worker, { timeLimit = T
         reject(error);
       };
       const onExit = () => onError(new Error("The engine thread stopped."));
-      const timer = setTimeout(() => {
+      const onTime = () => {
         end();
         stop();
         resolve({ kind: "time" });
-      }, timeLimit);
+      };
+      const timer = ms === Infinity ? undefined : setTimeout(onTime, ms);
       thread.on("message", onMessage).on("error", onError).on("exit", onExit);
-      thread.postMessage(input);
     });
+
+  const runNow = async (input: In): Promise<Outcome<Out>> => {
+    if (stale) stop();
+    stale = false;
+    if (!worker) {
+      worker = start();
+      await receive(worker);
+    }
+    worker.postMessage(input);
+    return receive(worker, timeLimit);
+  };
 
   return {
     run(input: In): Promise<Outcome<Out>> {
