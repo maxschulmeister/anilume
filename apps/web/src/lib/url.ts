@@ -1,7 +1,7 @@
 import { ConfigError, parseConfig, validateCategories, type Config, type ShadcnRoles } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
-import { NAME } from "./edits";
-import { CHART_COUNT, singleRoles, type Role } from "./roles";
+import { NAME } from "./edits.ts";
+import { CHART_COUNT, singleRoles, type Role } from "./roles.ts";
 
 /** The version of the link format. It also keeps the value from looking like JSON to the router. */
 const PREFIX = "v1.";
