@@ -1,6 +1,7 @@
 import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
-import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
+import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
+import { TIME_LIMIT_MS } from "./engine-thread.ts";
 import { CHART_COUNT } from "./roles.ts";
 import { MAX_JSON_LENGTH } from "./url.ts";
 
@@ -77,7 +78,7 @@ export function guide(base: string): string {
   - \`roles\`: the palettes of the shadcn/ui roles, for example \`primary.brand_neutral.gray_destructive.negative_charts.a.b.c.d.e\`. Give only the roles to change.
   - \`mode\`: \`light\` (default) or \`dark\`. The checks always cover both modes. \`mode\` only sets which mode the texts name: a problem of the other mode names its mode. The link is the same for each mode.
 - \`GET ${base}/api/schema\`: the JSON Schema of the config, with each field.
-- A config has ${MAX_JSON_LENGTH} characters or fewer, ${MAX_PALETTES} palettes or fewer (a count of n makes n palettes), and ${MAX_STEPS} steps or fewer in a category.
+- A config has ${MAX_JSON_LENGTH} characters or fewer, ${MAX_PALETTES} palettes or fewer (a count of n makes n palettes), ${MAX_STEPS} steps or fewer in a category, ${LADDER_STEPS} categories or fewer, and ${MAX_LIMITS} contrast limits or fewer in a category. A config that takes more than ${TIME_LIMIT_MS / 1000} s to calculate gives 400. The server calculates one config at a time: when too many configs wait, the answer is 503. Then send the request again after some seconds.
 
 The answer (200):
 
@@ -94,7 +95,7 @@ The answer (200):
 
 - \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. \`categories\` gives the step numbers of each category. \`light\` and \`dark\` are the sRGB hex colors of the steps in each mode: step n is item n − 1. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`categories\`.
 - \`solid\`: the OKLCH values of the solid step in light mode (\`l\` 0–1, \`c\` chroma, \`h\` hue in degrees).
-- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again. The checks measure steps against the page only. Text on a solid step is not checked: on a light solid (yellow, orange, a light brand), use a dark text step, not white. The shadcn/ui code chooses the foreground of \`primary\` with the most contrast.
+- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again. The default checks and these labels measure steps against the page. Text on a solid step is not checked: on a light solid (yellow, orange, a light brand), use a dark text step, not white. The shadcn/ui code chooses the foreground of \`primary\` with the most contrast.
 - \`roles\`: the palettes that the shadcn/ui code uses. The ${CHART_COUNT} chart roles take the palettes of a count first. With fewer than ${CHART_COUNT} of them, other color palettes (for example \`warning\`) fill the other chart roles. To choose other palettes, give \`roles\`.
 - An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 
