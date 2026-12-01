@@ -1,5 +1,6 @@
 import { categorical, configSchema, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
 import { describe, expect, test } from "vitest";
+import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond } from "../src/lib/api.ts";
 import { defaultConfig } from "../src/lib/defaults.ts";
 import { exportRoles, selectRoles } from "../src/lib/roles.ts";
@@ -195,8 +196,26 @@ test("GET /api/schema gives the JSON schema of the config", () => {
   expect(JSON.parse(answer.body)).toEqual(configSchema);
 });
 
-test("other paths are not for the API", () => {
-  expect(respond("GET", "/", undefined, HOST)).toBeUndefined();
-  expect(respond("GET", "/src/main.tsx", undefined, HOST)).toBeUndefined();
-  expect(respond("GET", "/apis", undefined, HOST)).toBeUndefined();
+describe("paths", () => {
+  test.each(["/llms.txt", "/llms.txt?x=1", "/api", "/api/", "/api/theme?config=x", "/api/schema"])("%s is for the guide or the API", (path) => {
+    expect(isAgentPath(path)).toBe(true);
+    expect(respond("GET", path, undefined, HOST)).toBeDefined();
+  });
+
+  test.each(["/", "/?c=v1.x", "/src/main.tsx", "/apis", "/api.ts", "/llms.txt/x", "/x/llms.txt"])("%s is not for the guide or the API", (path) => {
+    expect(isAgentPath(path)).toBe(false);
+    expect(respond("GET", path, undefined, HOST)).toBeUndefined();
+  });
+
+  test("the guide with a query is the guide", () => {
+    expect(respond("GET", "/llms.txt?x=1", undefined, HOST)).toEqual(respond("GET", "/llms.txt", undefined, HOST));
+  });
+
+  test("HEAD /llms.txt gives the status and the type of the guide, with no body", () => {
+    expect(respond("HEAD", "/llms.txt", undefined, HOST)).toEqual({ status: 200, type: "text/plain; charset=utf-8", body: "" });
+  });
+
+  test("another method on the guide: 405", () => {
+    expect(respond("POST", "/llms.txt", "x", HOST)!.status).toBe(405);
+  });
 });

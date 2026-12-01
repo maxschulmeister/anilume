@@ -1,4 +1,5 @@
 import { configSchema, toCss, toJson, toShadcn, toTailwind, type Config, type Mode, type PaletteResult } from "@color/engine";
+import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
 import { guide } from "./guide.ts";
 import { exportRoles, selectRoles } from "./roles.ts";
@@ -76,9 +77,12 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
  * `url` is the path and the query of the request; `host` is its Host header.
  */
 export function respond(method: string, url: string, body: string | undefined, host: string): Answer | undefined {
+  if (!isAgentPath(url)) return undefined;
   const { pathname, searchParams } = new URL(url, "http://localhost");
-  if (pathname === "/llms.txt" && method === "GET") return { status: 200, type: "text/plain; charset=utf-8", body: guide(`http://${host}`) };
-  if (pathname !== "/api" && !pathname.startsWith("/api/")) return undefined;
+  if (pathname === "/llms.txt") {
+    if (method !== "GET" && method !== "HEAD") return fail(405, "Use GET.");
+    return { status: 200, type: "text/plain; charset=utf-8", body: method === "HEAD" ? "" : guide(`http://${host}`) };
+  }
   if (pathname === "/api/schema") return method === "GET" ? answer(200, configSchema) : fail(405, "Use GET.");
   if (pathname !== "/api/theme") return fail(404, `This path is not known. ${PATHS}`);
   if (method === "GET") return theme(searchParams.get("config"), searchParams, host, true);

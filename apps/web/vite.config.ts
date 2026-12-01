@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Connect, type Plugin } from "vite";
+import { isAgentPath } from "./src/lib/agent-paths.ts";
 import { respond } from "./src/lib/api.ts";
 import { MAX_JSON_LENGTH } from "./src/lib/url.ts";
 
@@ -22,7 +23,7 @@ async function readBody(request: IncomingMessage): Promise<string> {
 const agentApi = (): Plugin => {
   const handle: Connect.NextHandleFunction = (request: IncomingMessage, response: ServerResponse, next) => {
     const url = request.url ?? "/";
-    if (url !== "/llms.txt" && !url.startsWith("/api")) return next();
+    if (!isAgentPath(url)) return next();
     void (async () => {
       const body = request.method === "POST" ? await readBody(request) : undefined;
       const answer = respond(request.method ?? "GET", url, body, request.headers.host ?? "localhost");
