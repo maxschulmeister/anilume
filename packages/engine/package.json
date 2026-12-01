@@ -1,0 +1,21 @@
+{
+  "name": "@color/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@color/base-radix": "workspace:*",
+    "colorjs.io": "^0.7.1"
+  },
+  "devDependencies": {
+    "ajv": "^8",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@color/benchmark",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "bun src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@color/base-radix": "workspace:*",
+    "@color/engine": "workspace:*",
+    "bezier-easing": "^2.1.0",
+    "colorjs.io": "^0.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "vitest": "^5.1.0",
+    "tailwindcss": "4.3.5"
+  }
+}

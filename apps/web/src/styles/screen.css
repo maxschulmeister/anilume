@@ -1,0 +1,1590 @@
+/*
+ * The main screen. The chrome is neutral: each color here is a step of the neutral palette of the app theme.
+ * The only other colors on the screen are the colors of the user.
+ */
+
+:root {
+  --fg: var(--neutral-12);
+  --fg2: var(--neutral-11);
+  /* For icons and placeholders only: it has less than 4.5:1 for text. */
+  --fg3: var(--neutral-10);
+  --line: var(--neutral-a4);
+  --line2: var(--neutral-a6);
+  /* The edge of a field or a switch under the pointer. */
+  --line3: var(--neutral-a8);
+  --soft: var(--neutral-a3);
+  --soft2: var(--neutral-a4);
+  --band: var(--neutral-a2);
+  --ctl: var(--background);
+  --out: var(--neutral-a5);
+  --shadow: 0 8px 24px -6px rgb(0 0 0 / 0.16);
+}
+.dark {
+  --shadow: 0 8px 24px -6px rgb(0 0 0 / 0.6);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  color: var(--fg);
+  font: 400 13px/20px var(--font-sans);
+  letter-spacing: -0.003em;
+  font-feature-settings: "tnum";
+}
+/*
+ * Hover and cursor: a control has a hover state and the hand; a text field has the I-beam;
+ * static content has no hover state; a disabled control is dim and has the arrow.
+ * Popovers and menus are outside .screen, so these rules are global.
+ */
+button,
+select,
+[role="slider"],
+[role^="menuitem"] {
+  cursor: pointer;
+}
+input:not([type="color"]),
+.in,
+.in > label {
+  cursor: text;
+}
+button:disabled,
+button[aria-disabled="true"],
+input:disabled,
+select:disabled {
+  cursor: default;
+}
+
+/* Small parts that many places use */
+.vr {
+  width: 1px;
+  height: 16px;
+  background: var(--line2);
+  margin: 0 6px;
+  flex: none;
+}
+.ib {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  color: var(--fg2);
+  flex: none;
+}
+.ib:hover {
+  background: var(--soft);
+  color: var(--fg);
+}
+.ib[aria-disabled="true"],
+.ib:disabled {
+  color: var(--fg3);
+  opacity: 0.6;
+  background: none;
+}
+.ib.sm {
+  width: 24px;
+  height: 24px;
+}
+.ib.out {
+  box-shadow: inset 0 0 0 1px var(--line2);
+  background: var(--ctl);
+}
+.btn {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-lg);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.btn.ghost {
+  color: var(--fg2);
+}
+.btn.ghost:hover:not(:disabled),
+.btn.ghost[aria-expanded="true"] {
+  background: var(--soft);
+  color: var(--fg);
+}
+.btn.pressed,
+.btn.pressed:hover {
+  background: var(--soft2);
+  color: var(--fg);
+}
+.btn.primary {
+  background: var(--fg);
+  color: var(--background);
+  padding: 0 12px;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--fg2);
+}
+.btn.primary.pressed {
+  background: var(--fg);
+  color: var(--background);
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--line2);
+}
+.btn.bordered {
+  box-shadow: inset 0 0 0 1px var(--line2);
+  background: var(--ctl);
+  padding: 0 10px 0 8px;
+}
+.btn.bordered svg {
+  color: var(--fg2);
+}
+.btn.bordered:hover:not(:disabled),
+.btn.bordered[aria-expanded="true"] {
+  background: var(--soft);
+}
+.btn.xs {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--fg2);
+}
+.btn.xs:hover:not(:disabled) {
+  background: var(--soft2);
+  color: var(--fg);
+}
+.btn.xs.first {
+  background: var(--soft2);
+  color: var(--fg);
+}
+.sw {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--out);
+  flex: none;
+}
+
+/* App bar */
+.top {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.top .l,
+.top .r,
+.top .tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mark {
+  display: grid;
+  grid-template-columns: repeat(3, 5px);
+  gap: 1px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.mark i {
+  height: 16px;
+  background: var(--fg);
+}
+.mark i:nth-child(2) {
+  opacity: 0.55;
+}
+.mark i:nth-child(3) {
+  opacity: 0.25;
+}
+.logo {
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  margin: 0 4px 0 0;
+}
+.lbl {
+  color: var(--fg2);
+  font-size: 12px;
+  margin-right: 2px;
+}
+.cf {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 7px;
+  border-radius: var(--radius-lg);
+}
+.cf.soft {
+  background: var(--soft);
+}
+.cf.soft:hover,
+.cf.soft[aria-expanded="true"] {
+  background: var(--soft2);
+}
+.cf .md {
+  color: var(--fg3);
+  margin-right: -1px;
+}
+.cf code {
+  font: 400 12px/16px var(--font-mono);
+  color: var(--fg2);
+}
+.seg {
+  display: flex;
+  padding: 2px;
+  background: var(--soft);
+  border-radius: calc(var(--radius-md) + 2px);
+}
+.seg button {
+  height: 24px;
+  padding: 0 10px;
+  white-space: nowrap;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.seg button:hover {
+  color: var(--fg);
+}
+.seg button[aria-pressed="true"],
+.seg button[aria-checked="true"] {
+  background: var(--ctl);
+  color: var(--fg);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.switch-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.switch {
+  width: 28px;
+  height: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--line2);
+  position: relative;
+  flex: none;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: left 120ms;
+}
+.switch-l {
+  cursor: pointer;
+}
+.switch:hover,
+.switch-l:hover .switch {
+  background: var(--line3);
+}
+.switch[aria-checked="true"] {
+  background: var(--fg);
+}
+.switch[aria-checked="true"]:hover,
+.switch-l:hover .switch[aria-checked="true"] {
+  background: var(--fg2);
+}
+.switch[aria-checked="true"]::after {
+  left: 14px;
+}
+/*
+ * A narrow window: the bar wraps to more rows, and each group of controls (.tg) stays on one row.
+ * Below 1100 px (BAR_FULL in src/lib/layout.ts), Copy link and Preview show only their icon and "Background" goes.
+ */
+@media (max-width: 1099.98px) {
+  .top {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 6px 16px;
+  }
+  .top .l,
+  .top .r {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .top .lbl {
+    display: none;
+  }
+  .top .bt {
+    @apply sr-only;
+  }
+  .top .btn.ghost {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+/* The controls of the bar fill three rows from 320 px. */
+@media (max-width: 559.98px) {
+  .top {
+    padding: 6px 12px;
+  }
+  .top .l,
+  .top .r,
+  .top .tg {
+    gap: 6px;
+  }
+  .top .vr {
+    display: none;
+  }
+  .logo {
+    margin: 0;
+  }
+  .cf {
+    gap: 5px;
+    padding: 0 6px;
+  }
+}
+
+/* Body */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.editor {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 6px 0 40px;
+  /*
+   * The table changes its layout by its own width, not the window width. It needs 640 px; a scroll bar of the editor
+   * can take some of that, so the rows change to two lines only below 620 px.
+   */
+  container: editor / inline-size;
+}
+.notice {
+  margin: 4px 16px 8px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  background: var(--soft);
+  font-size: 12.5px;
+}
+.notice svg {
+  color: var(--warning-11);
+  flex: none;
+}
+.notice p {
+  flex: 1;
+}
+
+/* The table. Each row has the same columns: name, color, the categories, a small button. */
+.row {
+  display: grid;
+  grid-template-columns: 96px 122px minmax(0, 1fr) 24px;
+  column-gap: 10px;
+  align-items: center;
+  padding: 0 16px 0 24px;
+  min-height: 44px;
+}
+/* The categories: each column is as wide as its range on the ladder. */
+.cats {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: 8px;
+  min-width: 0;
+  align-items: center;
+}
+/* A control of the color in work: it fills whole columns, so that it aligns with the steps. */
+.span {
+  grid-column: var(--from) / var(--to);
+  min-width: 0;
+  display: grid;
+}
+/* With fewer than 3 columns, each control of the color in work is a row of its own. */
+.cats.stack {
+  row-gap: 6px;
+  padding: 3px 0;
+}
+.th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.head {
+  height: 40px;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+.ch {
+  display: flex;
+  align-items: center;
+  /* 3 px: the name "background" fits in its column at 1440 px. */
+  gap: 3px;
+  min-width: 0;
+  position: relative;
+}
+.count {
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  font: 500 12px/16px var(--font-mono);
+  flex: none;
+}
+.count > span {
+  padding: 0 6px;
+}
+/* The − and + buttons are narrow and hidden until a hover or the focus. They stay in the tab order. */
+/* The hit area is 24 px high; the background shows only on the 20 px of the chip. */
+.count button {
+  width: 0;
+  height: 24px;
+  margin: -2px 0;
+  padding: 2px 0;
+  background-clip: content-box;
+  display: inline-flex;
+  overflow: hidden;
+  opacity: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg2);
+  border-radius: var(--radius-sm);
+}
+.count button:hover {
+  color: var(--fg);
+  background: var(--soft2);
+}
+.count button:disabled {
+  opacity: 0.4;
+}
+/*
+ * A hover, or the focus on − or +, opens the count. Without a hover (touch), a tap gives the count the focus and
+ * that opens it: else the tap that opens it also hits −.
+ */
+.count:has(:focus) {
+  background: var(--soft2);
+}
+.count:has(:focus) > span {
+  padding-right: 3px;
+}
+.count:has(:focus) button {
+  width: 24px;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .count:hover {
+    background: var(--soft2);
+  }
+  .count:hover > span {
+    padding-right: 3px;
+  }
+  .count:hover button {
+    width: 24px;
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .count:focus {
+    background: var(--soft2);
+  }
+  .count:focus > span {
+    padding-right: 3px;
+  }
+  .count:focus button {
+    width: 24px;
+    opacity: 1;
+  }
+}
+.cname {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  padding: 2px 0;
+}
+.cname:hover,
+.cname[aria-expanded="true"] {
+  color: var(--fg2);
+}
+
+.nm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 16px;
+  min-width: 0;
+  text-align: left;
+}
+.nm b {
+  font-weight: 500;
+  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm small {
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--fg2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm-in {
+  all: unset;
+  cursor: text;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 16px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+.nm-field {
+  position: relative;
+  width: 100%;
+}
+.nm-field .err {
+  top: 20px;
+}
+/* Room for the focus ring of the name. */
+.nm-field + small {
+  margin-top: 3px;
+}
+
+/* The color field: the color of the user is outlined, an automatic color is quiet. */
+/* The swatch and the text fill the box, so that each click in the box goes to one of them. */
+.field {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-lg);
+  width: 100%;
+  position: relative;
+}
+.field.ro {
+  gap: 7px;
+  padding: 0 8px 0 7px;
+}
+.field.exact {
+  background: var(--ctl);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.field.quiet:not(.ro):hover,
+.field.quiet:focus-within {
+  background: var(--soft);
+}
+.field input[type="text"] {
+  all: unset;
+  cursor: text;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding-right: 8px;
+  font: 400 12px/16px var(--font-mono);
+  color: var(--fg2);
+}
+.field.exact input[type="text"] {
+  color: var(--fg);
+  font-weight: 500;
+}
+/* The color input covers 28 × 28 px around its swatch. */
+.field .pick {
+  position: relative;
+  width: 28px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+/* The color input is not visible, so its swatch shows the focus. */
+.field .pick:has(:focus-visible) .sw {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.field .pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.field code {
+  font: 400 12px/16px var(--font-mono);
+  color: var(--fg2);
+}
+
+/* The steps */
+.col {
+  display: grid;
+  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+  column-gap: 1px;
+  height: 36px;
+  min-width: 0;
+}
+.grp {
+  display: flex;
+  gap: 1px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  min-width: 0;
+}
+/* While the engine calculates, the steps dim a little. The dim starts after 150 ms, so a fast result does not flash. */
+.grp {
+  transition: opacity 120ms;
+}
+.editor[data-pending] .grp {
+  opacity: 0.7;
+  transition: opacity 200ms 150ms;
+}
+.grp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--out);
+  pointer-events: none;
+}
+/*
+ * A contrast label that does not fit in its step does not show: the ::before item fills the first line,
+ * so a label that is too wide wraps to a second line, below the step. The text stays in the title.
+ * A label can go 1 px past the step: it looks whole.
+ */
+.grp > i {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 0 0 0 5px;
+  min-width: 0;
+  font-style: normal;
+}
+.grp > i::before {
+  content: "";
+  height: 100%;
+}
+.grp > i > span {
+  margin: 0 -1px 4px 0;
+  font: 500 11px/12px var(--font-mono);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.grp > i.ink-light {
+  color: #fff;
+}
+.grp > i.ink-dark {
+  color: #000;
+}
+.grp > i.bad {
+  box-shadow: inset 0 0 0 2px var(--destructive);
+  position: relative;
+  z-index: 1;
+}
+.grp > i.empty {
+  background: none;
+}
+
+/* A closed row is one control: a click opens it. */
+.line {
+  cursor: pointer;
+}
+.line:hover {
+  background: var(--band);
+}
+.work .line:hover {
+  background: none;
+}
+.line .rm {
+  visibility: hidden;
+}
+.line:hover .rm,
+.line:focus-within .rm {
+  visibility: visible;
+}
+
+/* The color in work */
+.work {
+  position: relative;
+  margin: 2px 0 4px;
+  /* With the hairlines, the band is as high as in the design: 4 px above the first row, 10 px below the last. */
+  padding: 3px 0 9px;
+  background: var(--band);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.work .line {
+  cursor: default;
+}
+.row.det {
+  min-height: 34px;
+}
+.row.det.hue {
+  min-height: 40px;
+}
+.row.det.vals {
+  min-height: 36px;
+}
+/* Duplicate and Remove: the icon aligns with the name. */
+.row.det .btn.ghost {
+  margin-left: -10px;
+}
+/* Duplicate and Remove after the other controls: only below 620 px of table width. */
+.row.det.acts {
+  display: none;
+}
+.dl {
+  font-size: 12px;
+  color: var(--fg2);
+}
+.sel {
+  position: relative;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px 0 7px;
+  border-radius: var(--radius-lg);
+  font: 500 11.5px/16px var(--font-mono);
+  justify-self: start;
+}
+.sel::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+}
+.sel svg {
+  color: var(--fg3);
+}
+.sel.follow {
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--fg2);
+}
+.sel.follow:hover,
+.sel.follow[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px var(--line2);
+  color: var(--fg);
+}
+.sel.own {
+  background: var(--fg);
+  color: var(--background);
+}
+.sel.own:hover,
+.sel.own[aria-expanded="true"] {
+  background: var(--fg2);
+}
+.sel.own svg {
+  color: inherit;
+  opacity: 0.6;
+}
+/* The label and the input fill the box, so that a click anywhere in the box goes to the input. */
+.in {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--ctl);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  min-width: 0;
+  position: relative;
+}
+.in:hover,
+.field.exact:hover,
+.pop select:hover {
+  box-shadow: inset 0 0 0 1px var(--line3);
+}
+.in > label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--fg2);
+  flex: none;
+}
+.in input {
+  all: unset;
+  cursor: text;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding-right: 8px;
+  text-align: right;
+  font: 500 12px/16px var(--font-mono);
+  color: var(--fg);
+}
+.in input::placeholder {
+  color: var(--fg3);
+  opacity: 1;
+}
+.in.quiet input {
+  color: var(--fg2);
+  font-weight: 400;
+}
+/* The focus ring of a text field is on its box. */
+.in:has(input:focus-visible),
+.field:has(input[type="text"]:focus-visible),
+.nm-in:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.in[data-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--destructive);
+}
+/* A field with its message. */
+.vf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.err {
+  position: absolute;
+  left: 0;
+  top: 32px;
+  z-index: 10;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 8px;
+  border-radius: var(--radius-lg);
+  background: var(--fg);
+  color: var(--background);
+  font-size: 12px;
+  line-height: 16px;
+}
+.hue-val {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.hue-val .vf {
+  flex: 1;
+}
+.stepper {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border-radius: var(--radius-lg);
+  background: var(--ctl);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  min-width: 0;
+}
+.stepper > span {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.stepper button {
+  position: relative;
+  width: 20px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg2);
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+.stepper button:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--fg);
+}
+.stepper button::before {
+  content: "";
+  position: absolute;
+  inset: 0 -2px;
+}
+.stepper button:disabled {
+  opacity: 0.35;
+}
+
+/* The hue strip: the hue circle from 0° to 360°, a range slider. */
+.strip {
+  position: relative;
+  height: 24px;
+  min-width: 0;
+  touch-action: none;
+  user-select: none;
+}
+/* With a value, a click on the strip sets the hue. */
+.strip.pick {
+  cursor: pointer;
+}
+.strip .hues {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.strip.pick:hover .hues {
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.strip .dim,
+.strip .ex {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+}
+/* An excluded range is above the frame of the included range: a drag inside the frame moves the excluded range. */
+.strip .ex {
+  overflow: hidden;
+  cursor: grab;
+  z-index: 1;
+}
+.strip .ex svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.strip .rng:hover .ex,
+.strip .rng:focus-within .ex {
+  background: color-mix(in srgb, var(--background) 62%, transparent);
+}
+.strip .incl {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--fg);
+  cursor: grab;
+}
+.strip .incl.open-r {
+  clip-path: inset(-6px 0 -6px -6px);
+}
+.strip .incl.open-l {
+  clip-path: inset(-6px -6px -6px 0);
+}
+.strip .rng:hover .incl,
+.strip .rng:focus-within .incl {
+  box-shadow: 0 0 0 2px var(--fg), 0 0 0 4px color-mix(in srgb, var(--background) 70%, transparent);
+}
+.strip[data-dragging="move"],
+.strip[data-dragging="move"] * {
+  cursor: grabbing;
+}
+.strip[data-dragging="end"],
+.strip[data-dragging="end"] * {
+  cursor: ew-resize;
+}
+/* A handle at one end of a range: a hit area. Its mark is the next element, at the end of the range. */
+.strip .hd {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 2;
+  cursor: ew-resize;
+  border-radius: var(--radius-sm);
+}
+.strip .mk {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 4px;
+  margin-left: -2px;
+  z-index: 2;
+  border-radius: var(--radius-sm);
+  background: var(--fg);
+  box-shadow: 0 0 0 1.5px var(--background);
+  pointer-events: none;
+  /* The mark is short until a hover, the focus or a drag. */
+  transform: scaleY(0.64);
+  transition: transform 80ms;
+}
+/*
+ * --at: the end of the range. --half: half of its width. --gap: half of the part of the circle that it leaves free.
+ * The hit area is 24 px wide: it goes 8 px into the range and the rest goes out. The two hit areas of a range
+ * do not overlap: in a narrow range they meet in the middle (--in), and when the ends are near on the other side
+ * (a range of almost the full circle) they meet in the middle of the free part (--out). Then they go more into the range.
+ * A hit area goes not more than 8 px out of the strip, where the next control starts; there it goes more into the range.
+ * Only a range that is narrow and at the end of the strip has a hit area of less than 24 px.
+ */
+.strip .hd {
+  --in: min(8px, var(--half));
+  --out: min(calc(24px - var(--in)), var(--gap));
+}
+.strip .hd.from {
+  --left: max(-8px, calc(var(--at) - var(--out)));
+  left: var(--left);
+  width: min(24px, calc(var(--at) + var(--half) - var(--left)));
+}
+.strip .hd.to {
+  --right: min(calc(100% + 8px), calc(var(--at) + var(--out)));
+  --left: max(calc(var(--at) - var(--half)), calc(var(--right) - 24px));
+  left: var(--left);
+  width: calc(var(--right) - var(--left));
+}
+.strip .hd:hover + .mk,
+.strip .hd:focus-visible + .mk,
+.strip[data-dragging] .mk {
+  transform: none;
+}
+/* Remove an excluded range: shows on hover and on focus. */
+/* It is above the strip, after the range, so that it does not cover the range or the hit areas of its ends. */
+.strip .rmx {
+  position: absolute;
+  top: -14px;
+  width: 12px;
+  height: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--ctl);
+  color: var(--fg2);
+  box-shadow: 0 0 0 1px var(--line2);
+  opacity: 0;
+  pointer-events: none;
+}
+.strip .rmx::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px 0 -6px;
+}
+.strip .rng:hover .rmx,
+.strip .rng:focus-within .rmx {
+  opacity: 1;
+  pointer-events: auto;
+}
+.strip .rmx:hover {
+  background: var(--soft2);
+  color: var(--fg);
+}
+/* The value: a thumb with a hit area of 24 px. */
+.strip .val {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 30px;
+  margin-left: -2px;
+  z-index: 4;
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  box-shadow: 0 0 0 1.5px var(--fg);
+  cursor: ew-resize;
+}
+.strip .val::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+}
+.strip .val:hover,
+.strip[data-dragging] .val {
+  box-shadow: 0 0 0 2.5px var(--fg);
+}
+/* A color that follows another color: a flat tick, not a control. */
+.strip .tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
+  pointer-events: none;
+}
+/* The colors that the engine selected: results only. */
+.strip .dot {
+  position: absolute;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  z-index: 1;
+  border-radius: 50%;
+  /* A hairline, not a halo: the dot stays visible on its own hue, and it does not look like a handle. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 55%, transparent);
+  pointer-events: none;
+}
+.strip .first {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+.strip .last {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+/* Problems */
+.row.prob {
+  min-height: 30px;
+}
+.pl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 3px 0;
+}
+.pl > svg {
+  color: var(--warning-11);
+  flex: none;
+}
+.pl > span {
+  margin-right: 0;
+}
+
+/* Popovers and menus */
+.pop {
+  z-index: 50;
+  background: var(--ctl);
+  color: var(--fg);
+  border-radius: var(--radius-lg);
+  padding: 10px;
+  box-shadow: 0 0 0 1px var(--line2), var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font: 400 13px/20px var(--font-sans);
+  font-feature-settings: "tnum";
+}
+.pop h3 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.pop .pr {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pop .pr > .vf,
+.pop .pr > .in,
+.pop .pr > .fill {
+  flex: 1;
+  min-width: 0;
+}
+/* In a popover, the message is in the flow, so that it covers no field. */
+.pop .err {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 4px;
+}
+.pop .msg {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--negative-11);
+}
+.pop select {
+  height: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--ctl);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--fg);
+}
+.menu {
+  z-index: 50;
+  background: var(--ctl);
+  color: var(--fg);
+  border-radius: var(--radius-lg);
+  padding: 4px;
+  box-shadow: 0 0 0 1px var(--line2), var(--shadow);
+  font: 400 12px/16px var(--font-sans);
+  min-width: 160px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+}
+.menu [role^="menuitem"] {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  outline: none;
+  user-select: none;
+}
+.menu [role^="menuitem"][data-highlighted] {
+  background: var(--soft);
+}
+/* The place of the check mark of a selected item. */
+.menu .ck {
+  width: 12px;
+  margin-right: -2px;
+  display: inline-flex;
+  flex: none;
+}
+.menu [role^="menuitem"] small {
+  margin-left: auto;
+  padding-left: 16px;
+  font-size: 11px;
+  color: var(--fg2);
+}
+.menu [role^="menuitem"] svg {
+  color: var(--fg2);
+}
+.menu .sw {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+}
+.menu .sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px -4px;
+}
+.tip {
+  z-index: 60;
+  max-width: calc(100vw - 16px);
+  padding: 4px 8px;
+  border-radius: var(--radius-lg);
+  background: var(--fg);
+  color: var(--background);
+  font: 500 12px/16px var(--font-sans);
+}
+.tip kbd {
+  font: inherit;
+  opacity: 0.7;
+  margin-left: 6px;
+}
+
+/* The step picker of a page background */
+.picker {
+  width: 300px;
+}
+.picker .steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.picker .prow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg2);
+}
+.picker .prow span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker .chips {
+  display: flex;
+  gap: 1px;
+  height: 20px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.picker .chips button {
+  flex: 1;
+  min-width: 0;
+}
+.picker .chips button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+
+/*
+ * The right panel. --want is the width that the user wants; the panel leaves 640 px for the table (src/lib/layout.ts).
+ * Below 1000 px the table or the panel fills the window, and the panel has no grip.
+ */
+/* Not inherited: a drag of the grip recalculates only the panel, not its content. */
+@property --want {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 560px;
+}
+.panel {
+  flex: none;
+  position: relative;
+  border-left: 1px solid var(--line);
+  width: min(var(--want), 100% - 640px);
+  min-width: 360px;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 999.98px) {
+  .panel {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    border-left: 0;
+  }
+  .panel .grip,
+  .body[data-panel] > .editor {
+    display: none;
+  }
+}
+.grip {
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  width: 5px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: var(--radius-md);
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--line2);
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+}
+.grip::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+.grip:hover,
+.grip:focus-visible {
+  background: var(--fg3);
+}
+.code {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.code .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.code .bar .fill {
+  flex: 1;
+}
+.code p {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--fg2);
+}
+.code pre {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--soft);
+  font: 400 12px/18px var(--font-mono);
+  tab-size: 2;
+}
+.code .problem {
+  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  background: var(--soft);
+  font-size: 12.5px;
+}
+
+/*
+ * Below 1200 px the last column can be narrower than its open count (the number, − and +). On one line with its name,
+ * the count then goes to the left by what does not fit, so that it does not cover "Add a category".
+ */
+@media (max-width: 1199.98px) {
+  @container editor (min-width: 620px) {
+    .cats > .ch:last-child {
+      container-type: inline-size;
+    }
+    .cats > .ch:last-child .count {
+      translate: min(0px, calc(100cqi - 100%));
+    }
+  }
+}
+
+/*
+ * Below 1200 px, a table narrower than 920 px has no room for the controls of the color in work in their columns
+ * (the number of colors needs about 100 px). Each control is a row of its own, as with fewer than 3 columns.
+ */
+@media (max-width: 1199.98px) {
+  @container editor (max-width: 919.98px) {
+    .span {
+      grid-column: 1 / -1;
+    }
+    .row.det.hue > .cats,
+    .row.det.vals > .cats {
+      row-gap: 6px;
+      padding: 3px 0;
+    }
+    /* Duplicate and Remove are next to each other: on the last line of the hue row and the first line of the next row. */
+    .row.det.hue > :first-child {
+      align-self: end;
+      padding-bottom: 3px;
+    }
+    .row.det.vals > :first-child {
+      align-self: start;
+      padding-top: 3px;
+    }
+  }
+}
+
+/*
+ * The table below 620 px of its own width. A color row has two lines: the name, the color and the row button,
+ * then the steps at the full width. The header puts the counts and the names above their columns.
+ * The color in work puts each control on a line of its own, as with fewer than 3 columns (.cats.stack).
+ * The steps of the rows, the header and the band use the same grid, so their edges stay equal.
+ */
+@container editor (max-width: 619.98px) {
+  .notice {
+    margin: 4px 12px 8px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) 122px 24px;
+    row-gap: 6px;
+    padding: 6px 12px;
+  }
+  .row > :nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .row > :nth-child(2) {
+    grid-area: 1 / 2;
+  }
+  .row > :nth-child(4) {
+    grid-area: 1 / 3;
+  }
+  .row > .cats {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .row > div:empty {
+    display: none;
+  }
+  .row.prob > .pl {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  /* The header: the counts and the names, then "Color" and "Add a category". */
+  .head {
+    height: auto;
+    padding: 0 12px 4px;
+  }
+  .head > .cats {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .head > .th {
+    grid-area: 2 / 1;
+  }
+  .head > :nth-child(4) {
+    grid-area: 2 / 3;
+  }
+  .ch {
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* A name that does not fit is cut, but it stays a button of 24 px or more. */
+  .cname {
+    flex: none;
+    width: 100%;
+    min-width: 24px;
+    text-align: center;
+  }
+  /* The − and + of a count can be wider than a narrow column: they show above the columns next to it. */
+  .count:hover,
+  .count:focus-within {
+    position: relative;
+    z-index: 2;
+  }
+  /* The color in work */
+  .row.det.steps > .dl {
+    grid-area: 1 / 1;
+  }
+  .row.det.steps > .cats > div {
+    justify-content: center;
+  }
+  .row.det.hue > :first-child,
+  .row.det.vals > :first-child {
+    display: none;
+  }
+  /* The block for a table narrower than 920 px above also applies here: each control is a row of its own. */
+  .row.det.hue > .cats,
+  .row.det.vals > .cats {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .row.det.acts {
+    display: flex;
+    gap: 8px;
+  }
+  .row.det.acts .btn + .btn {
+    margin-left: 0;
+  }
+}
+
+/*
+ * Touch. A control that shows on hover shows without it. Text fields use 16 px text, so that iOS does not zoom
+ * the page on focus. Hit areas are 24 px or more and do not overlap.
+ */
+@media (hover: none) {
+  .line .rm {
+    visibility: visible;
+  }
+  .strip .rmx {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) {
+  .in input,
+  .field input[type="text"],
+  .nm-in,
+  .pop select,
+  .pv-in {
+    font-size: 16px;
+  }
+  .nm-in {
+    height: 24px;
+    line-height: 20px;
+  }
+  .cname,
+  .switch-l {
+    min-height: 24px;
+  }
+  /* The × of an excluded range has a hit area of 24 × 24 px above the strip; the strip makes room for it. */
+  .strip .rmx {
+    top: -20px;
+  }
+  .strip .rmx::before {
+    inset: -6px;
+  }
+  .row.det.hue .strip {
+    margin-top: 20px;
+  }
+  /* The name shares a line with the count: the open − and + leave too little of it, so it hides until the count closes. */
+  @container editor (min-width: 620px) {
+    .count:focus-within + .cname {
+      visibility: hidden;
+    }
+  }
+  .grip::before {
+    inset: -4px -10px;
+  }
+  /* The steps of a page background: two rows of 6, so that each step is wide enough. */
+  .picker .chips {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    height: auto;
+  }
+  .picker .chips button {
+    height: 24px;
+  }
+}

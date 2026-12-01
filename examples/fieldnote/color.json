@@ -1,0 +1,37 @@
+{
+  "strict": true,
+  "distance": { "deficiencies": true, "minimum": 10 },
+  "contexts": { "light": "#fafdfd", "dark": "#101212" },
+  "categories": {
+    "background": { "range": [1, 2], "main": 1 },
+    "component": { "range": [3, 5], "main": 3 },
+    "border": { "range": [6, 8], "main": 7 },
+    "solid": { "range": [9, 10], "main": 9 },
+    "text": {
+      "range": [11, 12],
+      "main": 11,
+      "limits": [
+        { "against": "page", "min": 4.8, "model": "wcag" },
+        { "against": "background", "min": 4.8, "model": "wcag" },
+        { "against": "component", "min": 4.8, "model": "wcag" }
+      ]
+    }
+  },
+  "palettes": {
+    "brand": { "color": "#0f766e" },
+    "neutral": {
+      "hue": { "rule": "relate", "palette": "brand" },
+      "chroma": { "rule": "fix", "value": 0.012 }
+    },
+    "error": { "color": "#701a75" },
+    "warning": { "color": "#fbbf24" },
+    "success": { "color": "#10b981" },
+    "info": { "color": "#1d4ed8" },
+    "series": {
+      "count": 6,
+      "hue": { "rule": "spread" },
+      "chroma": { "rule": "spread", "range": [0.07, 0.2] },
+      "lightness": { "rule": "spread", "range": [0.35, 0.85] }
+    }
+  }
+}
