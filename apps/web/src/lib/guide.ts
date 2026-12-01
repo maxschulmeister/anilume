@@ -1,6 +1,7 @@
 import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
 import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_STEPS } from "./defaults.ts";
+import { CHART_COUNT } from "./roles.ts";
 import { MAX_JSON_LENGTH } from "./url.ts";
 
 // The guide for agents at /llms.txt. The values that come from the code (the default config, the presets,
@@ -74,7 +75,7 @@ export function guide(base: string): string {
 - Optional query parameters for both:
   - \`format\`: \`css\`, \`tailwind\`, \`shadcn\` or \`json\`. The answer is the code as text.
   - \`roles\`: the palettes of the shadcn/ui roles, for example \`primary.brand_neutral.gray_destructive.negative_charts.a.b.c.d.e\`. Give only the roles to change.
-  - \`mode\`: \`light\` (default) or \`dark\`. A problem of the other mode names its mode.
+  - \`mode\`: \`light\` (default) or \`dark\`. The checks always cover both modes. \`mode\` only sets which mode the texts name: a problem of the other mode names its mode. The link is the same for each mode.
 - \`GET ${base}/api/schema\`: the JSON Schema of the config, with each field.
 - A config has ${MAX_JSON_LENGTH} characters or fewer.
 
@@ -93,7 +94,7 @@ The answer (200):
 
 - \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. \`categories\` gives the step numbers of each category. \`light\` and \`dark\` are the sRGB hex colors of the steps in each mode: step n is item n − 1. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`categories\`.
 - \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again.
-- \`roles\`: the palettes that the shadcn/ui code uses.
+- \`roles\`: the palettes that the shadcn/ui code uses. The ${CHART_COUNT} chart roles take the palettes of a count first. With fewer than ${CHART_COUNT} of them, other color palettes (for example \`warning\`) fill the other chart roles. To choose other palettes, give \`roles\`.
 - An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 
 ## Config
@@ -116,7 +117,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
   - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
   - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`.
 - \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`. The largest count is ${MAX_COLORS}.
-- \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`.
+- \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`. It replaces the shared shape: a category that is not in it gets no steps.
 - \`"adjust": true\`: the contrast checks can also move the solid step of a given \`color\`.
 - \`"overrides": { "light": { "11": "#1a1a1a" } }\`: a color for one step, by step number.
 
@@ -126,7 +127,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - \`"categories"\` replaces all the default categories. Write all five, and change only what the user asks.
 - \`"shape"\`: the number of steps of each category for all palettes. Default: \`${json(radix12)}\`. The steps of a category spread over its range. The app shows 0 to ${MAX_STEPS} steps in each category.
 - \`"contexts": ${json(defaultBackgrounds)}\`: the page color of each mode (these are the defaults). Give one or both.
-- \`"distance": { "deficiencies": true, "minimum": 10 }\`: \`deficiencies\` also compares colors with color vision deficiencies. Two palettes that are nearer than \`minimum\` (default 10) give a problem.
+- \`"distance": { "deficiencies": true, "minimum": 10 }\`: \`deficiencies\` also compares colors with color vision deficiencies. Two palettes that are nearer than \`minimum\` (default 10) give a problem. The check compares the palettes of one count with each other, and the palettes without a count with each other. It does not compare a chart color with the brand or another palette without a count.
 
 ## From words to a config
 
@@ -149,11 +150,11 @@ Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) 
 
 - "Adjust color" or "Adjust step" changes colors. Use it.
 - "Accept ..." lowers a contrast target or the minimum distance. Ask the user first, or tell the user which problems stay.
-- "Looks like brand.": two palettes are too similar. Change a hue or a range, or use the fix.
+- "Looks like brand.": two palettes are too similar. Change a hue or a range, or use the fix. "Adjust color" can change a \`color\` that the user gave: ask the user first, or change the other palette.
 
 ## Link
 
-- Give the user the \`link\` of the answer: \`${base}/?c=v1.<compressed config>\`. Add nothing to it.
+- Give the user the \`link\` of the answer: \`${base}/?c=v1.<compressed config>\`. Add nothing to it. It has the address that you used for the API. If the user opens the app at another address, use that address in the link.
 - Without the API: \`${base}/?config=<URL-encoded JSON>\`. The app checks the config, shows an error notice for a bad one, and then changes the link to the \`?c=\` format.
 - \`&r=<roles>\` keeps the shadcn/ui roles, in the format of the \`roles\` parameter.
 
