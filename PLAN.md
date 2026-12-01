@@ -150,6 +150,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The screen was made for 1440 px: below 1100 px the panel covered columns, and below 900 px the page scrolled sideways (finding 5 of the UX audit). The owner's decision: the screen must work from 320 px. The screen at 1200 px and wider does not change.
 - Check: tests for the panel width and the panel buttons; browser checks at 320 to 1440 px and at 200 % zoom (no sideways scroll in each state, the app bar, the column edges, popovers and menus in the window); a run by touch and a run by keyboard at 390 px; the phase 14 scripts at 1440 px; a pixel compare with phase 14 at 1200, 1280 and 1440 px.
 
+### Phase 16: a local agent makes palettes with the app
+
+- The owner: "I just want to point my local agent to localhost and have him create palettes with this tool from what I describe to him." An agent that gets only the address finds a guide, makes a config, checks it with a local API, and gives the owner a link that opens the app with the config.
+- Check: tests for the request function, the guide and the link reader; curl on the dev server and the preview server; an agent test of three descriptions, from `curl /` only, with each link in Chromium.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -171,6 +176,20 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+
+## Facts from phase 16
+
+- **Guide** at `/llms.txt` (`src/lib/guide.ts`), plain text Markdown, 125 lines. The server makes it for each request: the address comes from the Host header; the default config, the status presets, the default categories and shape, the hue names of the app, the size limit and the step limit come from the code. It has the steps, the API, the config, "From words to a config", the problems, the link, the code and three examples. A test runs each example through the API (no problems) and compares the default config and the hue names.
+- **API** (`src/lib/api.ts`): `respond(method, url, body, host)` gives `{ status, type, body }`, or undefined for a path that is not for the API. A Vite plugin in `vite.config.ts` (`configureServer` and `configurePreviewServer`) sends `/llms.txt` and `/api/…` to it. No new server and no new dependency. The engine runs in Node, in the process of the server.
+  - `GET /api/theme?config=<URL-encoded JSON>` and `POST /api/theme` (the config is the body). Query: `format` (css, tailwind, shadcn, json: the export of the app, as text), `roles` (the `r` format of the app), `mode` (the mode of the problem text). `GET /api/schema`: `configSchema`.
+  - 200: `{ ok, link, palettes, problems, roles }`. `link` is `http://<host>/?c=v1.…` (and `&r=`). `palettes`: name, source, and each step with its number, category and sRGB hex in light and dark. `problems`: `problemsOf` of the app as a list, with the label and the patches of each fix. `roles`: the palettes of the shadcn/ui roles (`selectRoles`).
+  - 400 `{ ok: false, message }`: no config, bad JSON (a GET adds that a `#` must be encoded), a `ConfigError`, a category that the app cannot use, an engine error (the message of the worker), an unknown format or mode, a shadcn/ui export without its palettes. 413 for a config longer than 20000 characters (a POST body stops at the limit). 404 for another `/api/` path, 405 for another method.
+  - Time on the dev server: about 0.5 s for the default config, 0.03 to 0.07 s for two or three palettes. The server waits during a calculation.
+- **Link** `?config=<URL-encoded JSON>` (`readConfigJson` in `src/lib/url.ts`): the checks of `?c=`, and the same notice for a bad config. After the load, the app writes `?c=` and removes `config`. It goes before `c` when both are there.
+- **Page.** `index.html` has `<link rel="help" type="text/plain" href="/llms.txt">` and a `<noscript>` line for agents. With JavaScript the screen does not change.
+- **Agent test** (from `curl http://localhost:5187/` only, then the guide): (1) "Brand #0f766e (teal). A gray that is a little warm. Status colors. Five chart colors without green.": brand `color`, a gray with hue 70 and chroma 0.008, the classic status colors, 5 chart colors. The first try excluded green as `[120, 165]` and got the green `#35a77f` (hue 165.5, the end of the range); with `[110, 175]` the chart colors are `#65d2be #3082f7 #ce44ad #f76920 #ffde00`. No problems. (2) "Dark-first SaaS app, brand purple around hue 300, page #0b0b0f in dark mode, text with APCA 75 on the page.": hue 300 (`#8551cc`), a tinted gray, the status colors, `contexts.dark`, the five categories with an APCA 75 limit on text, checked with `mode=dark`. No problems; the engine moved the text steps to Lc 75 or more. (3) "Only a brand #e11d48 and a neutral, 3 steps of background, no other colors.": two palettes, the shape with `background: 3` (13 steps; the solid steps are 10 and 11). No problems; `format=shadcn` gives a message, because shadcn/ui needs a negative and 5 chart colors. Each link opened in Chromium (dev and production build, light; the second also dark): the table has the same hex values as the API, no notice, no problem rows, no console errors.
+- **Guide changes from the agent test:** an excluded range about 10° wider than the hue name; `mode=dark` for a dark-first theme, and the mode is not in the link; without "only", add a gray and status colors; without the palettes for shadcn/ui, give css or tailwind.
+- **Known limits.** Node refuses a request head longer than 16 KB with 431 and no body, so a long GET config gets no JSON message; the guide says to use POST. The API and the guide are only in the dev server and the preview server: a static host of `dist` has neither. The link uses `http`. The mode of the app is not in the link.
 
 ## Facts from phase 15
 
