@@ -2,7 +2,7 @@ import { categorical, configSchema, definePalette, neutral, semantics, toCss, to
 import { describe, expect, test } from "vitest";
 import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond } from "../src/lib/api.ts";
-import { defaultConfig } from "../src/lib/defaults.ts";
+import { defaultConfig, MAX_COLORS } from "../src/lib/defaults.ts";
 import { exportRoles, selectRoles } from "../src/lib/roles.ts";
 import { problemsOf } from "../src/lib/table.ts";
 import { decodeConfig, decodeRoles, readConfigJson } from "../src/lib/url.ts";
@@ -179,6 +179,16 @@ describe("errors", () => {
     expect(answer.status).toBe(400);
     expect(json(answer)).toEqual(message);
     expect(get(`/api/theme?config=${encodeURIComponent(long)}`)).toEqual(answer);
+  });
+
+  test("a count above the limit of the app: 400 with the limit, and the engine does not run", () => {
+    const answer = theme({ palettes: { brand: { color: "#3d63dd" }, chart: categorical(MAX_COLORS + 1) } });
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({ ok: false, message: `The count of "chart" is ${MAX_COLORS + 1}. Use a count of ${MAX_COLORS} or less.` });
+  });
+
+  test("a count at the limit of the app is good", () => {
+    expect(theme({ palettes: { chart: categorical(MAX_COLORS) } }).status).toBe(200);
   });
 
   test("another method: 405", () => {

@@ -18,5 +18,8 @@ export const defaultBackgrounds = { light: "#ffffff", dark: "#111111" } as const
 /** The number of steps on the ladder of the Radix base. */
 export const LADDER_STEPS = 12;
 
+/** The most palettes that a count can make in the app and in the API. The engine takes longer for each one. */
+export const MAX_COLORS = 12;
+
 /** The most steps that a category can have in the app. */
 export const MAX_STEPS = 6;

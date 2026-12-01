@@ -1,6 +1,6 @@
 import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
-import { defaultConfig, MAX_STEPS } from "./defaults.ts";
+import { defaultConfig, MAX_COLORS, MAX_STEPS } from "./defaults.ts";
 import { MAX_JSON_LENGTH } from "./url.ts";
 
 // The guide for agents at /llms.txt. The values that come from the code (the default config, the presets,
@@ -108,7 +108,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
   - \`{ "rule": "fix", "value": 145 }\`: this value.
   - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
   - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`. The ends of an excluded range can be used, so make it a little wider.
-- \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`.
+- \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`. The largest count is ${MAX_COLORS}.
 - \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`.
 - \`"adjust": true\`: the contrast checks can also move the solid step of a given \`color\`.
 - \`"overrides": { "light": { "11": "#1a1a1a" } }\`: a color for one step, by step number.

@@ -1,6 +1,7 @@
 import { configSchema, type Config, type Mode, type PaletteResult } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
+import { MAX_COLORS } from "./defaults.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
 import { problemsOf } from "./table.ts";
@@ -51,6 +52,9 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   const read = readConfigJson(text);
   if (!read.ok) return fail(400, isGet && read.message.startsWith("The config is not valid JSON") ? read.message + ENCODE_HINT : read.message);
   const config = read.config;
+  // The engine runs in the process of the server: a large count stops the server for a long time.
+  const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
+  if (many) return fail(400, `The count of "${many[0]}" is ${many[1].count}. Use a count of ${MAX_COLORS} or less.`);
   // The same run as in the worker of the app: an engine error becomes a message.
   const run = handleRequest({ id: 0, config });
   if (!run.ok) return fail(400, run.error);

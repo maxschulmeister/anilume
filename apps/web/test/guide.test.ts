@@ -1,7 +1,7 @@
 import { semantics } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { respond } from "../src/lib/api.ts";
-import { defaultConfig } from "../src/lib/defaults.ts";
+import { defaultConfig, MAX_COLORS } from "../src/lib/defaults.ts";
 import { examples } from "../src/lib/guide.ts";
 
 const HOST = "127.0.0.1:5188";
@@ -27,6 +27,10 @@ test("the guide has the default config of the app and the ranges of the status p
   expect(blocks[0]).toEqual(defaultConfig);
   for (const set of [semantics.classic(), semantics.withoutRedGreen()])
     for (const [name, palette] of Object.entries(set)) expect(text).toContain(`${name} ${JSON.stringify((palette.hue as { range: unknown }).range)}`);
+});
+
+test("the guide has the limits of the app", () => {
+  expect(text).toContain(`The largest count is ${MAX_COLORS}.`);
 });
 
 test("the guide has the hue names of the app", () => {

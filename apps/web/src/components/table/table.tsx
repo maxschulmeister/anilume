@@ -7,7 +7,7 @@ import { CategoryHead } from "@/components/table/category-head";
 import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
 import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
-import { MAX_STEPS } from "@/lib/defaults";
+import { MAX_COLORS, MAX_STEPS } from "@/lib/defaults";
 import { hasWidth } from "@/lib/hue";
 import {
   addCategory,
@@ -33,7 +33,6 @@ import { renameRoles } from "@/lib/roles";
 import { solidOf } from "@/lib/oklch";
 import { columnsOf, hexOf, linesOf, problemsOf, type Cell, type Column, type Line, type Problem } from "@/lib/table";
 
-const MAX_COLORS = 12;
 /** The focus target "+ Color". */
 const ADD = "+";
 
