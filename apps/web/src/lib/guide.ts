@@ -26,7 +26,7 @@ export const examples: readonly { readonly words: string; readonly config: unkno
         brand: { color: "#ea580c" },
         neutral: pure,
         ...semantics.classic(),
-        chart: { ...categorical(6), hue: { rule: "spread", exclude: [hueRange("red")] } },
+        chart: { ...categorical(6), hue: { rule: "spread", exclude: [[355, 50]] } },
       },
     },
   },
@@ -130,11 +130,11 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - "Status colors": ${ranges(semantics.classic())}. Each one: \`{ "hue": { "rule": "spread", "range": [...] } }\`.
 - "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`.
 - "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": { "rule": "spread", "range": [0.5, 0.85] }\`.
-- "Without red", "no green": add the range of the name to \`exclude\` of the hue. The hue names (the app uses the same): ${hues}.
-- "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": the user selects Dark in the app. The link does not keep the mode.
+- "Without red", "no green": add the range of the name to \`exclude\` of the hue, about 10° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": [[110, 175]]\`. The hue names (the app uses the same): ${hues}.
+- "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": check with \`&mode=dark\`, and tell the user to select Dark in the app. The link does not keep the mode.
 - "Text with APCA 75 on the page": the five categories, with \`"limits": [{ "against": "page", "min": 75, "model": "apca" }]\` on \`text\`. "AAA": \`"min": 7\`.
 - "3 steps of background": \`"shape"\` with \`"background": 3\` and the other default numbers.
-- "No other colors": only the palettes that the user names.
+- "No other colors": only the palettes that the user names. When the user does not say "only", an app theme usually needs a brand, a gray and status colors: add them.
 
 ## Problems
 
@@ -154,7 +154,7 @@ Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) 
 
 - \`format=css\`: CSS variables, \`--brand-1\` to \`--brand-12\` and alpha colors \`--brand-a1\`. Light on \`:root\`, dark on \`.dark\`.
 - \`format=tailwind\`: the CSS and Tailwind v4 colors (\`bg-brand-9\`). Put it after \`@import "tailwindcss";\`.
-- \`format=shadcn\`: the shadcn/ui color variables. They replace the colors in \`globals.css\`. They need a gray, a negative (destructive) and 5 chart palettes, or the \`roles\` parameter.
+- \`format=shadcn\`: the shadcn/ui color variables. They replace the colors in \`globals.css\`. They need a gray, a negative (destructive) and 5 chart palettes, or the \`roles\` parameter. Without them, give \`css\` or \`tailwind\`.
 - \`format=json\`: the config.
 
 ## Examples
