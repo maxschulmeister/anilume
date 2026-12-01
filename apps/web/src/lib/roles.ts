@@ -1,4 +1,18 @@
-import { contrast, radixCategories, type Gamut, type Mode, type Palette, type PaletteResult, type ShadcnRoles, type Step } from "@color/engine";
+import {
+  contrast,
+  radixCategories,
+  toCss,
+  toJson,
+  toShadcn,
+  toTailwind,
+  type Config,
+  type Gamut,
+  type Mode,
+  type Palette,
+  type PaletteResult,
+  type ShadcnRoles,
+  type Step,
+} from "@color/engine";
 import Color from "colorjs.io";
 
 // The preview and the shadcn/ui export need to know which palette does which job.
@@ -67,6 +81,24 @@ export function exportRoles(selection: RoleSelection): ShadcnRoles {
     ...(selection.destructive && { destructive: selection.destructive.name }),
     charts: selection.charts.map((p) => p.name),
   };
+}
+
+/** The formats of Export and of the API. */
+export const exportFormats = [
+  { id: "css", label: "CSS", file: "colors.css", type: "text/css" },
+  { id: "tailwind", label: "Tailwind", file: "tailwind-colors.css", type: "text/css" },
+  { id: "shadcn", label: "shadcn/ui", file: "shadcn-theme.css", type: "text/css" },
+  { id: "json", label: "JSON", file: "color.json", type: "application/json" },
+] as const;
+
+export type ExportFormat = (typeof exportFormats)[number]["id"];
+
+/** The code of a theme in a format. `config` is the config of `result`. Throws the error of `toShadcn` when a role has no palette. */
+export function exportCode(format: ExportFormat, config: Config, result: PaletteResult, roles: ShadcnRoles): string {
+  if (format === "css") return toCss(result);
+  if (format === "tailwind") return toTailwind(result);
+  if (format === "shadcn") return toShadcn(result, exportRoles(selectRoles(result, roles)));
+  return toJson(config);
 }
 
 /** Sets the palette of a role. A choice that is the default is not kept, so the link stays short. */

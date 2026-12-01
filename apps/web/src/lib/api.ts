@@ -1,8 +1,8 @@
-import { configSchema, toCss, toJson, toShadcn, toTailwind, type Config, type Mode, type PaletteResult } from "@color/engine";
+import { configSchema, type Config, type Mode, type PaletteResult } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
 import { guide } from "./guide.ts";
-import { exportRoles, selectRoles } from "./roles.ts";
+import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
 import { problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, MAX_JSON_LENGTH, readConfigJson } from "./url.ts";
 
@@ -19,7 +19,6 @@ export interface Answer {
 }
 
 const JSON_TYPE = "application/json; charset=utf-8";
-const CSS_TYPE = "text/css; charset=utf-8";
 const PATHS = "Use GET /llms.txt (the guide), GET /api/schema, GET /api/theme?config=<URL-encoded JSON> or POST /api/theme.";
 
 const answer = (status: number, value: unknown): Answer => ({ status, type: JSON_TYPE, body: JSON.stringify(value) });
@@ -45,8 +44,9 @@ const ENCODE_HINT = " Encode the config with encodeURIComponent: a # or & that i
 function theme(text: string | null, query: URLSearchParams, host: string, isGet: boolean): Answer {
   if (text === null || text === "") return fail(400, isGet ? "Give the config in the config parameter: /api/theme?config=<URL-encoded JSON>." : "Send the config as JSON in the body.");
   if (text.length > MAX_JSON_LENGTH) return fail(413, `The config is too long. Use ${MAX_JSON_LENGTH} characters or fewer.`);
-  const format = query.get("format") ?? undefined;
-  if (format !== undefined && !["css", "tailwind", "shadcn", "json"].includes(format)) return fail(400, "Use format=css, tailwind, shadcn or json.");
+  const formatId = query.get("format");
+  const format = exportFormats.find((f) => f.id === formatId);
+  if (formatId !== null && !format) return fail(400, `Use format=${exportFormats.map((f) => f.id).join(", ").replace(/, (?=[^,]*$)/, " or ")}.`);
   const mode = query.get("mode") ?? "light";
   if (mode !== "light" && mode !== "dark") return fail(400, "Use mode=light or dark.");
   const read = readConfigJson(text);
@@ -57,13 +57,9 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   if (!run.ok) return fail(400, run.error);
   const result = run.result;
   const roles = decodeRoles(query.get("roles") ?? undefined);
-  const chosen = exportRoles(selectRoles(result, roles));
-  if (format === "json") return { status: 200, type: JSON_TYPE, body: toJson(config) };
-  if (format === "css") return { status: 200, type: CSS_TYPE, body: toCss(result) };
-  if (format === "tailwind") return { status: 200, type: CSS_TYPE, body: toTailwind(result) };
-  if (format === "shadcn") {
+  if (format) {
     try {
-      return { status: 200, type: CSS_TYPE, body: toShadcn(result, chosen) };
+      return { status: 200, type: `${format.type}; charset=utf-8`, body: exportCode(format.id, config, result, roles) };
     } catch (error) {
       return fail(400, (error as Error).message);
     }
@@ -72,7 +68,7 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   link.searchParams.set("c", encodeConfig(config));
   const r = encodeRoles(roles);
   if (r !== undefined) link.searchParams.set("r", r);
-  return answer(200, { ok: true, link: link.href, palettes: palettesOf(result), problems: problemsList(config, result, mode), roles: chosen });
+  return answer(200, { ok: true, link: link.href, palettes: palettesOf(result), problems: problemsList(config, result, mode), roles: exportRoles(selectRoles(result, roles)) });
 }
 
 /**
