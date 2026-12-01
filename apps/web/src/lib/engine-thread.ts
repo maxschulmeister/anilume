@@ -10,7 +10,8 @@ export const TIME_LIMIT_MS = 10_000;
 
 /**
  * The most requests in the queue of the engine thread, with the one that runs. Each run has its own time limit
- * (a config must not fail because of the config before it), so a request waits 30 s or less before its run.
+ * (a config must not fail because of the config before it), so a request waits about 30 s or less before its run:
+ * 3 runs, and the start of a new thread after each run that the limit stopped.
  */
 export const QUEUE_LIMIT = 4;
 
