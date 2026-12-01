@@ -279,6 +279,14 @@ describe("errors", () => {
     expect(json(answer)).toEqual({ ok: false, message: 'The shadcn theme needs 5 chart palettes and has 0. Add a palette with "count": 5, or name 5 palettes in roles=charts.a.b.c.d.e.' });
   });
 
+  test.each([
+    ["neutral", { palettes: { brand: { color: "#3d63dd" }, negative: semantics.classic().negative, chart: categorical(5) } }, `The shadcn theme needs a neutral palette. Add a gray palette, for example "neutral": ${JSON.stringify(neutral.tinted("brand"))}, or use roles=neutral.<name>.`],
+    ["destructive", { palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand"), chart: categorical(5) } }, "The shadcn theme needs a destructive palette. Add a palette named destructive, negative, danger, error, or use roles=destructive.<name>."],
+    ["primary", { palettes: { neutral: neutral.pure(), destructive: { color: "#e5484d" }, chart: categorical(5) } }, "The shadcn theme needs a primary palette. Add a color palette, or use roles=primary.<name>."],
+  ])("the shadcn/ui export without a %s palette: a message for JSON", async (_, config, message) => {
+    expect(json(await theme(config, "&format=shadcn"))).toEqual({ ok: false, message });
+  });
+
   test("a count at the limit of the app is good", async () => {
     expect((await theme({ palettes: { chart: categorical(MAX_COLORS) } })).status).toBe(200);
   });

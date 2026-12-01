@@ -1,4 +1,4 @@
-import { applyFix, configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
+import { applyFix, configSchema, neutral, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import type { EngineRequest, EngineResponse } from "./engine-protocol.ts";
 import { TIME_LIMIT_MS, type Outcome } from "./engine-thread.ts";
@@ -93,6 +93,12 @@ function forJson(message: string): string {
   if (color) return `"${color[1]}" is not a color. Use a CSS color, for example #0f766e.`;
   const charts = /^(The shadcn theme needs 5 chart palettes and has \d+): add categorical\(5\), or name 5 in the roles$/.exec(message);
   if (charts) return `${charts[1]}. Add a palette with "count": 5, or name 5 palettes in roles=charts.a.b.c.d.e.`;
+  const role = /^(The shadcn theme needs a (\w+) palette): (.+), or name one in the roles$/.exec(message);
+  if (role) {
+    const [, needs, name, hint] = role;
+    const add = name === "neutral" ? `add a gray palette, for example "neutral": ${JSON.stringify(neutral.tinted("brand"))}` : hint!;
+    return `${needs}. ${add[0]!.toUpperCase()}${add.slice(1)}, or use roles=${name}.<name>.`;
+  }
   return message;
 }
 
