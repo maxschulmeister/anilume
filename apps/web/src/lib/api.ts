@@ -142,7 +142,7 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
   // that its choice did not apply. The same list as the app: `rolePalettes`.
   const names = rolePalettes(result).map((palette) => palette.name);
   const unknown = [...singleRoles.map((role) => roles[role]), ...(roles.charts ?? [])].find((name) => name !== undefined && !names.includes(name));
-  if (unknown) return fail(400, `The roles name "${unknown}", but the theme has no such palette. Use ${orList(names)}.`);
+  if (unknown) return fail(400, `The roles name "${unknown}", but the theme has no palette "${unknown}" with steps. Use ${orList(names)}.`);
   if (format) {
     try {
       return { status: 200, type: `${format.type}; charset=utf-8`, body: exportCode(format.id, config, result, roles) };

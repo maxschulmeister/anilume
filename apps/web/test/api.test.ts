@@ -271,7 +271,7 @@ describe("errors", () => {
   test("a role with a palette that is not there: 400 with the names of the palettes", async () => {
     const answer = await theme(small, "&roles=primary.zzz");
     expect(answer.status).toBe(400);
-    expect(json(answer)).toEqual({ ok: false, message: 'The roles name "zzz", but the theme has no such palette. Use brand, neutral, negative, chart-1, chart-2, chart-3, chart-4 or chart-5.' });
+    expect(json(answer)).toEqual({ ok: false, message: 'The roles name "zzz", but the theme has no palette "zzz" with steps. Use brand, neutral, negative, chart-1, chart-2, chart-3, chart-4 or chart-5.' });
   });
 
   test("the shadcn/ui export without 5 chart palettes: a message for JSON", async () => {
@@ -300,8 +300,13 @@ describe("errors", () => {
     const empty = { color: "#e5484d", shape: { background: 0, component: 0, border: 0, solid: 0, text: 0 } };
     const answer = await theme({ ...small, palettes: { ...small.palettes, empty } }, "&roles=primary.empty");
     expect(answer.status).toBe(400);
-    expect(json(answer).message).toMatch(/^The roles name "empty", but the theme has no such palette\. Use brand, /);
+    expect(json(answer).message).toMatch(/^The roles name "empty", but the theme has no palette "empty" with steps\. Use brand, /);
     expect(json(answer).message).not.toContain("empty,");
+  });
+
+  test("a thread that fails: respond rejects, and the plugin gives a JSON 500 (vite.config.ts)", async () => {
+    const broken: Run = () => Promise.reject(new Error("The engine thread stopped."));
+    await expect(theme(small, "", broken)).rejects.toThrow("The engine thread stopped.");
   });
 
   test("a count at the limit of the app is good", async () => {
