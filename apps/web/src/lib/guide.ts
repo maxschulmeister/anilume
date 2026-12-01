@@ -1,6 +1,6 @@
 import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
-import { defaultConfig, MAX_COLORS, MAX_STEPS } from "./defaults.ts";
+import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_STEPS } from "./defaults.ts";
 import { MAX_JSON_LENGTH } from "./url.ts";
 
 // The guide for agents at /llms.txt. The values that come from the code (the default config, the presets,
@@ -16,6 +16,9 @@ const ranges = (set: Record<string, { hue?: unknown }>) =>
 const pure = neutral.pure();
 const tinted = neutral.tinted("brand");
 const charts = categorical(5);
+/** How much wider than the range of a hue name an excluded range is, on each side. */
+const WIDER = 10;
+const green = hueRange("green")!;
 
 /** Complete example configs. Each one gives no problems. */
 export const examples: readonly { readonly words: string; readonly config: unknown }[] = [
@@ -111,7 +114,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - \`"hue"\`, \`"chroma"\`, \`"lightness"\`: a rule for each one. Without a rule, the engine uses the natural chroma and lightness of the hue.
   - \`{ "rule": "fix", "value": 145 }\`: this value.
   - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
-  - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`. The ends of an excluded range can be used, so make it a little wider.
+  - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`.
 - \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`. The largest count is ${MAX_COLORS}.
 - \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`.
 - \`"adjust": true\`: the contrast checks can also move the solid step of a given \`color\`.
@@ -119,10 +122,10 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 
 ### Categories, shape and page
 
-- The default categories, on a ladder of 12 steps: \`${json(radixCategories)}\`. A \`limit\` is \`{ "against": "page" or a category, "min": 4.5, "model": "wcag" or "apca" }\` (\`model\` default: wcag). The engine moves a step until it passes its limits.
+- The default categories, on a ladder of ${LADDER_STEPS} steps: \`${json(radixCategories)}\`. A \`limit\` is \`{ "against": "page" or a category, "min": 4.5, "model": "wcag" or "apca" }\` (\`model\` default: wcag). The engine moves a step until it passes its limits.
 - \`"categories"\` replaces all the default categories. Write all five, and change only what the user asks.
 - \`"shape"\`: the number of steps of each category for all palettes. Default: \`${json(radix12)}\`. The steps of a category spread over its range. The app shows 0 to ${MAX_STEPS} steps in each category.
-- \`"contexts": { "light": "#ffffff", "dark": "#111111" }\`: the page color of each mode (these are the defaults). Give one or both.
+- \`"contexts": ${json(defaultBackgrounds)}\`: the page color of each mode (these are the defaults). Give one or both.
 - \`"distance": { "deficiencies": true, "minimum": 10 }\`: \`deficiencies\` also compares colors with color vision deficiencies. Two palettes that are nearer than \`minimum\` (default 10) give a problem.
 
 ## From words to a config
@@ -133,8 +136,8 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - "A warm gray": a small chroma and a warm hue, \`{ "hue": { "rule": "fix", "value": 70 }, "chroma": { "rule": "fix", "value": 0.01 } }\`. "A cool gray": hue 250. "A gray like the brand, but warmer": \`"hue": { "rule": "relate", "palette": "brand", "offset": <degrees toward 70> }\` and a small chroma.
 - "Status colors": ${ranges(semantics.classic())}. Each one: \`{ "hue": { "rule": "spread", "range": [...] } }\`.
 - "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`.
-- "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": { "rule": "spread", "range": [0.5, 0.85] }\`.
-- "Without red", "no green": add the range of the name to \`exclude\` of the hue, about 10° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": [[110, 175]]\`. The hue names (the app uses the same): ${hues}.
+- "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": ${json(categorical(9).lightness)}\`.
+- "Without red", "no green": add the range of the name to \`exclude\` of the hue, about ${WIDER}° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": ${json([[green[0] - WIDER, green[1] + WIDER]])}\`. The hue names (the app uses the same): ${hues}.
 - "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": check with \`&mode=dark\`, and tell the user to select Dark in the app. The link does not keep the mode.
 - "Text with APCA 75 on the page": the five categories, with \`"limits": [{ "against": "page", "min": 75, "model": "apca" }]\` on \`text\`. "AAA": \`"min": 7\`.
 - "3 steps of background": \`"shape"\` with \`"background": 3\` and the other default numbers.

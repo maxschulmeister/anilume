@@ -1,7 +1,7 @@
-import { semantics } from "@color/engine";
+import { categorical, semantics } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { respond } from "../src/lib/api.ts";
-import { defaultConfig, MAX_COLORS } from "../src/lib/defaults.ts";
+import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS } from "../src/lib/defaults.ts";
 import { examples } from "../src/lib/guide.ts";
 
 const HOST = "127.0.0.1:5188";
@@ -29,8 +29,16 @@ test("the guide has the default config of the app and the ranges of the status p
     for (const [name, palette] of Object.entries(set)) expect(text).toContain(`${name} ${JSON.stringify((palette.hue as { range: unknown }).range)}`);
 });
 
-test("the guide has the limits of the app", () => {
+test("the guide has the limits and the defaults of the app", () => {
   expect(text).toContain(`The largest count is ${MAX_COLORS}.`);
+  expect(text).toContain(`a ladder of ${LADDER_STEPS} steps`);
+  expect(text).toContain(`"contexts": ${JSON.stringify(defaultBackgrounds)}`);
+  expect(text).toContain(`"lightness": ${JSON.stringify(categorical(9).lightness)}`);
+  expect(text).toContain('"no green": `"exclude": [[110,175]]`');
+});
+
+test("the guide says once that the ends of an excluded range can be used", () => {
+  expect(text.match(/ends of an excluded range/g)).toHaveLength(1);
 });
 
 test("the guide has the hue names of the app", () => {
