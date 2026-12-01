@@ -1,11 +1,13 @@
 import { categorical, semantics } from "@color/engine";
 import { describe, expect, test } from "vitest";
-import { respond } from "../src/lib/api.ts";
+import { respond, type Run } from "../src/lib/api.ts";
 import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS } from "../src/lib/defaults.ts";
+import { handleRequest } from "../src/lib/engine-protocol.ts";
 import { examples } from "../src/lib/guide.ts";
 
 const HOST = "127.0.0.1:5188";
-const answer = respond("GET", "/llms.txt", undefined, HOST)!;
+const here: Run = async (request) => ({ kind: "done", value: handleRequest(request) });
+const answer = (await respond("GET", "/llms.txt", undefined, HOST, here))!;
 const text = answer.body;
 const blocks = [...text.matchAll(/```json\n(.*)\n```/g)].map((match) => JSON.parse(match[1]!));
 
@@ -50,8 +52,8 @@ describe("each example of the guide", () => {
     expect(blocks.slice(1)).toEqual(examples.map((e) => e.config));
   });
 
-  test.each(examples.map((e) => [e.words, e.config] as const))("%s: the API gives no problems", (_, config) => {
-    const body = JSON.parse(respond("POST", "/api/theme", JSON.stringify(config), HOST)!.body);
+  test.each(examples.map((e) => [e.words, e.config] as const))("%s: the API gives no problems", async (_, config) => {
+    const body = JSON.parse((await respond("POST", "/api/theme", JSON.stringify(config), HOST, here))!.body);
     expect(body).toMatchObject({ ok: true, problems: [] });
   });
 });

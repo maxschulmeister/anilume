@@ -1,7 +1,8 @@
 import { applyFix, configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
-import { handleRequest } from "./engine-protocol.ts";
-import { LADDER_STEPS, MAX_COLORS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
+import type { EngineRequest, EngineResponse } from "./engine-protocol.ts";
+import { TIME_LIMIT_MS, type Outcome } from "./engine-thread.ts";
+import { LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
 import { round } from "./oklch.ts";
@@ -13,6 +14,12 @@ import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts
 
 /** The longest body of a request. The plugin stops to read a body after it. */
 export { MAX_JSON_LENGTH } from "./url.ts";
+
+/**
+ * Runs the engine for a config, with `handleRequest` of the worker of the app. The servers run it in a worker thread
+ * with a time limit and a queue (engine-thread.ts), so that no config stops the server; the tests run it in their process.
+ */
+export type Run = (request: EngineRequest) => Promise<Outcome<EngineResponse>>;
 
 export interface Answer {
   readonly status: number;
@@ -60,8 +67,8 @@ function palettesOf(config: Config, result: PaletteResult) {
 }
 
 /**
- * The limits of the API. The engine runs in the process of the server: a large count, shape or number of palettes
- * stops the server (and the open app) for a long time, or for good.
+ * The cheap limits of the API. They stop a large count, shape, number of palettes or of contrast limits before
+ * the engine thread gets the config: such a config takes minutes or never ends.
  */
 function limitProblem(config: Config): string | undefined {
   const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
@@ -70,6 +77,8 @@ function limitProblem(config: Config): string | undefined {
   if (total > MAX_PALETTES) return `The config makes ${total} palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`;
   const categories = Object.keys(config.categories ?? {}).length;
   if (categories > LADDER_STEPS) return `The config has ${categories} categories. Use ${LADDER_STEPS} or fewer.`;
+  const limits = Object.entries(config.categories ?? {}).find(([, category]) => (category.limits?.length ?? 0) > MAX_LIMITS);
+  if (limits) return `Category "${limits[0]}" has ${limits[1].limits!.length} contrast limits. Use ${MAX_LIMITS} or fewer.`;
   const shapes = [["The shape", config.shape], ...Object.entries(config.palettes).map(([name, palette]) => [`The shape of "${name}"`, palette.shape])] as const;
   for (const [owner, shape] of shapes) {
     const big = Object.entries(shape ?? {}).find(([, count]) => count > MAX_STEPS);
@@ -96,7 +105,7 @@ const problemsList = (config: Config, result: PaletteResult, mode: Mode) =>
 /** A # that is not encoded starts the fragment of a link, so the server gets only a part of the config. */
 const ENCODE_HINT = " Encode the config with encodeURIComponent: a # or & that is not encoded cuts the config.";
 
-function theme(text: string | null, query: URLSearchParams, host: string, isGet: boolean): Answer {
+async function theme(text: string | null, query: URLSearchParams, host: string, isGet: boolean, runEngine: Run): Promise<Answer> {
   if (text === null || text === "") return fail(400, isGet ? "Give the config in the config parameter: /api/theme?config=<URL-encoded JSON>." : "Send the config as JSON in the body.");
   const formatId = query.get("format");
   const format = exportFormats.find((f) => f.id === formatId);
@@ -108,8 +117,11 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   const config = read.config;
   const limit = limitProblem(config);
   if (limit) return fail(400, limit);
+  const outcome = await runEngine({ id: 0, config });
+  if (outcome.kind === "time") return fail(400, `The config takes more than ${TIME_LIMIT_MS / 1000} s to calculate. Use fewer palettes, steps or contrast limits.`);
+  if (outcome.kind === "busy") return fail(503, "The server calculates other configs. Send the request again after some seconds.");
   // The same run as in the worker of the app: an engine error becomes a message.
-  const run = handleRequest({ id: 0, config });
+  const run = outcome.value;
   if (!run.ok) return fail(400, forJson(run.error));
   const result = run.result;
   const roles = decodeRoles(query.get("roles") ?? undefined);
@@ -133,9 +145,9 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
 
 /**
  * Answers a request to the API. Undefined: the path is not for the API.
- * `url` is the path and the query of the request; `host` is its Host header.
+ * `url` is the path and the query of the request; `host` is its Host header; `run` runs the engine.
  */
-export function respond(method: string, url: string, body: string | undefined, host: string): Answer | undefined {
+export async function respond(method: string, url: string, body: string | undefined, host: string, run: Run): Promise<Answer | undefined> {
   if (!isAgentPath(url)) return undefined;
   const { pathname, searchParams } = new URL(url, "http://localhost");
   if (pathname === "/llms.txt") {
@@ -144,7 +156,7 @@ export function respond(method: string, url: string, body: string | undefined, h
   }
   if (pathname === "/api/schema") return method === "GET" ? answer(200, configSchema) : fail(405, "Use GET.");
   if (pathname !== "/api/theme") return fail(404, `This path is not known. ${PATHS}`);
-  if (method === "GET") return theme(searchParams.get("config"), searchParams, host, true);
-  if (method === "POST") return theme(body ?? null, searchParams, host, false);
+  if (method === "GET") return theme(searchParams.get("config"), searchParams, host, true, run);
+  if (method === "POST") return theme(body ?? null, searchParams, host, false, run);
   return fail(405, "Use GET or POST.");
 }

@@ -3,8 +3,11 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { isAgentPath } from "./src/lib/agent-paths.ts";
+import type { EngineRequest, EngineResponse } from "./src/lib/engine-protocol.ts";
+import { createEngineThread } from "./src/lib/engine-thread.ts";
 
 /** The API module. The config does not import it: each file that the config imports restarts the dev server when it changes. */
 type Api = typeof import("./src/lib/api.ts");
@@ -23,10 +26,12 @@ async function readBody(request: IncomingMessage, limit: number): Promise<string
 
 /**
  * The guide for agents (/llms.txt) and the local API (/api/…) in the dev server and the preview server.
- * The API loads at the first request: the dev server loads it with Vite (an edit of an app file or of the engine
- * applies at the next request), the preview server with Node.
+ * The API loads at the first request: the dev server loads it with Vite (an edit of an app file applies at the next
+ * request), the preview server with Node. The engine runs in a worker thread with a time limit, so that the server
+ * stays free during a long calculation. Node loads the thread file in both servers (Node removes the types).
  */
 const agentApi = (): Plugin => {
+  const thread = createEngineThread<EngineRequest, EngineResponse>(() => new Worker(new URL("./src/lib/engine-thread.worker.ts", import.meta.url)));
   const handler =
     (load: () => Promise<Api>): Connect.NextHandleFunction =>
     (request: IncomingMessage, response: ServerResponse, next) => {
@@ -35,7 +40,7 @@ const agentApi = (): Plugin => {
       void (async () => {
         const api = await load();
         const body = request.method === "POST" ? await readBody(request, api.MAX_JSON_LENGTH) : undefined;
-        const answer = api.respond(request.method ?? "GET", url, body, request.headers.host ?? "localhost");
+        const answer = await api.respond(request.method ?? "GET", url, body, request.headers.host ?? "localhost", thread.run);
         if (!answer) return next();
         response.writeHead(answer.status, { "Content-Type": answer.type, "Cache-Control": "no-store" });
         response.end(answer.body);
@@ -43,9 +48,17 @@ const agentApi = (): Plugin => {
     };
   return {
     name: "agent-api",
-    configureServer: (server) => void server.middlewares.use(handler(() => server.ssrLoadModule(API.slice(1)) as Promise<Api>)),
-    // A URL that the bundler of the config does not follow. Node removes the types of the .ts files.
-    configurePreviewServer: (server) => void server.middlewares.use(handler(() => import(new URL(API, import.meta.url).href) as Promise<Api>)),
+    configureServer: (server) => {
+      server.httpServer?.once("close", () => void thread.close());
+      // The thread loads the engine without Vite: after an edit, the next request gets a new thread with the new code.
+      server.watcher.on("change", thread.reset);
+      server.middlewares.use(handler(() => server.ssrLoadModule(API.slice(1)) as Promise<Api>));
+    },
+    configurePreviewServer: (server) => {
+      server.httpServer.once("close", () => void thread.close());
+      // A URL that the bundler of the config does not follow. Node removes the types of the .ts files.
+      server.middlewares.use(handler(() => import(new URL(API, import.meta.url).href) as Promise<Api>));
+    },
   };
 };
 

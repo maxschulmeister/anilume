@@ -25,7 +25,10 @@ export const MAX_COLORS = 12;
 export const MAX_STEPS = 6;
 
 /**
- * The most palettes of one config in the API, after the counts. The engine runs in the process of the dev server:
- * 24 palettes take about 2 s, and the time grows faster than the number of palettes.
+ * The most palettes of one config in the API, after the counts. 24 palettes take about 2 s, or 3.6 to 4.3 s with
+ * `"distance": { "deficiencies": true }`, and the time grows faster than the number of palettes.
  */
 export const MAX_PALETTES = 24;
+
+/** The most contrast limits of a category in the API. The app shows one. Each limit makes the engine slower. */
+export const MAX_LIMITS = 4;
