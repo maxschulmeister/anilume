@@ -46,7 +46,7 @@ export function readConfigJson(text: string): Decoded {
   try {
     json = JSON.parse(text);
   } catch (error) {
-    return { ok: false, message: `The config is not valid JSON: ${(error as Error).message}` };
+    return { ok: false, message: `The config is not valid JSON: ${(error as Error).message}.` };
   }
   return checked(json);
 }
