@@ -2,7 +2,7 @@ import { applyFix, categorical, configSchema, definePalette, neutral, radixCateg
 import { describe, expect, test } from "vitest";
 import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond } from "../src/lib/api.ts";
-import { defaultConfig, MAX_COLORS } from "../src/lib/defaults.ts";
+import { defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_PALETTES, MAX_STEPS } from "../src/lib/defaults.ts";
 import { exportRoles, selectRoles } from "../src/lib/roles.ts";
 import { linesOf, problemsOf } from "../src/lib/table.ts";
 import { decodeConfig, decodeRoles, readConfigJson } from "../src/lib/url.ts";
@@ -48,10 +48,16 @@ describe("GET /api/theme", () => {
     expect(link.searchParams.has("r")).toBe(false);
   });
 
-  test("each palette has its source, the step numbers of each category, and its steps in light and dark as hex", () => {
+  test("each palette has the OKLCH values of its solid step, to change one value of a color", () => {
+    const brand = body.palettes.find((p: { name: string }) => p.name === "brand");
+    expect(brand.solid).toEqual({ l: expect.any(Number), c: expect.any(Number), h: expect.any(Number) });
+    expect(brand.solid.h).toBeCloseTo(266.8, 0);
+  });
+
+    test("each palette has its source, the step numbers of each category, and its steps in light and dark as hex", () => {
     const result = definePalette(defaultConfig);
     const brand = body.palettes[0];
-    expect(Object.keys(brand)).toEqual(["name", "source", "categories", "light", "dark", "contrast"]);
+    expect(Object.keys(brand)).toEqual(["name", "source", "solid", "categories", "light", "dark", "contrast"]);
     expect(brand.source).toBe("brand");
     expect(brand.categories).toEqual({ background: [1, 2], component: [3, 4, 5], border: [6, 7, 8], solid: [9, 10], text: [11, 12] });
     expect(brand.light).toEqual(result.palettes[0]!.scales.light!.srgb.map((s) => s.color));
@@ -211,6 +217,38 @@ describe("errors", () => {
     const answer = theme({ palettes: { brand: { color: "#3d63dd" }, chart: categorical(MAX_COLORS + 1) } });
     expect(answer.status).toBe(400);
     expect(json(answer)).toEqual({ ok: false, message: `The count of "chart" is ${MAX_COLORS + 1}. Use a count of ${MAX_COLORS} or less.` });
+  });
+
+  // The engine runs in the process of the server: these configs stopped it for seconds or for good.
+  test.each([
+    ["too many steps in a category", { shape: { background: 1_000_000_000 }, palettes: { brand: { color: "#3d63dd" } } }, `The shape gives background 1000000000 steps. Use ${MAX_STEPS} steps or fewer in a category.`],
+    ["too many steps in the shape of a palette", { palettes: { brand: { color: "#3d63dd", shape: { text: 30_000 } } } }, `The shape of "brand" gives text 30000 steps. Use ${MAX_STEPS} steps or fewer in a category.`],
+    ["too many palettes", { palettes: Object.fromEntries(Array.from({ length: MAX_PALETTES + 1 }, (_, i) => [`p${i}`, { hue: { rule: "spread" } }])) }, `The config makes ${MAX_PALETTES + 1} palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`],
+    ["too many palettes with counts", { palettes: { a: categorical(12), b: categorical(12), c: { color: "#3d63dd" } } }, `The config makes 25 palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`],
+    ["too many categories", { categories: Object.fromEntries(Array.from({ length: LADDER_STEPS + 1 }, (_, i) => [`c${i}`, { range: [1, 1], main: 1 }])), palettes: { brand: { color: "#3d63dd" } } }, `The config has ${LADDER_STEPS + 1} categories. Use ${LADDER_STEPS} or fewer.`],
+  ])("%s: 400 with the limit, and the engine does not run", (_, config, message) => {
+    const answer = theme(config);
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({ ok: false, message });
+  });
+
+  test("the limits are good", () => {
+    expect(theme({ palettes: { a: categorical(12), b: categorical(11), c: { color: "#3d63dd", shape: { text: MAX_STEPS } } } }).status).toBe(200);
+  });
+
+  test("a color that is not a color: a message with an example", () => {
+    expect(json(theme({ palettes: { brand: { color: "red-ish" } } }))).toEqual({ ok: false, message: '"red-ish" is not a color. Use a CSS color, for example #0f766e.' });
+  });
+
+  test("a role with a palette that is not there: 400 with the names of the palettes", () => {
+    const answer = theme(small, "&roles=primary.zzz");
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({ ok: false, message: 'The roles name "zzz", but the theme has no such palette. Use brand, neutral, negative, chart-1, chart-2, chart-3, chart-4 or chart-5.' });
+  });
+
+  test("the shadcn/ui export without 5 chart palettes: a message for JSON", () => {
+    const answer = theme({ palettes: { brand: { color: "#3d63dd" }, neutral: neutral.tinted("brand"), negative: semantics.classic().negative } }, "&format=shadcn");
+    expect(json(answer)).toEqual({ ok: false, message: 'The shadcn theme needs 5 chart palettes and has 0. Add a palette with "count": 5, or name 5 palettes in roles=charts.a.b.c.d.e.' });
   });
 
   test("a count at the limit of the app is good", () => {

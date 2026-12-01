@@ -23,3 +23,9 @@ export const MAX_COLORS = 12;
 
 /** The most steps that a category can have in the app. */
 export const MAX_STEPS = 6;
+
+/**
+ * The most palettes of one config in the API, after the counts. The engine runs in the process of the dev server:
+ * 24 palettes take about 2 s, and the time grows faster than the number of palettes.
+ */
+export const MAX_PALETTES = 24;

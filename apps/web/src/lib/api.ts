@@ -1,9 +1,10 @@
 import { applyFix, configSchema, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import { handleRequest } from "./engine-protocol.ts";
-import { MAX_COLORS } from "./defaults.ts";
+import { LADDER_STEPS, MAX_COLORS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, selectRoles } from "./roles.ts";
+import { round } from "./oklch.ts";
 import { columnsOf, labelOf, problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
 
@@ -44,15 +45,46 @@ function palettesOf(config: Config, result: PaletteResult) {
     const dark = palette.scales.dark?.srgb ?? [];
     const categories: Record<string, number[]> = {};
     light.forEach((step, i) => (categories[step.category] ??= []).push(i + 1));
+    const { l, c, h } = palette.solid;
     return {
       name: palette.name,
       source: palette.source,
+      // OKLCH of the main step (light mode): to change one value of a color, use these as fix rules.
+      solid: { l: round(l, 3), c: round(c, 3), h: round(h, 1) },
       categories,
       light: light.map((step) => step.color),
       dark: dark.map((step) => step.color),
       contrast: { light: contrast(light), dark: contrast(dark) },
     };
   });
+}
+
+/**
+ * The limits of the API. The engine runs in the process of the server: a large count, shape or number of palettes
+ * stops the server (and the open app) for a long time, or for good.
+ */
+function limitProblem(config: Config): string | undefined {
+  const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
+  if (many) return `The count of "${many[0]}" is ${many[1].count}. Use a count of ${MAX_COLORS} or less.`;
+  const total = Object.values(config.palettes).reduce((sum, palette) => sum + (palette.count ?? 1), 0);
+  if (total > MAX_PALETTES) return `The config makes ${total} palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`;
+  const categories = Object.keys(config.categories ?? {}).length;
+  if (categories > LADDER_STEPS) return `The config has ${categories} categories. Use ${LADDER_STEPS} or fewer.`;
+  const shapes = [["The shape", config.shape], ...Object.entries(config.palettes).map(([name, palette]) => [`The shape of "${name}"`, palette.shape])] as const;
+  for (const [owner, shape] of shapes) {
+    const big = Object.entries(shape ?? {}).find(([, count]) => count > MAX_STEPS);
+    if (big) return `${owner} gives ${big[0]} ${big[1]} steps. Use ${MAX_STEPS} steps or fewer in a category.`;
+  }
+  return undefined;
+}
+
+/** Messages of the engine that name a JavaScript function or a library, in words for a JSON config. */
+function forJson(message: string): string {
+  const color = /^Could not parse (.+) as a color/.exec(message);
+  if (color) return `"${color[1]}" is not a color. Use a CSS color, for example #0f766e.`;
+  const charts = /^(The shadcn theme needs 5 chart palettes and has \d+): add categorical\(5\), or name 5 in the roles$/.exec(message);
+  if (charts) return `${charts[1]}. Add a palette with "count": 5, or name 5 palettes in roles=charts.a.b.c.d.e.`;
+  return message;
 }
 
 /** The problems of the app, as a list. A fix has its label and the full config after the fix, as the app makes it. */
@@ -74,19 +106,22 @@ function theme(text: string | null, query: URLSearchParams, host: string, isGet:
   const read = readConfigJson(text);
   if (!read.ok) return fail(400, isGet && read.message.startsWith("The config is not valid JSON") ? read.message + ENCODE_HINT : read.message);
   const config = read.config;
-  // The engine runs in the process of the server: a large count stops the server for a long time.
-  const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
-  if (many) return fail(400, `The count of "${many[0]}" is ${many[1].count}. Use a count of ${MAX_COLORS} or less.`);
+  const limit = limitProblem(config);
+  if (limit) return fail(400, limit);
   // The same run as in the worker of the app: an engine error becomes a message.
   const run = handleRequest({ id: 0, config });
-  if (!run.ok) return fail(400, run.error);
+  if (!run.ok) return fail(400, forJson(run.error));
   const result = run.result;
   const roles = decodeRoles(query.get("roles") ?? undefined);
+  // The app uses the default for a role whose palette is not there. An agent must know that its choice did not apply.
+  const names = result.palettes.map((palette) => palette.name);
+  const unknown = [roles.primary, roles.neutral, roles.destructive, ...(roles.charts ?? [])].find((name) => name !== undefined && !names.includes(name));
+  if (unknown) return fail(400, `The roles name "${unknown}", but the theme has no such palette. Use ${names.join(", ").replace(/, (?=[^,]*$)/, " or ")}.`);
   if (format) {
     try {
       return { status: 200, type: `${format.type}; charset=utf-8`, body: exportCode(format.id, config, result, roles) };
     } catch (error) {
-      return fail(400, (error as Error).message);
+      return fail(400, forJson((error as Error).message));
     }
   }
   const link = new URL(`http://${host}/`);

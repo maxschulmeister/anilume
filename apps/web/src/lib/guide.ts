@@ -1,6 +1,6 @@
 import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
-import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_STEPS } from "./defaults.ts";
+import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { CHART_COUNT } from "./roles.ts";
 import { MAX_JSON_LENGTH } from "./url.ts";
 
@@ -77,14 +77,14 @@ export function guide(base: string): string {
   - \`roles\`: the palettes of the shadcn/ui roles, for example \`primary.brand_neutral.gray_destructive.negative_charts.a.b.c.d.e\`. Give only the roles to change.
   - \`mode\`: \`light\` (default) or \`dark\`. The checks always cover both modes. \`mode\` only sets which mode the texts name: a problem of the other mode names its mode. The link is the same for each mode.
 - \`GET ${base}/api/schema\`: the JSON Schema of the config, with each field.
-- A config has ${MAX_JSON_LENGTH} characters or fewer.
+- A config has ${MAX_JSON_LENGTH} characters or fewer, ${MAX_PALETTES} palettes or fewer (a count of n makes n palettes), and ${MAX_STEPS} steps or fewer in a category.
 
 The answer (200):
 
 \`\`\`
 { "ok": true,
   "link": "${base}/?c=v1....",
-  "palettes": [{ "name": "brand", "source": "brand",
+  "palettes": [{ "name": "brand", "source": "brand", "solid": { "l": 0.543, "c": 0.191, "h": 266.8 },
     "categories": { "background": [1, 2], ..., "solid": [9, 10], "text": [11, 12] },
     "light": ["<hex of step 1>", ...], "dark": [...],
     "contrast": { "light": { "11": "6.0", "12": "13.2" }, "dark": { "11": "9.1", "12": "14.5" } } }, ...],
@@ -93,7 +93,8 @@ The answer (200):
 \`\`\`
 
 - \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. \`categories\` gives the step numbers of each category. \`light\` and \`dark\` are the sRGB hex colors of the steps in each mode: step n is item n − 1. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`categories\`.
-- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again.
+- \`solid\`: the OKLCH values of the solid step in light mode (\`l\` 0–1, \`c\` chroma, \`h\` hue in degrees).
+- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again. The checks measure steps against the page only. Text on a solid step is not checked: on a light solid (yellow, orange, a light brand), use a dark text step, not white. The shadcn/ui code chooses the foreground of \`primary\` with the most contrast.
 - \`roles\`: the palettes that the shadcn/ui code uses. The ${CHART_COUNT} chart roles take the palettes of a count first. With fewer than ${CHART_COUNT} of them, other color palettes (for example \`warning\`) fill the other chart roles. To choose other palettes, give \`roles\`.
 - An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 
@@ -111,7 +112,7 @@ ${json(defaultConfig)}
 
 A name starts with a letter and has only letters, digits and hyphens. It becomes a CSS name: \`--brand-9\`.
 
-- \`"color": "#0f766e"\`: the solid step is this color (hue, chroma and lightness). Use it for each color that the user gives.
+- \`"color": "#0f766e"\`: the solid step is this color (hue, chroma and lightness). Use it for each color that the user gives. A palette has \`color\` or rules, not both. To change one value of a given color ("a little more blue"), replace \`color\` with three fix rules from \`solid\` of the answer, and change the one value.
 - \`"hue"\`, \`"chroma"\`, \`"lightness"\`: a rule for each one. Without a rule, the engine uses the natural chroma and lightness of the hue.
   - \`{ "rule": "fix", "value": 145 }\`: this value.
   - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
@@ -136,7 +137,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - "A gray", "neutral": \`"neutral": ${json(tinted)}\` (the brand hue, a small tint). "Pure gray": \`${json(pure)}\`.
 - "A warm gray": a small chroma and a warm hue, \`{ "hue": { "rule": "fix", "value": 70 }, "chroma": { "rule": "fix", "value": 0.01 } }\`. "A cool gray": hue 250. "A gray like the brand, but warmer": \`"hue": { "rule": "relate", "palette": "brand", "offset": <degrees toward 70> }\` and a small chroma.
 - "Status colors": ${ranges(semantics.classic())}. Each one: \`{ "hue": { "rule": "spread", "range": [...] } }\`.
-- "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`.
+- "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`. Then the error color (negative) is orange and the success color is blue: tell the user.
 - "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": ${json(categorical(9).lightness)}\`.
 - "Without red", "no green": add the range of the name to \`exclude\` of the hue, about ${WIDER}° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": ${json([[green[0] - WIDER, green[1] + WIDER]])}\`. The hue names (the app uses the same): ${hues}.
 - "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": check with \`&mode=dark\`, and tell the user to select Dark in the app. The link does not keep the mode.
@@ -148,7 +149,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 
 Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) and \`fixes\`. A fix has a \`label\` and a \`config\`: the full config after the fix, the same as the app makes it. To apply a fix, use its \`config\` as the new config and check again. Do not change the config by hand to do a fix. A fix can need one more step.
 
-- "Adjust color" or "Adjust step" changes colors. Use it.
+- "Adjust color" or "Adjust step" changes colors. Use it. On a palette with a \`color\` that the user gave, "Adjust color" moves that color: ask the user first, or tell the user the new color.
 - "Accept ..." lowers a contrast target or the minimum distance. Ask the user first, or tell the user which problems stay.
 - "Looks like brand.": two palettes are too similar. Change a hue or a range, or use the fix. "Adjust color" can change a \`color\` that the user gave: ask the user first, or change the other palette.
 
@@ -162,7 +163,7 @@ Each problem has \`palette\`, \`message\`, \`step\` (when it is about one step) 
 
 - \`format=css\`: CSS variables, \`--brand-1\` to \`--brand-12\` and alpha colors \`--brand-a1\`. Light on \`:root\`, dark on \`.dark\`.
 - \`format=tailwind\`: the CSS and Tailwind v4 colors (\`bg-brand-9\`). Put it after \`@import "tailwindcss";\`.
-- \`format=shadcn\`: the shadcn/ui color variables. They replace the colors in \`globals.css\`. They need a gray, a negative (destructive) and 5 chart palettes, or the \`roles\` parameter. Without them, give \`css\` or \`tailwind\`.
+- \`format=shadcn\`: the shadcn/ui color variables. They replace the colors in \`globals.css\`. They need a gray, a negative (destructive) and 5 other color palettes for the charts, for example \`"chart": { "count": 5, "hue": { "rule": "spread" } }\`, or the \`roles\` parameter. Without them, give \`css\` or \`tailwind\`.
 - \`format=json\`: the config.
 
 ## Examples
