@@ -1,4 +1,4 @@
-// The paths and the origin of the guide and of the local API. vite.config.ts imports this file before it loads the API.
+// The paths and the origin of the guide and of the local API. vite.config.ts and src/server/app.ts import this file before they load the API.
 // Keep it without imports: when a file that the config imports changes, the dev server restarts.
 
 /** True when the path of a request (with or without its query) is the guide (/llms.txt) or the API (/api, /api/…). */
