@@ -9,14 +9,14 @@ import { exportRoles, selectRoles } from "../src/lib/roles.ts";
 import { linesOf, problemsOf } from "../src/lib/table.ts";
 import { decodeConfig, decodeRoles, readConfigJson } from "../src/lib/url.ts";
 
-const HOST = "localhost:5187";
+const ORIGIN = "http://localhost:5187";
 /** The engine in the process of the test. The servers run it in a worker thread with a time limit (engine-thread.test.ts). */
 const here: Run = async (request) => ({ kind: "done", value: handleRequest(request) });
 /** A run that must not happen: the cheap limits stop a config before the engine. */
 const never: Run = () => {
   throw new Error("The engine must not run.");
 };
-const call = async (method: string, path: string, body?: string, run = here) => (await respond(method, path, body, HOST, run))!;
+const call = async (method: string, path: string, body?: string, run = here) => (await respond(method, path, body, ORIGIN, run))!;
 const get = (path: string, run?: Run) => call("GET", path, undefined, run);
 const theme = (config: unknown, more = "", run?: Run) => get(`/api/theme?config=${encodeURIComponent(JSON.stringify(config))}${more}`, run);
 const json = (answer: { body: string }) => JSON.parse(answer.body);
@@ -52,9 +52,14 @@ describe("GET /api/theme", () => {
     ]);
   });
 
+  test("behind a proxy with HTTPS, the link has https", async () => {
+    const answer = await respond("GET", `/api/theme?config=${encodeURIComponent(JSON.stringify(small))}`, undefined, "https://color.example.com", here);
+    expect(json(answer!).link).toMatch(/^https:\/\/color\.example\.com\/\?c=v1\./);
+  });
+
   test("the link opens the app with the config, on the host of the request", () => {
     const link = new URL(body.link);
-    expect(link.origin).toBe(`http://${HOST}`);
+    expect(link.origin).toBe(ORIGIN);
     expect(link.pathname).toBe("/");
     expect(decodeConfig(link.searchParams.get("c")!)).toEqual({ ok: true, config: defaultConfig });
     expect(link.searchParams.has("r")).toBe(false);
@@ -339,12 +344,12 @@ test("GET /api/schema gives the JSON schema of the config", async () => {
 describe("paths", () => {
   test.each(["/llms.txt", "/llms.txt?x=1", "/api", "/api/", "/api/theme?config=x", "/api/schema"])("%s is for the guide or the API", async (path) => {
     expect(isAgentPath(path)).toBe(true);
-    expect(await respond("GET", path, undefined, HOST, here)).toBeDefined();
+    expect(await respond("GET", path, undefined, ORIGIN, here)).toBeDefined();
   });
 
   test.each(["/", "/?c=v1.x", "/src/main.tsx", "/apis", "/api.ts", "/llms.txt/x", "/x/llms.txt"])("%s is not for the guide or the API", async (path) => {
     expect(isAgentPath(path)).toBe(false);
-    expect(await respond("GET", path, undefined, HOST, here)).toBeUndefined();
+    expect(await respond("GET", path, undefined, ORIGIN, here)).toBeUndefined();
   });
 
   test("the guide with a query is the guide", async () => {

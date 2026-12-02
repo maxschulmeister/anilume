@@ -155,6 +155,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The owner: "I just want to point my local agent to localhost and have him create palettes with this tool from what I describe to him." And: "the agent needs to get the palette without me opening the url." An agent that gets only the address finds a guide, makes a config, checks it with a local API, and gets the colors and the code from the API. A link that opens the app with the config is an extra.
 - Check: tests for the request function, the guide and the link reader; curl on the dev server and the preview server; an agent test of three descriptions, from `curl /` only, with each link in Chromium.
 
+### Phase 17: deploy with Dokploy, with the guide and the API
+
+- The owner: "lets merge current state into main. and let me know how i can deploy this via dokploy", and the API "on the deploy site too". A `Dockerfile` runs the Vite preview server (the API exists only in the dev and preview servers); the preview server accepts the domain from Vite's `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`; the links and the guide use https behind the proxy of Dokploy.
+- Check: tests for `originOf`; a Docker build and run with a domain in the Host header and `X-Forwarded-Proto: https`.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -176,6 +181,12 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+
+## Facts from phase 17
+
+- **Docker.** See `Dockerfile` (root) and `.dockerignore`. Bun installs and builds; Node runs `vite preview` as the user `node`; Bun is not in the final image, and it has only the production dependencies (`vite` and `@vitejs/plugin-react` are dependencies of `apps/web` now, because the preview server needs them). The image is 468 MB (was 686 MB in the first build); a running container uses about 300 MB after the first theme.
+- **Host and scheme.** The domain goes into Vite's variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`: Vite refuses another host name (403), and always accepts localhost and IP addresses. `originOf(headers)` (`src/lib/agent-paths.ts`) gives the origin of a request from the Host header and `X-Forwarded-Proto` (only http or https; the first value of a list). `respond` takes this origin in place of the host, so the link and the guide have https behind Dokploy. A false header changes only the links in the answer to the same client (`no-store`).
+- **Checked in Docker** (the domain `color.example.com`): the page via the domain and via an IP address 200; another domain 403; `/?c=…` 200; `/llms.txt` with `X-Forwarded-Proto: https` names `https://color.example.com/api/theme`; `/api/theme` gives `#ff5a1f` and an https link; `format=shadcn` 200; a heavy config 400 after 10.0 s, and during it `/llms.txt` answers in 0.012 s; the user is uid 1000; `docker stop` ends with SIGTERM (exit 143).
 
 ## Facts from phase 16
 

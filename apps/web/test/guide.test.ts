@@ -6,9 +6,9 @@ import { handleRequest } from "../src/lib/engine-protocol.ts";
 import { TIME_LIMIT_MS } from "../src/lib/engine-thread.ts";
 import { examples } from "../src/lib/guide.ts";
 
-const HOST = "127.0.0.1:5188";
+const ORIGIN = "http://127.0.0.1:5188";
 const here: Run = async (request) => ({ kind: "done", value: handleRequest(request) });
-const answer = (await respond("GET", "/llms.txt", undefined, HOST, here))!;
+const answer = (await respond("GET", "/llms.txt", undefined, ORIGIN, here))!;
 const text = answer.body;
 const blocks = [...text.matchAll(/```json\n(.*)\n```/g)].map((match) => JSON.parse(match[1]!));
 
@@ -16,9 +16,9 @@ test("GET /llms.txt gives the guide as plain text, with the address of the reque
   expect(answer.status).toBe(200);
   expect(answer.type).toBe("text/plain; charset=utf-8");
   expect(text).toMatch(/^# Anilume\n/);
-  expect(text).toContain(`GET http://${HOST}/api/theme?config=<URL-encoded JSON>`);
-  expect(text).toContain(`POST http://${HOST}/api/theme`);
-  expect(text).toContain(`GET http://${HOST}/api/schema`);
+  expect(text).toContain(`GET ${ORIGIN}/api/theme?config=<URL-encoded JSON>`);
+  expect(text).toContain(`POST ${ORIGIN}/api/theme`);
+  expect(text).toContain(`GET ${ORIGIN}/api/schema`);
   expect(text).not.toMatch(/undefined|\[object Object\]/);
 });
 
@@ -57,7 +57,7 @@ describe("each example of the guide", () => {
   });
 
   test.each(examples.map((e) => [e.words, e.config] as const))("%s: the API gives no problems", async (_, config) => {
-    const body = JSON.parse((await respond("POST", "/api/theme", JSON.stringify(config), HOST, here))!.body);
+    const body = JSON.parse((await respond("POST", "/api/theme", JSON.stringify(config), ORIGIN, here))!.body);
     expect(body).toMatchObject({ ok: true, problems: [] });
   });
 });
