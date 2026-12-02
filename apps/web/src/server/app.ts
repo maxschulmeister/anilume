@@ -51,7 +51,7 @@ export function createApp({ api, run, dist }: Options): Hono {
   const app = new Hono();
   // gzip or deflate for text of 1 KB or more. Hono's middleware has no brotli.
   app.use(compress());
-  // A dev tool on another site can call the API from the browser. The API has no cookies and no login, so each origin is safe.
+  // A dev tool on another site can call the API from the browser. The API has no cookies and no login, so it is safe to allow all origins.
   // "/api/*" also matches "/api". An OPTIONS request gets 204 here.
   app.use("/api/*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"], maxAge: 86400 }));
 

@@ -33,9 +33,10 @@ describe("the guide and the API", () => {
 
   test("GET and POST /api/theme give the palettes", async () => {
     const get = await app.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: { host: "localhost:3000" } });
-    const post = await app.request("/api/theme", { method: "POST", body: brand, headers: { host: "localhost:3000" } });
+    const post = await app.request("/api/theme", { method: "POST", body: brand, headers: { host: "localhost:3000", Origin: "http://localhost:4321" } });
     for (const response of [get, post]) {
       expect(response.status).toBe(200);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
       expect(response.headers.get("cache-control")).toBe("no-store");
       const body = await response.json();
@@ -72,8 +73,9 @@ describe("the guide and the API", () => {
     const broken: Run = () => Promise.reject(new Error("The engine thread stopped."));
     const failing = [createApp({ api, run: broken }), createApp({ api: () => Promise.reject(new Error("No module.")), run: here })];
     for (const app of failing) {
-      const response = await app.request(`/api/theme?config=${encodeURIComponent(brand)}`);
+      const response = await app.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: { Origin: "http://localhost:4321" } });
       expect(response.status).toBe(500);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
       expect(await response.json()).toEqual({ ok: false, message: expect.stringMatching(/\. Send the request again\.$/) });
@@ -122,36 +124,33 @@ describe("the API from a browser on another site (CORS)", () => {
 
   test("each answer of the API allows each origin, also an error", async () => {
     const answers = [
-      await app.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: origin }),
-      await app.request("/api/theme", { method: "POST", headers: { ...origin, "Content-Type": "application/json" }, body: brand }),
       await app.request("/api/theme?config=nojson", { headers: origin }),
+      await app.request("/api/theme", { method: "PUT", headers: origin }),
       await app.request("/api/schema", { headers: origin }),
       await app.request("/api", { headers: origin }),
     ];
-    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 400, 200, 404]);
+    expect(answers.map((answer) => answer.status)).toEqual([400, 405, 200, 404]);
     for (const answer of answers) expect(answer.headers.get("access-control-allow-origin")).toBe("*");
-    const broken = createApp({ api, run: () => Promise.reject(new Error("The engine thread stopped.")) });
-    const failed = await broken.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: origin });
-    expect(failed.status).toBe(500);
-    expect(failed.headers.get("access-control-allow-origin")).toBe("*");
   });
 
   test("the pre-check of the browser (OPTIONS) gets 204 with the methods, the header and the cache time", async () => {
-    for (const path of ["/api/theme", "/api/schema"]) {
-      const response = await app.request(path, {
-        method: "OPTIONS",
-        headers: { ...origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
-      });
-      expect(response.status).toBe(204);
-      expect(response.headers.get("access-control-allow-origin")).toBe("*");
-      expect(response.headers.get("access-control-allow-methods")).toBe("GET,POST,OPTIONS");
-      expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
-      expect(response.headers.get("access-control-max-age")).toBe("86400");
-      expect(response.headers.get("access-control-allow-credentials")).toBeNull();
-    }
+    const response = await app.request("/api/theme", {
+      method: "OPTIONS",
+      headers: { ...origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("access-control-allow-methods")).toBe("GET,POST,OPTIONS");
+    expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
+    expect(response.headers.get("access-control-max-age")).toBe("86400");
+    expect(response.headers.get("access-control-allow-credentials")).toBeNull();
   });
 
-  test("the page and the files do not get CORS headers", async () => {
-    expect((await app.request("/", { headers: origin })).headers.get("access-control-allow-origin")).toBeNull();
+  test("the page, the files and the guide do not get CORS headers", async () => {
+    const answers = [
+      ...(await Promise.all(["/", "/assets/index-Ab12Cd34.js", "/favicon.svg", "/llms.txt"].map((path) => app.request(path, { headers: origin })))),
+      await app.request("/", { method: "OPTIONS", headers: origin }),
+    ];
+    for (const answer of answers) expect(answer.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
