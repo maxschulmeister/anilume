@@ -1,6 +1,6 @@
 # @color/web
 
-The web app of the color framework. You edit a config, and you see the colors in an example interface, in light and dark mode.
+The web app of Anilume. You edit a config, and you see the colors in an example interface, in light and dark mode.
 
 ## Commands
 

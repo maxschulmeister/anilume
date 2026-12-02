@@ -1,4 +1,4 @@
-# Plan: a color framework that replaces Radix Colors
+# Plan: Anilume, a color framework that replaces Radix Colors
 
 Status: phases 0 to 9 and 11 to 13 are done. Phase 10 (a simple web app) is reverted: the owner rejected it. Phase 13 replaced the web app with the main screen that the owner approved in Figma: every row is a color. Open: the owner's real project (definition of done, item 4).
 
@@ -185,7 +185,7 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ## Open items
 
-- The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
+- The name of the product: **Anilume** (the owner's decision; the other candidate was Unspoil). From aniline, the base of the first synthetic dyes, which Otto Unverdorben first isolated (1826), and "lume" (light). The GitHub repository is `maxschulmeister/anilume`. The packages keep the scope `@color/`.
 
 ## Facts from phase 18
 
