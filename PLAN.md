@@ -165,6 +165,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The owner: "why not just connect repo in dokploy … why dockerfile?", "is vite preview production optimized? i think no.", "can we not just use hono, and expose everything as a proper api?" A Hono app serves the guide and the API in production and in the dev server, and the build in production (Vite serves the files in development). Railpack builds it from the root scripts `build` and `start`. No Dockerfile, no command and no variable in Dokploy. No OpenAPI ("i dont care").
 - Check: tests of the Hono app with `app.request()`; `bun run start` with curl; a Railpack build as Dokploy does it, and a run of the image; the dev server with an edit of the guide.
 
+### Phase 19: a contrast slider with levels in the category panel
+
+- The owner: "if a user doesnt know those values, its impossible to set them", and "user maybe dont want to exactly set it to those presets. maybe somewhere inbetween". From three mockups the owner selected 1, "Slider with levels".
+- Check: tests for the levels, value and position, the snap, the conversion between models, the keys and the text for a screen reader; drag, snap, a typed value, the model change, keys and undo in Chromium at 1440 and 320 px, light and dark; the benchmark does not change.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -186,6 +191,16 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 ## Open items
 
 - The name of the product: **Anilume** (the owner's decision; the other candidate was Unspoil). From aniline, the base of the first synthetic dyes, which Otto Unverdorben first isolated (1826), and "lume" (light). The GitHub repository is `maxschulmeister/anilume`. The packages keep the scope `@color/`.
+
+## Facts from phase 19
+
+- **Slider.** In the category panel, "Contrast target" has three rows: the model (WCAG or APCA) and the Min field; the slider (`src/components/table/contrast-slider.tsx`); "on page / on <category>" and the trash button. The popover stays 288 px wide. A category without a target shows the "Contrast target" button, as before.
+- **Levels** (`src/lib/contrast-target.ts`). WCAG: `Large` 3, `AA` 4.5, `AAA` 7; the track is a log scale from 1 to 10 (position = ln v / ln 10). APCA: `Large` 45, `Content` 60, `Body` 75; linear from 0 to 100. The labels show only the names; the label of the level that equals the value is bold. A drag or a click gives a value in steps (WCAG 0.1, APCA 1); less than 2.5 % of the width from a mark, it gives the level.
+- **Typed values.** The Min field accepts any value of 0 or more, as before. Out of the track the thumb stays at its end; the ARIA range stays the track, and `aria-valuetext` gives the value (for example "21, above AAA").
+- **Model change.** The value keeps its place between the anchors WCAG [1, 3, 4.5, 7, 10] and APCA [0, 45, 60, 75, 100]: linear between two anchors, then rounded to the step of the new model (a half step goes up: 3.75 → 52.5 → 53). Out of the track the value goes to the end of the other track (WCAG 21 → APCA 100).
+- **Keys.** Arrow keys: one step (a typed value between two steps goes to the next step). Shift with an arrow key, Page Up and Page Down: the next level or the end of the track. Home and End: the ends of the track. The keys do not take a value out of the track farther out (WCAG 21: Right stays 21, Left gives 10). `aria-valuetext`: "4.5, AA", "6.3, between AA and AAA", "21, above AAA".
+- **Drag** as on the hue strip: the slider shows its own value at once, and the config follows in a React transition; each drag has the key `target:<category>:<start time>` and is one undo step. The keys use `target:<category>` and join when they are fast. In the production build the config follows 20 to 220 ms after the pointer up; after a drag the engine needs about 1 s (the run in work, then the newest config).
+- **Checked** in Chromium (dev server): a drag to 6.3 ("between AA and AAA") moves the text steps from 6.0:1 and 5.9:1 to 6.3:1; one undo gives 4.5 again; a click near AA gives 4.5; WCAG 4.5 → APCA 60 → WCAG 4.5; a typed 21 puts the thumb at the end, and APCA gives 100; Home 0, End 100, Left 99, Shift+Left 75, Page Down 60, Up 61, Shift+Right 75, Page Up 100; the trash button removes the target and the button shows; the column edges at 1440 px do not change; at 320 px the popover is in the window and the page does not scroll sideways; no console errors.
 
 ## Facts from phase 18
 
