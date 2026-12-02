@@ -61,7 +61,7 @@ One screen. Every row is a color with constraints.
 
 ## Components
 
-The screen uses Radix primitives (popover, dropdown menu, tooltip) with the styles of `src/styles/screen.css`. The preview uses `src/styles/preview.css` with the shadcn/ui variables of your theme. The chrome is neutral: it uses only the neutral steps of the app theme. A control has a hover state and the hand cursor; a text field has the I-beam; a disabled control is dim and has the arrow. Text uses `--fg` or `--fg2` (4.5:1 or more); `--fg3` is for icons and placeholders.
+The screen uses headless primitives (popover, dropdown menu, tooltip) with the styles of `src/styles/screen.css`. The preview uses `src/styles/preview.css` with the shadcn/ui variables of your theme. The chrome is neutral: it uses only the neutral steps of the app theme. A control has a hover state and the hand cursor; a text field has the I-beam; a disabled control is dim and has the arrow. Text uses `--fg` or `--fg2` (4.5:1 or more); `--fg3` is for icons and placeholders.
 
 ## Rules for changes
 
