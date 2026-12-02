@@ -23,9 +23,9 @@ Start the app (`bun run dev`), then tell your agent: "Use http://localhost:5173 
 
 The `Dockerfile` in the root builds the app and runs the Vite preview server, with the guide (`/llms.txt`) and the API. A static host cannot answer the API.
 
-1. In Dokploy: Create Service → Application → GitHub, this repository, branch `main`.
+1. In Dokploy: Create Service → Application → GitHub (connect the GitHub provider first; for a public repository, "Git" with the URL also works), this repository, branch `main`.
 2. Build Type: Dockerfile (path `Dockerfile`, context `.`).
-3. Environment: `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your domain>`, for example `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=color.example.com` (a variable of Vite). Vite refuses requests for a host name that is not in this list (403). More domains: comma-separated; `.example.com` also accepts its subdomains.
+3. Environment: `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your domain>`, for example `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=color.example.com` (a variable of Vite). Vite refuses requests for a host name that is not in this list (403). More domains: comma-separated; `.example.com` also accepts its subdomains. If you get "Blocked request", set this variable; do not change `vite.config.ts`.
 4. Domains: your domain (a DNS A record to the server), Path `/`, Container Port `3000`, HTTPS on, Certificate Provider: Let's Encrypt. The links of the API use https behind the proxy (from `X-Forwarded-Proto`). A free generated domain of Dokploy is HTTP only, and it must also be in the variable of step 3.
 5. Deploy. Then tell an agent: "Use the color tool at https://color.example.com".
 
