@@ -116,3 +116,42 @@ describe("the files of the build", () => {
     expect(gunzipSync(Buffer.from(await response.arrayBuffer())).toString()).toBe(script);
   });
 });
+
+describe("the API from a browser on another site (CORS)", () => {
+  const origin = { Origin: "http://localhost:4321" };
+
+  test("each answer of the API allows each origin, also an error", async () => {
+    const answers = [
+      await app.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: origin }),
+      await app.request("/api/theme", { method: "POST", headers: { ...origin, "Content-Type": "application/json" }, body: brand }),
+      await app.request("/api/theme?config=nojson", { headers: origin }),
+      await app.request("/api/schema", { headers: origin }),
+      await app.request("/api", { headers: origin }),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 400, 200, 404]);
+    for (const answer of answers) expect(answer.headers.get("access-control-allow-origin")).toBe("*");
+    const broken = createApp({ api, run: () => Promise.reject(new Error("The engine thread stopped.")) });
+    const failed = await broken.request(`/api/theme?config=${encodeURIComponent(brand)}`, { headers: origin });
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  test("the pre-check of the browser (OPTIONS) gets 204 with the methods, the header and the cache time", async () => {
+    for (const path of ["/api/theme", "/api/schema"]) {
+      const response = await app.request(path, {
+        method: "OPTIONS",
+        headers: { ...origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
+      });
+      expect(response.status).toBe(204);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(response.headers.get("access-control-allow-methods")).toBe("GET,POST,OPTIONS");
+      expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
+      expect(response.headers.get("access-control-max-age")).toBe("86400");
+      expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+    }
+  });
+
+  test("the page and the files do not get CORS headers", async () => {
+    expect((await app.request("/", { headers: origin })).headers.get("access-control-allow-origin")).toBeNull();
+  });
+});

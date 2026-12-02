@@ -29,7 +29,8 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // Listen on all addresses. The default is `localhost` only, which on some systems is IPv6 only:
   // then 127.0.0.1, a forwarded port and another machine get no answer.
-  server: { host: true },
+  // No CORS of Vite: the app of src/server/app.ts gives the CORS headers of the API, the same as in production.
+  server: { host: true, cors: false },
   preview: { host: true },
   worker: { format: "es" },
   // Some tests run the engine, which is slow (about 1 s for the default colors), and the projects run in parallel.

@@ -61,3 +61,7 @@ describe("each example of the guide", () => {
     expect(body).toMatchObject({ ok: true, problems: [] });
   });
 });
+
+test("the guide says that a browser on another site can call the API", () => {
+  expect(text).toContain("Access-Control-Allow-Origin: *");
+});
