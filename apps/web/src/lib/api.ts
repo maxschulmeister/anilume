@@ -9,10 +9,10 @@ import { roundSolid } from "./oklch.ts";
 import { columnsOf, labelOf, problemsOf } from "./table.ts";
 import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
 
-// The local API for agents. The dev server and the preview server send their requests here (see vite.config.ts).
+// The local API for agents. The server app (src/server/app.ts) sends its requests here, in production and in the dev server.
 // It only calculates: it does not write files and does not change an open app.
 
-/** The longest body of a request. The plugin stops to read a body after it. */
+/** The longest body of a request. The server stops to read a body after it. */
 export { MAX_JSON_LENGTH } from "./url.ts";
 
 /**
@@ -129,7 +129,7 @@ async function theme(text: string | null, query: URLSearchParams, origin: string
   const config = read.config;
   const limit = limitProblem(config);
   if (limit) return fail(400, limit);
-  // A failure of the thread (not of the config) rejects: the plugin gives a JSON 500 (vite.config.ts).
+  // A failure of the thread (not of the config) rejects: the server gives a JSON 500 (src/server/app.ts).
   const outcome = await runEngine({ id: 0, config });
   if (outcome.kind === "time") return fail(400, `The config takes more than ${TIME_LIMIT_MS / 1000} s to calculate. Use fewer palettes, steps or contrast limits.`);
   if (outcome.kind === "busy") return fail(503, "The server calculates other configs. Send the request again after some seconds.");

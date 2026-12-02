@@ -160,6 +160,11 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 - The owner: "lets merge current state into main. and let me know how i can deploy this via dokploy", and the API "on the deploy site too". A `Dockerfile` runs the Vite preview server (the API exists only in the dev and preview servers); the preview server accepts the domain from Vite's `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`; the links and the guide use https behind the proxy of Dokploy.
 - Check: tests for `originOf`; a Docker build and run with a domain in the Host header and `X-Forwarded-Proto: https`.
 
+### Phase 18: a Hono server, deploy on Dokploy with Railpack
+
+- The owner: "why not just connect repo in dokploy … why dockerfile?", "is vite preview production optimized? i think no.", "can we not just use hono, and expose everything as a proper api?" A Hono app serves the build, the guide and the API, in production and in the dev server. Railpack builds it from the root scripts `build` and `start`. No Dockerfile, no command and no variable in Dokploy. No OpenAPI ("i dont care").
+- Check: tests of the Hono app with `app.request()`; `bun run start` with curl; a Railpack build as Dokploy does it, and a run of the image; the dev server with an edit of the guide.
+
 ## Definition of done
 
 1. The new engine is nearer to the official Radix scales than the Radix generator in the leave-one-out benchmark, in light and dark, and scores 1.50 or less.
@@ -182,7 +187,20 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 - The name of the product. Candidates from the owner: **Anilume** and **Unspoil**. Both come from Otto Unverdorben, the chemist who first isolated aniline (1826), the base of the first synthetic dyes: "Anilume" from aniline, "Unspoil" from his name ("unverdorben" is German for "not spoiled").
 
+## Facts from phase 18
+
+- **Server.** `apps/web/src/server/app.ts`: `createApp({ api, run, dist })` gives a Hono app. Agent paths (`isAgentPath`) go to `respond` of the API module, with the same body limit and cut, `originOf` and `Cache-Control: no-store`; a failure of the API module or of the thread gives the JSON 500. With `dist`: `/assets/*` with `Cache-Control: public, max-age=31536000, immutable` (a missing asset gives 404, not the page); the other files and `index.html` with `no-cache`; each other GET path gives `index.html`. `compress()` of Hono: gzip or deflate for text of 1 KB or more (Hono's middleware has no brotli). No host check.
+- **Production.** `apps/web/src/server/server.ts` runs the app with `@hono/node-server` on Node (`bun run start` in the root runs `node apps/web/src/server/server.ts`). Port from `PORT`, else 3000; all addresses. SIGTERM and SIGINT close the engine thread and the server; a run in work gets the JSON 500, and Node ends in less than 0.1 s (`docker stop`: 0.45 to 0.5 s, exit 0). `bun run start` gives SIGTERM to Node.
+- **Why Node.** The dev server (Vite) and the tests (Vitest) run on Node, so one adapter (`@hono/node-server`) serves both servers, and the engine thread runs on the same runtime as in the tests. Railpack installs Node in any case, because the root `package.json` has `packageManager`. Node 22.18 or later removes the types of the `.ts` files.
+- **Dev server.** The Vite plugin in `vite.config.ts` gives the agent paths to the same app (`getRequestListener`); the app loads `api.ts` with `server.ssrLoadModule` at each request, so an edit of an app file applies at the next request without a restart. The config imports `app.ts`, which imports only the type of the API. An edit of `app.ts` restarts the dev server. `vite preview` has no API now.
+- **Railpack** (Dokploy runs `railpack prepare`, then `docker buildx build` with the frontend `railpack-frontend:v0.15.4`; 0.15.4 is the default Railpack version of Dokploy): Node provider, Bun as the package manager, Node 22.23.5 (from `engines.node` `>=22.18`), Bun 1.4.4 (from `packageManager`); `bun install --frozen-lockfile`, `bun run build`, `bun run start`. Railpack 0.44.0 makes the same plan. Railpack and Dokploy do not set `PORT`: the server uses 3000. The image is 1.03 GB (the tools of the build and all dependencies stay in it). The container uses about 100 MB after the first theme; the Node process has a peak of about 390 MB during a run that the time limit stops.
+- **Dokploy.** The default build type of Dokploy is Nixpacks, so the user selects Railpack (one setting). Nixpacks 1.41.0 (the version of Dokploy) makes a plan with `bun i --no-save`, `bun run build` and `bun run start`, Node 24.10.0 and Bun 1.3.0; it was not built (not enough disk space on the test machine).
+- **Checked** (local and in the Railpack image): the page and `/?c=…` 200 (HTML, `no-cache`); an asset with the one-year header and gzip; `/llms.txt` with `X-Forwarded-Proto: https` names `https://color.example.com/api/theme`; `/api/theme` GET and POST give `#ff5a1f`; `format=css` and `format=shadcn` 200; a body of 100000 characters gives the 400 "too long"; a heavy config gives 400 after 10.0 s, and during it `/llms.txt` and `/` answer in 0.005 to 0.02 s.
+- **Gone from phase 17:** the `Dockerfile`, `.dockerignore`, the variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` and the API in the Vite preview server. `vite` and `@vitejs/plugin-react` are dev dependencies again.
+
 ## Facts from phase 17
+
+- **Gone in phase 18:** the Dockerfile, the preview server with the API and the variable of Vite (see "Facts from phase 18").
 
 - **Docker.** See `Dockerfile` (root) and `.dockerignore`. Bun installs and builds; Node runs `vite preview` as the user `node`; Bun is not in the final image, and it has only the production dependencies (`vite` and `@vitejs/plugin-react` are dependencies of `apps/web` now, because the preview server needs them). The image is 468 MB (was 686 MB in the first build); a running container uses about 300 MB after the first theme.
 - **Host and scheme.** The domain goes into Vite's variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`: Vite refuses another host name (403), and always accepts localhost and IP addresses. `originOf(headers)` (`src/lib/agent-paths.ts`) gives the origin of a request from the Host header and `X-Forwarded-Proto` (only http or https; the first value of a list). `respond` takes this origin in place of the host, so the link and the guide have https behind Dokploy. A false header changes only the links in the answer to the same client (`no-store`).
