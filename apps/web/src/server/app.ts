@@ -58,8 +58,7 @@ export function createApp({ api, run, dist }: Options): Hono {
     try {
       const module = await api();
       const body = c.req.method === "POST" ? await readBody(c.req.raw, module.MAX_JSON_LENGTH) : undefined;
-      const headers = { host: c.req.header("host"), "x-forwarded-proto": c.req.header("x-forwarded-proto") };
-      const answer = (await module.respond(c.req.method, path, body, originOf(headers), run))!;
+      const answer = (await module.respond(c.req.method, path, body, originOf(c.req.header()), run))!;
       return c.body(answer.body, answer.status as 200, { "Content-Type": answer.type, "Cache-Control": NO_STORE });
     } catch (error) {
       // The API did not load, or a request failed: a JSON answer for the agent, not an error page.

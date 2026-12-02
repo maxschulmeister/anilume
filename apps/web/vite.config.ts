@@ -10,13 +10,7 @@ import type { EngineRequest, EngineResponse } from "./src/lib/engine-protocol.ts
 import { createEngineThread } from "./src/lib/engine-thread.ts";
 import { createApp, type Api } from "./src/server/app.ts";
 
-/**
- * The guide for agents (/llms.txt) and the local API (/api/…) in the dev server: the app of the production server
- * (src/server/app.ts), without the files of the build. The config does not import the API module: each file that the
- * config imports restarts the dev server when it changes. Vite loads the API at each request, so an edit of an app
- * file applies at the next request. The engine runs in a worker thread with a time limit, so that the server stays
- * free during a long calculation. Node loads the thread file (Node removes the types).
- */
+/** The guide and the API in the dev server: the app of src/server/app.ts without the build. Vite loads api.ts at each request; the engine thread resets after a file change. */
 const agentApi = (): Plugin => ({
   name: "agent-api",
   configureServer: (server) => {

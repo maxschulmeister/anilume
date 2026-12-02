@@ -10,7 +10,7 @@ import { createApp } from "./app.ts";
 
 const thread = createEngineThread<EngineRequest, EngineResponse>(() => new Worker(new URL("../lib/engine-thread.worker.ts", import.meta.url)));
 const app = createApp({ api: async () => api, run: thread.run, dist: fileURLToPath(new URL("../../dist", import.meta.url)) });
-// Dokploy (Railpack) gives the port in PORT. Without a hostname, Node listens on all addresses.
+// The port from PORT, else 3000 (Railpack and Dokploy do not set PORT). Without a hostname, Node listens on all addresses.
 const port = Number(process.env.PORT) || 3000;
 const server = serve({ fetch: app.fetch, port }, () => console.log(`The app is at http://localhost:${port}`));
 
