@@ -63,7 +63,7 @@ export function createApp({ api, run, dist }: Options): Hono {
     } catch (error) {
       // The API did not load, or a request failed: a JSON answer for the agent, not an error page.
       const message = `${(error as Error).message} Send the request again.`;
-      return c.json({ ok: false, message }, 500, { "Cache-Control": NO_STORE });
+      return c.body(JSON.stringify({ ok: false, message }), 500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": NO_STORE });
     }
   });
 

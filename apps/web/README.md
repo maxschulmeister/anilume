@@ -24,12 +24,12 @@ Start the app (`bun run dev`), then tell your agent: "Use http://localhost:5173 
 
 The production server (`src/server/server.ts`, Hono on Node) serves the page, the guide (`/llms.txt`) and the API. Railpack builds it from the root `package.json`: `bun run build`, then `bun run start`. You do not set a command or a variable.
 
-1. In Dokploy: Create Service → Application. Provider: GitHub (or Git with the URL, for a public repository), this repository, branch `main`.
-2. Build Type: Railpack. Do not use Nixpacks (the default of Dokploy): its Bun 1.3.0 makes a bad install, and the build fails.
+1. In Dokploy: Create Service → Application. Provider: GitHub ([connect GitHub first](https://docs.dokploy.com/docs/core/github); or Git with the URL, for a public repository), this repository, branch `main`.
+2. Build Type: Railpack. Do not use Nixpacks (the default of Dokploy): its Bun 1.3.0 does not install `picomatch`, so the build fails. An application from phase 17 (Dockerfile): change its Build Type to Railpack, remove the variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`, and deploy again.
 3. Domains: your domain (a DNS A record to the server), Path `/`, Container Port `3000`, HTTPS on, Certificate Provider: Let's Encrypt.
 4. Deploy. Open `https://<your domain>/llms.txt`: its API addresses must start with `https://`. Then tell an agent: "Use the color tool at https://<your domain>".
 
-The API is public. The engine runs in a thread with a time limit and a queue, so one request cannot stop the server, but each visitor can use it. To limit it, use Basic Auth of Dokploy (Advanced → Security); an agent then needs the user and password (for example `curl -u user:password`). The server uses about 100 to 160 MB, and up to about 400 MB during a long calculation: a memory limit must be 512 MB or more.
+The API is public. The engine runs in a thread with a time limit and a queue, so one request cannot stop the server, but each visitor can use it. To limit it, use Basic Auth of Dokploy (Advanced → Security); an agent then needs the user and password (for example `curl -u user:password`). The server uses about 100 to 170 MB, and up to about 400 MB during a long calculation: a memory limit must be 512 MB or more.
 
 ## What the app does
 
