@@ -78,6 +78,7 @@ export function guide(base: string): string {
   - \`roles\`: the palettes of the shadcn/ui roles, for example \`primary.brand_neutral.gray_destructive.negative_charts.a.b.c.d.e\`. Give only the roles to change.
   - \`mode\`: \`light\` (default) or \`dark\`. The checks always cover both modes. \`mode\` only sets which mode the texts name: a problem of the other mode names its mode. The link is the same for each mode.
 - \`GET ${base}/api/schema\`: the JSON Schema of the config, with each field.
+- A script in a browser on another site can also call the API: each answer has \`Access-Control-Allow-Origin: *\`. The API has no login and no cookies.
 - A config has ${MAX_JSON_LENGTH} characters or fewer, ${MAX_PALETTES} palettes or fewer (a count of n makes n palettes), ${MAX_STEPS} steps or fewer in a category, ${LADDER_STEPS} categories or fewer, and ${MAX_LIMITS} contrast limits or fewer in a category. A config that takes more than ${TIME_LIMIT_MS / 1000} s to calculate gives 400. The server calculates one config at a time: when too many configs wait, the answer is 503. Then send the request again after some seconds.
 
 The answer (200):

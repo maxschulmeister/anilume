@@ -19,6 +19,7 @@ test("GET /llms.txt gives the guide as plain text, with the address of the reque
   expect(text).toContain(`GET ${ORIGIN}/api/theme?config=<URL-encoded JSON>`);
   expect(text).toContain(`POST ${ORIGIN}/api/theme`);
   expect(text).toContain(`GET ${ORIGIN}/api/schema`);
+  expect(text).toContain("Access-Control-Allow-Origin: *");
   expect(text).not.toMatch(/undefined|\[object Object\]/);
 });
 

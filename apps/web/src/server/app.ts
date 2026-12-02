@@ -5,6 +5,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type MiddlewareHandler } from "hono";
 import { compress } from "hono/compress";
+import { cors } from "hono/cors";
 import { isAgentPath, originOf } from "../lib/agent-paths.ts";
 import type { Run } from "../lib/api.ts";
 
@@ -50,6 +51,9 @@ export function createApp({ api, run, dist }: Options): Hono {
   const app = new Hono();
   // gzip or deflate for text of 1 KB or more. Hono's middleware has no brotli.
   app.use(compress());
+  // A dev tool on another site can call the API from the browser. The API has no cookies and no login, so it is safe to allow all origins.
+  // "/api/*" also matches "/api". An OPTIONS request gets 204 here.
+  app.use("/api/*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"], maxAge: 86400 }));
 
   app.use(async (c, next) => {
     const url = new URL(c.req.url);
