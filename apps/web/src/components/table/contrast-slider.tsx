@@ -1,6 +1,7 @@
 import type { ContrastModel } from "@color/engine";
 import { startTransition, useRef, useState, type PointerEvent } from "react";
 import { keyValue, levelOf, positionOf, SCALES, valueAt, valueText } from "@/lib/contrast-target";
+import { clamp } from "@/lib/hue";
 
 const at = (position: number) => `${position * 100}%`;
 
@@ -84,9 +85,9 @@ export function ContrastSlider({ model, value, onValue }: { model: ContrastModel
         tabIndex={0}
         aria-label="Min contrast"
         aria-valuemin={scale.min}
-        // A typed value can be above the track.
-        aria-valuemax={Math.max(scale.max, shown)}
-        aria-valuenow={shown}
+        aria-valuemax={scale.max}
+        // A typed value can be out of the track: the text gives it.
+        aria-valuenow={clamp(shown, scale.min, scale.max)}
         aria-valuetext={valueText(model, shown)}
         style={{ left: at(position) }}
         onKeyDown={(event) => {

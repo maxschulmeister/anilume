@@ -990,7 +990,9 @@ select:disabled {
   cursor: grabbing;
 }
 .strip[data-dragging="end"],
-.strip[data-dragging="end"] * {
+.strip[data-dragging="end"] *,
+.cs[data-dragging],
+.cs[data-dragging] * {
   cursor: ew-resize;
 }
 /* A handle at one end of a range: a hit area. Its mark is the next element, at the end of the range. */
@@ -1077,26 +1079,40 @@ select:disabled {
   background: var(--soft2);
   color: var(--fg);
 }
-/* The value: a thumb with a hit area of 24 px. */
-.strip .val {
+/* The value of the hue strip and the thumb of the contrast slider: a thumb with a hit area of 24 px. */
+.strip .val,
+.cs .thumb {
   position: absolute;
-  top: -3px;
   width: 4px;
-  height: 30px;
   margin-left: -2px;
-  z-index: 4;
   border-radius: var(--radius-sm);
   background: var(--background);
   box-shadow: 0 0 0 1.5px var(--fg);
   cursor: ew-resize;
 }
-.strip .val::before {
+.strip .val {
+  top: -3px;
+  height: 30px;
+  z-index: 4;
+}
+.cs .thumb {
+  top: 2px;
+  height: 16px;
+  z-index: 1;
+}
+.strip .val::before,
+.cs .thumb::before {
   content: "";
   position: absolute;
   inset: 0 -10px;
 }
+.cs .thumb::before {
+  inset: -4px -10px;
+}
 .strip .val:hover,
-.strip[data-dragging] .val {
+.strip[data-dragging] .val,
+.cs .thumb:hover,
+.cs[data-dragging] .thumb {
   box-shadow: 0 0 0 2.5px var(--fg);
 }
 /* A color that follows another color: a flat tick, not a control. */
@@ -1249,32 +1265,6 @@ select:disabled {
 .cs .lv.on {
   color: var(--fg);
   font-weight: 600;
-}
-/* The thumb, as the thumb of the hue strip, with a hit area of 24 px. */
-.cs .thumb {
-  position: absolute;
-  top: 2px;
-  width: 4px;
-  height: 16px;
-  margin-left: -2px;
-  z-index: 1;
-  border-radius: var(--radius-sm);
-  background: var(--background);
-  box-shadow: 0 0 0 1.5px var(--fg);
-  cursor: ew-resize;
-}
-.cs .thumb::before {
-  content: "";
-  position: absolute;
-  inset: -4px -10px;
-}
-.cs .thumb:hover,
-.cs[data-dragging] .th {
-  box-shadow: 0 0 0 2.5px var(--fg);
-}
-.cs[data-dragging],
-.cs[data-dragging] * {
-  cursor: ew-resize;
 }
 .menu {
   z-index: 50;
