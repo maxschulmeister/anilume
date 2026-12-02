@@ -25,9 +25,9 @@ The `Dockerfile` in the root builds the app and runs the Vite preview server, wi
 
 1. In Dokploy: Create Service → Application → GitHub (connect the GitHub provider first; for a public repository, "Git" with the URL also works), this repository, branch `main`.
 2. Build Type: Dockerfile (path `Dockerfile`, context `.`).
-3. Environment: `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your domain>`, for example `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=color.example.com` (a variable of Vite). Vite refuses requests for a host name that is not in this list (403). More domains: comma-separated; `.example.com` also accepts its subdomains. If you get "Blocked request", set this variable; do not change `vite.config.ts`.
+3. Environment: `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your domain>`, for example `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=color.example.com` (a variable of Vite). Vite refuses requests for a host name that is not in this list (403). More domains: comma-separated; `.example.com` also accepts its subdomains. If you get "Blocked request", set this variable and deploy again; do not change `vite.config.ts`.
 4. Domains: your domain (a DNS A record to the server), Path `/`, Container Port `3000`, HTTPS on, Certificate Provider: Let's Encrypt. The links of the API use https behind the proxy (from `X-Forwarded-Proto`). A free generated domain of Dokploy is HTTP only, and it must also be in the variable of step 3.
-5. Deploy. Then tell an agent: "Use the color tool at https://color.example.com".
+5. Deploy. Open `https://color.example.com/llms.txt`: its API addresses must start with `https://`. Then tell an agent: "Use the color tool at https://color.example.com".
 
 The API is public then. The engine runs in a thread with a time limit and a queue, so one request cannot stop the server, but each visitor can use it. To limit it, use Basic Auth of Dokploy (Advanced → Security); an agent then needs the user and password (for example `curl -u user:password`). The image is about 470 MB. The server uses about 300 MB after the first theme: a memory limit must be more than about 400 MB. `vite preview` is not a server for much traffic: it is for a personal tool.
 

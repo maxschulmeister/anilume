@@ -2,4 +2,4 @@
 **/dist
 .git
 *.log
-.env*
+**/.env*
