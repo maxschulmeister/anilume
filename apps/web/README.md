@@ -19,6 +19,18 @@ bun run typecheck
 
 Start the app (`bun run dev`), then tell your agent: "Use http://localhost:5173 to make a palette: <your words>." The agent reads the guide at `/llms.txt`, checks its config with the local API (`/api/theme`, `/api/schema`), and gets the colors and the code (CSS, Tailwind, shadcn/ui or JSON) from it: you do not have to open a page. It also gives you a link that opens the app with the config, if you want to see or change it. The preview server (`bunx vite preview` in `apps/web`, after a build) has the same guide and API. The API only calculates: it does not write files and does not change an open app. A link can also hold a plain JSON config: `/?config=<URL-encoded JSON>`.
 
+## Deploy with Dokploy
+
+The `Dockerfile` in the root builds the app and runs the Vite preview server, with the guide (`/llms.txt`) and the API. A static host cannot answer the API.
+
+1. In Dokploy: Create Service → Application → GitHub, this repository, branch `main`.
+2. Build Type: Dockerfile (path `Dockerfile`, context `.`).
+3. Environment: `ALLOWED_HOSTS=<your domain>`, for example `ALLOWED_HOSTS=color.example.com`. Vite refuses requests for a host name that is not in this list (403). More domains: comma-separated; `.example.com` also accepts its subdomains.
+4. Domains: your domain, Container Port `3000`, HTTPS on. The links of the API use https behind the proxy (from `X-Forwarded-Proto`).
+5. Deploy. Then tell an agent: "Use the color tool at https://color.example.com".
+
+The API is public then. The engine runs in a thread with a time limit and a queue, so one request cannot stop the server, but each visitor can use it. To limit it, use Basic Auth of Dokploy (Advanced → Security); an agent then needs the user and password (for example `curl -u user:password`). The image is about 700 MB (Node 24, Bun and the dependencies). `vite preview` is not a server for much traffic: it is for a personal tool.
+
 ## What the app does
 
 One screen. Every row is a color with constraints.

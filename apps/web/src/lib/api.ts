@@ -117,7 +117,7 @@ const problemsList = (config: Config, result: PaletteResult, mode: Mode) =>
 /** A # that is not encoded starts the fragment of a link, so the server gets only a part of the config. */
 const ENCODE_HINT = " Encode the config with encodeURIComponent: a # or & that is not encoded cuts the config.";
 
-async function theme(text: string | null, query: URLSearchParams, host: string, isGet: boolean, runEngine: Run): Promise<Answer> {
+async function theme(text: string | null, query: URLSearchParams, origin: string, isGet: boolean, runEngine: Run): Promise<Answer> {
   if (text === null || text === "") return fail(400, isGet ? "Give the config in the config parameter: /api/theme?config=<URL-encoded JSON>." : "Send the config as JSON in the body.");
   const formatId = query.get("format");
   const format = exportFormats.find((f) => f.id === formatId);
@@ -150,7 +150,7 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
       return fail(400, forJson((error as Error).message, config));
     }
   }
-  const link = new URL(`http://${host}/`);
+  const link = new URL(`${origin}/`);
   link.searchParams.set("c", encodeConfig(config));
   const r = encodeRoles(roles);
   if (r !== undefined) link.searchParams.set("r", r);
@@ -159,18 +159,18 @@ async function theme(text: string | null, query: URLSearchParams, host: string, 
 
 /**
  * Answers a request to the API. Undefined: the path is not for the API.
- * `url` is the path and the query of the request; `host` is its Host header; `run` runs the engine.
+ * `url` is the path and the query of the request; `origin` is its scheme and host (`originOf`); `run` runs the engine.
  */
-export async function respond(method: string, url: string, body: string | undefined, host: string, run: Run): Promise<Answer | undefined> {
+export async function respond(method: string, url: string, body: string | undefined, origin: string, run: Run): Promise<Answer | undefined> {
   if (!isAgentPath(url)) return undefined;
   const { pathname, searchParams } = new URL(url, "http://localhost");
   if (pathname === "/llms.txt") {
     if (method !== "GET" && method !== "HEAD") return fail(405, "Use GET.");
-    return { status: 200, type: "text/plain; charset=utf-8", body: method === "HEAD" ? "" : guide(`http://${host}`) };
+    return { status: 200, type: "text/plain; charset=utf-8", body: method === "HEAD" ? "" : guide(origin) };
   }
   if (pathname === "/api/schema") return method === "GET" ? answer(200, configSchema) : fail(405, "Use GET.");
   if (pathname !== "/api/theme") return fail(404, `This path is not known. ${PATHS}`);
-  if (method === "GET") return theme(searchParams.get("config"), searchParams, host, true, run);
-  if (method === "POST") return theme(body ?? null, searchParams, host, false, run);
+  if (method === "GET") return theme(searchParams.get("config"), searchParams, origin, true, run);
+  if (method === "POST") return theme(body ?? null, searchParams, origin, false, run);
   return fail(405, "Use GET or POST.");
 }
