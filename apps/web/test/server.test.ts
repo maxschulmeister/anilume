@@ -75,6 +75,7 @@ describe("the guide and the API", () => {
       const response = await app.request(`/api/theme?config=${encodeURIComponent(brand)}`);
       expect(response.status).toBe(500);
       expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
       expect(await response.json()).toEqual({ ok: false, message: expect.stringMatching(/\. Send the request again\.$/) });
     }
   });

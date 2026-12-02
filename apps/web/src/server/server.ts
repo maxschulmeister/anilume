@@ -21,7 +21,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     void thread.close();
     server.close();
-    server.closeIdleConnections();
     setTimeout(() => server.closeAllConnections(), 3000).unref();
   });
 }
