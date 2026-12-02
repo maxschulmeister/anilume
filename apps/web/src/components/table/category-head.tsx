@@ -1,9 +1,11 @@
-import type { Limit } from "@color/engine";
+import type { ContrastModel, Limit } from "@color/engine";
 import { Popover } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, Tip } from "@/components/parts";
+import { ContrastSlider } from "@/components/table/contrast-slider";
 import { ValueField } from "@/components/table/fields";
+import { convertTarget } from "@/lib/contrast-target";
 import { LADDER_STEPS, MAX_STEPS } from "@/lib/defaults";
 import { addLimit, categoriesOf, categoryNameProblem, moveCategory, removeCategory, removeLimit, renameCategory, setSteps, updateLimit } from "@/lib/edits";
 import type { Column } from "@/lib/table";
@@ -27,9 +29,26 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
         Contrast target
       </button>
     );
+  const model = limit.model ?? "wcag";
+  /** An edit of the value from the slider. The changes of one drag are one undo step; the changes of the keys join when they are fast. */
+  const setMin = (min: number, drag?: number) =>
+    update((c) => updateLimit(c, name, 0, { min }), drag === undefined ? `target:${name}` : `target:${name}:${drag}`, drag !== undefined);
   return (
     <>
       <div className="pr">
+        <select
+          aria-label="Contrast model"
+          className="fill"
+          value={model}
+          // The value keeps its place between the levels.
+          onChange={(event) => {
+            const to = event.target.value as ContrastModel;
+            update((c) => updateLimit(c, name, 0, { model: to, min: convertTarget(limit.min, model, to) }));
+          }}
+        >
+          <option value="wcag">WCAG</option>
+          <option value="apca">APCA</option>
+        </select>
         <ValueField
           label="Min"
           value={String(limit.min)}
@@ -40,11 +59,8 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
             return undefined;
           }}
         />
-        <select aria-label="Contrast model" value={limit.model ?? "wcag"} onChange={(event) => update((c) => updateLimit(c, name, 0, { model: event.target.value as "wcag" | "apca" }))}>
-          <option value="wcag">WCAG</option>
-          <option value="apca">APCA</option>
-        </select>
       </div>
+      <ContrastSlider model={model} value={limit.min} onValue={setMin} />
       <div className="pr">
         <select aria-label="Measured on" className="fill" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
           <option value="page">on page</option>
