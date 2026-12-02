@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { defineConfig, type Connect, type Plugin } from "vite";
-import { allowedHosts, isAgentPath, originOf } from "./src/lib/agent-paths.ts";
+import { isAgentPath, originOf } from "./src/lib/agent-paths.ts";
 import type { EngineRequest, EngineResponse } from "./src/lib/engine-protocol.ts";
 import { createEngineThread } from "./src/lib/engine-thread.ts";
 
@@ -72,8 +72,8 @@ export default defineConfig({
   // Listen on all addresses. The default is `localhost` only, which on some systems is IPv6 only:
   // then 127.0.0.1, a forwarded port and another machine get no answer.
   server: { host: true },
-  // A deployment (for example with Dokploy) gives its domain in ALLOWED_HOSTS; else Vite refuses requests for it.
-  preview: { host: true, allowedHosts: allowedHosts(process.env.ALLOWED_HOSTS) },
+  // A deployment gives its domain in the variable __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS of Vite (Dockerfile).
+  preview: { host: true },
   worker: { format: "es" },
   // Some tests run the engine, which is slow (about 1 s for the default colors), and the projects run in parallel.
   test: { name: "web", testTimeout: 30_000 },

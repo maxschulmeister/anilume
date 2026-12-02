@@ -157,8 +157,8 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ### Phase 17: deploy with Dokploy, with the guide and the API
 
-- The owner: "lets merge current state into main. and let me know how i can deploy this via dokploy", and the API "on the deploy site too". A `Dockerfile` runs the Vite preview server (the API exists only in the dev and preview servers); the preview server accepts the domain from `ALLOWED_HOSTS`; the links and the guide use https behind the proxy of Dokploy.
-- Check: tests for `originOf` and `allowedHosts`; a Docker build and run with a domain in the Host header and `X-Forwarded-Proto: https`.
+- The owner: "lets merge current state into main. and let me know how i can deploy this via dokploy", and the API "on the deploy site too". A `Dockerfile` runs the Vite preview server (the API exists only in the dev and preview servers); the preview server accepts the domain from Vite's `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`; the links and the guide use https behind the proxy of Dokploy.
+- Check: tests for `originOf`; a Docker build and run with a domain in the Host header and `X-Forwarded-Proto: https`.
 
 ## Definition of done
 
@@ -184,9 +184,9 @@ Each phase uses test-driven development. Each phase ends with its checks green.
 
 ## Facts from phase 17
 
-- **Docker.** `Dockerfile` in the root: `node:24-slim` with the Bun binary of `oven/bun:1.4`; `bun install --frozen-lockfile` (the package files first, for the cache), `bun run --filter @color/web build`, then `node node_modules/vite/bin/vite.js preview --host 0.0.0.0 --port 3000 --strictPort` in `apps/web`. Node runs the server, because the engine thread loads TypeScript files and Node 22.18 or later removes the types. The image is 686 MB; a running container uses about 350 MB. `.dockerignore`: `node_modules`, `dist`, `.git`.
-- **Host and scheme** (`src/lib/agent-paths.ts`, no imports, because the Vite config imports it): `allowedHosts(process.env.ALLOWED_HOSTS)` gives `preview.allowedHosts` (comma-separated); `originOf(headers)` gives the origin of a request from the Host header and `X-Forwarded-Proto` (only http or https; the first value of a list). `respond` takes this origin in place of the host, so the link and the guide have https behind Dokploy.
-- **Checked in Docker** (port 3017, `ALLOWED_HOSTS=color.example.com`): the page via an IP address and via the domain 200; another domain 403; `/?c=…` 200 (the app); `/llms.txt` with `X-Forwarded-Proto: https` names `https://color.example.com/api/theme`; `/api/theme` gives `#ff5a1f` and an https link in 0.6 s; `format=css` 200; a heavy config 400 after 10.0 s, and during it `/llms.txt` 0.004 s and the page 0.012 s; `docker stop` ends the container with SIGTERM (exit 143) in less than 10 s.
+- **Docker.** See `Dockerfile` (root) and `.dockerignore`. Bun installs and builds; Node runs `vite preview` as the user `node`; Bun is not in the final image, and it has only the production dependencies (`vite` and `@vitejs/plugin-react` are dependencies of `apps/web` now, because the preview server needs them). The image is 468 MB (was 686 MB in the first build); a running container uses about 300 MB after the first theme.
+- **Host and scheme.** The domain goes into Vite's variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`: Vite refuses another host name (403), and always accepts localhost and IP addresses. `originOf(headers)` (`src/lib/agent-paths.ts`) gives the origin of a request from the Host header and `X-Forwarded-Proto` (only http or https; the first value of a list). `respond` takes this origin in place of the host, so the link and the guide have https behind Dokploy. A false header changes only the links in the answer to the same client (`no-store`).
+- **Checked in Docker** (the domain `color.example.com`): the page via the domain and via an IP address 200; another domain 403; `/?c=…` 200; `/llms.txt` with `X-Forwarded-Proto: https` names `https://color.example.com/api/theme`; `/api/theme` gives `#ff5a1f` and an https link; `format=shadcn` 200; a heavy config 400 after 10.0 s, and during it `/llms.txt` answers in 0.012 s; the user is uid 1000; `docker stop` ends with SIGTERM (exit 143).
 
 ## Facts from phase 16
 
