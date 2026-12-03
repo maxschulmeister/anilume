@@ -128,7 +128,11 @@ export const configSchema = {
       required: ["against", "min"],
       additionalProperties: false,
       properties: {
-        against: { description: '"page" for the page background, or the name of another category.', type: "string" },
+        against: {
+          description:
+            '"page" for the page background, "light text" (#ffffff) or "dark text" (#202020) for text on the steps, or the name of another category. A category cannot have the name "page", "light text" or "dark text".',
+          type: "string",
+        },
         min: { description: "The smallest contrast: a WCAG 2 ratio (1 to 21), or an APCA Lc value (0 to about 108).", type: "number", minimum: 0 },
         model: { description: "Default: wcag.", enum: ["wcag", "apca"] },
       },

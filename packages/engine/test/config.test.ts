@@ -14,7 +14,7 @@ const valid: Record<string, unknown> = {
       background: { range: [1, 2], main: 1 },
       component: { range: [3, 5], main: 3 },
       border: { range: [6, 8], main: 7, limits: [{ against: "page", min: 1.5 }] },
-      solid: { range: [9, 10], main: 9 },
+      solid: { range: [9, 10], main: 9, limits: [{ against: "light text", min: 4.5 }] },
       text: { range: [11, 12], main: 11, limits: [{ against: "page", min: 60, model: "apca" }] },
     },
     strict: true,

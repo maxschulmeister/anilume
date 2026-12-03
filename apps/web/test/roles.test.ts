@@ -59,7 +59,7 @@ test("without chart palettes, the other color palettes are the chart colors", ()
 });
 
 test("no palette gives no roles", () => {
-  expect(previewRoles({ palettes: [], diagnostics: [], contexts: {} } satisfies PaletteResult)).toBeNull();
+  expect(previewRoles({ palettes: [], diagnostics: [], contexts: {}, categories: {} } satisfies PaletteResult)).toBeNull();
 });
 
 test("a shape without a category uses the nearest step", () => {

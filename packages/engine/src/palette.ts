@@ -6,7 +6,7 @@ import { fromLch, hueDifference, toLch } from "./lch.ts";
 import { deficiencies, simulate } from "./perception.ts";
 import { createScale, type Gamut, type ScaleIssue, type Step } from "./scale.ts";
 import { paletteName, stepNumber } from "./schema.ts";
-import { radix12, radixCategories, validateCategories, type Categories, type Category, type Limit, type Shape } from "./shape.ts";
+import { isTextTarget, radix12, radixCategories, validateCategories, type Categories, type Category, type Limit, type Shape } from "./shape.ts";
 
 export type Property = "hue" | "chroma" | "lightness";
 
@@ -146,6 +146,8 @@ export interface PaletteResult {
   readonly diagnostics: Diagnostic[];
   /** The page background of each mode that the base has: the config contexts, else the backgrounds of the base. */
   readonly contexts: Partial<Record<Mode, string>>;
+  /** The categories of the steps: the config categories, else the Radix categories. */
+  readonly categories: Categories;
 }
 
 const properties: readonly Property[] = ["hue", "chroma", "lightness"];
@@ -617,7 +619,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
     return { name: member.name, source: member.source, kind, solid, scales };
   });
   const contexts = Object.fromEntries(modes.map((mode) => [mode, config.contexts?.[mode] ?? base.background[mode]!]));
-  return { palettes, diagnostics: shareValues(diagnostics, checks, categories), contexts };
+  return { palettes, diagnostics: shareValues(diagnostics, checks, categories), contexts, categories };
 }
 
 /** How far the lightness fix lets a single palette go from its lightness. */
@@ -667,7 +669,7 @@ function distanceFix(pair: readonly Member[], solids: Map<string, Solid>, relate
 function lowerLabel(patches: readonly Patch[], categories: Categories): string {
   const part = (p: Patch) => {
     const limit = categories[p.path[1]!]?.limits?.[Number(p.path[3])];
-    return `"${p.path[1]}" against ${limit?.against === "page" ? "the page" : `"${limit?.against}"`} to ${p.value}`;
+    return `"${p.path[1]}" against ${limit?.against === "page" ? "the page" : targetName(limit?.against)} to ${p.value}`;
   };
   return patches.length === 1 ? `Lower the limit of ${part(patches[0]!)}` : `Lower the limits of ${patches.map(part).join(", ")}`;
 }
@@ -710,8 +712,11 @@ function shareValues(diagnostics: Diagnostic[], checks: Map<Diagnostic, Check>, 
   });
 }
 
+/** A text color by its name, a category in quotes. */
+const targetName = (against: string | undefined) => (against !== undefined && isTextTarget(against) ? against : `"${against}"`);
+
 const describe = (limit: Limit) =>
-  `${limit.model === "apca" ? "APCA Lc" : "WCAG"} ${limit.min} against ${limit.against === "page" ? "the page background" : `"${limit.against}"`}`;
+  `${limit.model === "apca" ? "APCA Lc" : "WCAG"} ${limit.min} against ${limit.against === "page" ? "the page background" : targetName(limit.against)}`;
 
 type Measured = {
   readonly limits: readonly Limit[];
