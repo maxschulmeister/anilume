@@ -92,6 +92,22 @@ describe("the text of a field gives a rule", () => {
     expect(parse("hue", "not blue, green", current)).toEqual({ ok: true, rule: spread(undefined, { exclude: [[215, 300], [120, 165]] }) });
   });
 
+  test("“not” formats and parses palette exclusions, keeping existing distances on round-trip", () => {
+    const current = spread(undefined, { exclude: [{ palette: "brand", within: 25 }, [15, 45]] });
+    expect(formatRule("hue", current)).toBe("not brand, red");
+    expect(summaryOf({ ...categorical(5), hue: current })).toBe("× 5 · not brand, red");
+    expect(parseRule("hue", formatRule("hue", current), config, "distinct", current)).toEqual({ ok: true, rule: current });
+    expect(parseRule("hue", "not brand ±30, blue", config, "distinct")).toEqual({
+      ok: true,
+      rule: spread(undefined, { exclude: [{ palette: "brand", within: 30 }, [217.5, 275]] }),
+    });
+    expect(parseRule("hue", "not brand", config, "distinct")).toEqual({
+      ok: true,
+      rule: spread(undefined, { exclude: [{ palette: "brand", within: 20 }] }),
+    });
+    expect(parseRule("hue", "not distinct", config, "distinct")).toMatchObject({ ok: false, message: expect.stringMatching(/cannot exclude itself/) });
+  });
+
   test("a color with the name of a hue: the field follows the color", () => {
     expect(parseRule("hue", "red", { palettes: { red: { color: "#e54e27" }, accent: { hue: spread() } } }, "accent")).toEqual({ ok: true, rule: relate("red") });
   });

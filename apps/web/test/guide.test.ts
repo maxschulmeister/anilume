@@ -50,6 +50,10 @@ test("the guide has the targets on a text color, with the colors of the engine",
   expect(text).not.toContain("Text on a solid step is not checked");
 });
 
+test("the guide documents palette-relative hue exclusions", () => {
+  expect(text).toContain('{ "palette": "brand", "within": 25 }');
+});
+
 test("the guide says once that the ends of an excluded range can be used", () => {
   expect(text.match(/ends of an excluded range/g)).toHaveLength(1);
 });

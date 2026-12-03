@@ -1,4 +1,4 @@
-import { fix, relate, spread, type Config, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
+import { fix, isPaletteExclusion, relate, spread, type Config, type HueExclusion, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
 import { NAME } from "./edits.ts";
 import { hasWidth, MIN_WIDTH } from "./hue.ts";
 import { round, solidKey } from "./oklch.ts";
@@ -65,16 +65,31 @@ export function parseRule(property: Property, text: string, config: Config, name
   if (property === "hue") {
     const not = /^not\s+(.+)$/i.exec(value);
     if (not) {
-      const names = not[1]!.toLowerCase().split(/\s*,\s*|\s+and\s+|\s+/).filter(Boolean);
-      if (names.some((n) => !hueRange(n))) return bad(`Use the names ${hueNames.map(([n]) => n).join(", ")}.`);
+      const tokens = not[1]!.split(/\s*,\s*|\s+and\s+/).map((t) => t.trim()).filter(Boolean);
       const [range, now] = current?.rule === "spread" ? [current.range, current.exclude ?? []] : [undefined, []];
-      // A name is each excluded range of the color with that name, so that the text of a rule gives the same rule.
-      // Without such a range, it is the range of the name.
-      const ranges = names.flatMap((n) => {
-        const own = now.filter((r) => hueName(r) === n);
-        return own.length > 0 ? own : [hueRange(n)!];
-      });
-      return { ok: true, rule: spread(range, { exclude: ranges }) };
+      const entries: HueExclusion[] = [];
+      for (const token of tokens) {
+        const palMatch = new RegExp(String.raw`^(${NAME.source.slice(1, -1)})(?:\s*(?:±|\+-|\+\/-)\s*${NUMBER}${UNIT})?$`).exec(token);
+        if (palMatch && config.palettes[palMatch[1]!]) {
+          const target = palMatch[1]!;
+          if (target === name) return bad("A color cannot exclude itself.");
+          const given = palMatch[2] !== undefined ? Number(palMatch[2]) : undefined;
+          if (given !== undefined && (given < 0 || given > 180)) return bad("Use a distance from 0 to 180°.");
+          const prev = now.find((e) => isPaletteExclusion(e) && e.palette === target);
+          const within = given ?? (prev && isPaletteExclusion(prev) ? prev.within : 20);
+          entries.push({ palette: target, within });
+          continue;
+        }
+        const hueWords = token.toLowerCase().split(/\s+/).filter(Boolean);
+        if (hueWords.some((n) => !hueRange(n))) return bad(`Use a color name or ${hueNames.map(([n]) => n).join(", ")}.`);
+        for (const n of hueWords) {
+          // A name is each excluded range of the color with that name, so that the text of a rule gives the same rule.
+          // Without such a range, it is the range of the name.
+          const own = now.filter((r): r is readonly [number, number] => !isPaletteExclusion(r) && hueName(r) === n);
+          entries.push(...(own.length > 0 ? own : [hueRange(n)!]));
+        }
+      }
+      return { ok: true, rule: spread(range, { exclude: entries }) };
     }
     // A color with the same name goes first: the field follows that color.
     const named = hueRange(value.toLowerCase());
@@ -125,8 +140,9 @@ export function hueName(range: readonly [number, number]): string {
   return hueNames.reduce((best, item) => (hueDistance(item[1], middle) < hueDistance(best[1], middle) ? item : best))[0];
 }
 
-/** The text of excluded hue ranges: “not red, blue”. */
-const notText = (exclude: readonly (readonly [number, number])[]) => `not ${[...new Set(exclude.map(hueName))].join(", ")}`;
+/** The text of excluded hue ranges and palettes: “not brand, red”. */
+const notText = (exclude: readonly HueExclusion[]) =>
+  `not ${[...new Set(exclude.map((entry) => (isPaletteExclusion(entry) ? entry.palette : hueName(entry))))].join(", ")}`;
 
 /** A short text of the constraints of a color, for the quiet line under its name. */
 export function summaryOf(palette: PaletteConfig): string {

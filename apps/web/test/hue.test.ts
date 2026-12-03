@@ -43,18 +43,23 @@ describe("hue ranges", () => {
     expect(widthOf([0, 360])).toBe(360);
   });
 
-  test("a move keeps the width and wraps past 360 at each end", () => {
+  test("moving a normal range clamps at 0° and 360° instead of wrapping", () => {
     expect(moveRange([30, 90], 20)).toEqual([50, 110]);
-    expect(moveRange([330, 350], 20)).toEqual([350, 10]);
-    expect(moveRange([0, 30], -10)).toEqual([350, 20]);
+    expect(moveRange([330, 350], 20)).toEqual([340, 360]);
+    expect(moveRange([0, 30], -10)).toEqual([0, 30]);
+    expect(moveRange([20, 50], -30)).toEqual([0, 30]);
     expect(moveRange([320, 350], 10)).toEqual([330, 360]);
     // The full circle has nowhere to go.
     expect(moveRange([0, 360], 30)).toEqual([0, 360]);
+    // An existing wrapped range can still slide out of the wrap into [0, 360].
+    expect(moveRange([350, 40], 20)).toEqual([10, 60]);
   });
 
-  test("a change of one end keeps the other end and wraps past 360", () => {
+  test("resizing a normal range keeps the other end and clamps at 0° and 360°", () => {
     expect(resizeRange([30, 90], "to", 10)).toEqual([30, 100]);
-    expect(resizeRange([30, 90], "from", -40)).toEqual([350, 90]);
+    expect(resizeRange([30, 90], "from", -40)).toEqual([0, 90]);
+    expect(resizeRange([300, 350], "to", 30)).toEqual([300, 360]);
+    // An existing wrapped range can unwrap when dragged across 0/360.
     expect(resizeRange([350, 40], "to", -40)).toEqual([350, 360]);
     expect(resizeRange([350, 40], "from", 20)).toEqual([10, 40]);
   });
@@ -62,7 +67,8 @@ describe("hue ranges", () => {
   test(`a range keeps a width of ${MIN_WIDTH}° or more, and leaves ${MIN_WIDTH}° of the circle free`, () => {
     expect(resizeRange([30, 90], "to", -100)).toEqual([30, 35]);
     expect(resizeRange([30, 90], "from", 100)).toEqual([85, 90]);
-    expect(resizeRange([30, 90], "to", 400)).toEqual([30, 25]);
-    expect(widthOf(resizeRange([30, 90], "from", -400))).toBe(355);
+    expect(resizeRange([0, 90], "to", 400)).toEqual([0, 355]);
+    expect(resizeRange([90, 360], "from", -400)).toEqual([5, 360]);
   });
 });
+

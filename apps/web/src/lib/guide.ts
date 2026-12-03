@@ -118,7 +118,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - \`"hue"\`, \`"chroma"\`, \`"lightness"\`: a rule for each one. Without a rule, the engine uses the natural chroma and lightness of the hue.
   - \`{ "rule": "fix", "value": 145 }\`: this value.
   - \`{ "rule": "relate", "palette": "brand", "offset": 30, "factor": 1 }\`: the value of another palette × \`factor\` + \`offset\`. A hue takes only \`offset\`.
-  - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40]] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges that it does not use. A range can go past 360, for example \`[350, 40]\`.
+  - \`{ "rule": "spread", "range": [130, 170], "exclude": [[5, 40], { "palette": "brand", "within": 25 }] }\`: a free value in \`range\` (default: all), as far as possible from the other palettes. Only a hue can have \`exclude\`: ranges \`[from, to]\` or \`{ "palette": "<name>", "within": <degrees> }\` (±\`within\` degrees around another palette) that it does not use. A range can go past 360, for example \`[350, 40]\`.
 - \`"count": 5\`: makes \`name-1\` to \`name-5\`, far from each other. It needs a spread rule, and it cannot have \`color\`. The largest count is ${MAX_COLORS}.
 - \`"shape"\`: the steps of each category for this palette only, for example \`{ "solid": 1, "text": 1 }\`. It replaces the shared shape: a category that is not in it gets no steps.
 - \`"adjust": true\`: the contrast checks can also move the solid step of a given \`color\`.
@@ -142,7 +142,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - "Status colors": ${ranges(semantics.classic())}. Each one: \`{ "hue": { "rule": "spread", "range": [...] } }\`.
 - "Color-blind safe": status colors without red and green: ${ranges(semantics.withoutRedGreen())}, and \`"distance": { "deficiencies": true }\`. Then the error color (negative) is orange and the success color is blue: tell the user.
 - "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": ${json(categorical(9).lightness)}\`.
-- "Without red", "no green": add the range of the name to \`exclude\` of the hue, about ${WIDER}° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": ${json([[green[0] - WIDER, green[1] + WIDER]])}\`. The hue names (the app uses the same): ${hues}.
+- "Without red", "no green": add the range of the name to \`exclude\` of the hue, about ${WIDER}° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": ${json([[green[0] - WIDER, green[1] + WIDER]])}\`. The hue names (the app uses the same): ${hues}. To avoid another palette (for example "chart colors away from brand and error"), put \`{ "palette": "brand", "within": 25 }\` in \`exclude\`.
 - "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": check with \`&mode=dark\`, and tell the user to select Dark in the app. The link does not keep the mode.
 - "White text on buttons", "lighter button text": the five categories, with \`"limits": [{ "against": "light text", "min": 4.5 }]\` on \`solid\` (3 for large or bold text), and \`"adjust": true\` on the palettes whose solid step can move. "Dark text on buttons": \`"dark text"\`.
 - "Text with APCA 75 on the page": the five categories, with \`"limits": [{ "against": "page", "min": 75, "model": "apca" }]\` on \`text\`. "AAA": \`"min": 7\`.
