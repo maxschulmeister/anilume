@@ -96,6 +96,57 @@ describe("palette-relative hue exclusions", () => {
     expect(hueGap(a.solid.h, b.solid.h)).toBeGreaterThanOrEqual(25 - 1e-6);
   });
 
+  test("succeeds when an earlier stage's initial midpoint temporarily covers a later stage's hue span", () => {
+    // status starts at midpoint 45°, which ±45° covers [0, 80], but brand at 45° pushes status away during Stage 0.
+    const res = definePalette({
+      palettes: {
+        brand: { hue: fix(45), chroma: fix(0.18), lightness: fix(0.58), shape: { solid: 1 } },
+        status: { hue: spread([0, 90]), shape: { solid: 1 } },
+        chart: {
+          count: 2,
+          hue: spread([0, 80], { exclude: [{ palette: "status", within: 45 }] }),
+          shape: { solid: 1 },
+        },
+      },
+    });
+    const status = res.palettes.find((p) => p.name === "status")!;
+    const chart = res.palettes.filter((p) => p.source === "chart");
+    expect(chart).toHaveLength(2);
+    for (const c of chart) expect(hueGap(c.solid.h, status.solid.h)).toBeGreaterThanOrEqual(45 - 1e-6);
+  });
+
+  test("succeeds when a same-stage dynamic exclusion starts at an infeasible initial midpoint", () => {
+    // a starts at 45°, which ±45° covers all of b's [0, 80], so coordinate search must skip infeasible trials and move a.
+    const res = definePalette({
+      palettes: {
+        a: { hue: spread([0, 90]), shape: { solid: 1 } },
+        b: { hue: spread([0, 80], { exclude: [{ palette: "a", within: 45 }] }), shape: { solid: 1 } },
+      },
+    });
+    const a = res.palettes.find((p) => p.name === "a")!;
+    const b = res.palettes.find((p) => p.name === "b")!;
+    expect(hueGap(a.solid.h, b.solid.h)).toBeGreaterThanOrEqual(45 - 1e-6);
+  });
+
+  test("a counted palette declared first still solves after a single palette it relates to", () => {
+    const first = definePalette({
+      palettes: {
+        chart: { count: 3, hue: spread(), chroma: relate("brand"), shape: { solid: 1 } },
+        brand: { hue: fix(250), chroma: spread([0.08, 0.2]), lightness: fix(0.55), shape: { solid: 1 } },
+        muted: { hue: fix(250), chroma: fix(0.08), lightness: fix(0.55), shape: { solid: 1 } },
+      },
+    });
+    const second = definePalette({
+      palettes: {
+        brand: { hue: fix(250), chroma: spread([0.08, 0.2]), lightness: fix(0.55), shape: { solid: 1 } },
+        muted: { hue: fix(250), chroma: fix(0.08), lightness: fix(0.55), shape: { solid: 1 } },
+        chart: { count: 3, hue: spread(), chroma: relate("brand"), shape: { solid: 1 } },
+      },
+    });
+    const chartHues = (r: typeof first) => r.palettes.filter((p) => p.source === "chart").map((p) => p.solid.h);
+    expect(chartHues(first)).toEqual(chartHues(second));
+  });
+
   test("validation catches unknown palette, self-exclusion, bad within, cycles, and empty remaining hues", () => {
     expect(() =>
       definePalette({ palettes: { a: { hue: spread(undefined, { exclude: [{ palette: "missing", within: 20 }] }) } } }),

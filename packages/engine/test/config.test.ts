@@ -80,8 +80,12 @@ test("a spread hue can exclude ranges and palettes", () => {
   expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: -5 }] } } } })).toThrow("/palettes/a/hue/exclude/0/within: must be 0 or more");
   expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: 20, extra: 1 }] } } } })).toThrow('/palettes/a/hue/exclude/0: has an unknown key "extra"');
   expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: ["brand"] } } } })).toThrow("/palettes/a/hue/exclude/0:");
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [null] } } } })).toThrow(
+    "/palettes/a/hue/exclude/0: must be a range [from, to] or { palette, within }",
+  );
   expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand" }] } } } })).toBe(false);
   expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: -5 }] } } } })).toBe(false);
   expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: ["brand"] } } } })).toBe(false);
+  expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [null] } } } })).toBe(false);
 });
 

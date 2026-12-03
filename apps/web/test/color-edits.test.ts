@@ -185,7 +185,7 @@ describe("add, duplicate and remove a color", () => {
     valid(renamed);
   });
 
-  test("adding, toggling, updating and removing palette exclusions", () => {
+  test("adding, updating and removing palette exclusions", () => {
     let config: Config = { palettes: { brand: { color: "#3d63dd" }, distinct: categorical(5) } };
     config = valid(edits.addPaletteExclude(config, "distinct", "brand", 25));
     expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 25 }] }));
@@ -194,14 +194,11 @@ describe("add, duplicate and remove a color", () => {
     expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 30 }] }));
     // Cannot exclude self.
     expect(edits.addPaletteExclude(config, "distinct", "distinct", 20)).toBe(config);
-    // Toggle removes when present, adds when absent.
-    config = valid(edits.togglePaletteExclude(config, "distinct", "brand", 20));
-    expect(config.palettes.distinct!.hue).toEqual(spread());
-    config = valid(edits.togglePaletteExclude(config, "distinct", "brand", 20));
-    expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 20 }] }));
-    // setExclude updates a palette exclusion by index.
+    // setExclude updates a palette exclusion by index; removeExclude removes it.
     config = valid(edits.setExclude(config, "distinct", 0, { palette: "brand", within: 15 }));
     expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 15 }] }));
+    config = valid(edits.removeExclude(config, "distinct", 0));
+    expect(config.palettes.distinct!.hue).toEqual(spread());
   });
 
   test("Distinct preset only excludes default palettes that exist in the config", () => {

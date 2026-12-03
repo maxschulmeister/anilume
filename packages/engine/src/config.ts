@@ -54,7 +54,7 @@ function check(schema: Schema, value: unknown, path: string): void {
       if (!option) return fail(`${path}/rule`, `must be ${quoted(options.map((o) => o.properties!.rule!.const))}`);
       return check(option, value, path);
     }
-    const kind = Array.isArray(value) ? "array" : isObject(value) ? "object" : typeof value;
+    const kind = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
     const option = options.find((o) => o.type === kind);
     if (!option) return fail(path, "must be a range [from, to] or { palette, within }");
     return check(option, value, path);

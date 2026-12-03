@@ -19,7 +19,7 @@ import {
   type Solid,
 } from "@color/engine";
 import { defaultConfig, defaultDistinctExclude, LADDER_STEPS } from "./defaults.ts";
-import { clamp, MAX_WITHIN, MIN_WITHIN, wrapHue, type HueRange } from "./hue.ts";
+import { clamp, DEFAULT_WITHIN, MAX_WITHIN, MIN_WITHIN, wrapHue, type HueRange } from "./hue.ts";
 import { round, solidKey, solidOf, roundSolid } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
@@ -335,7 +335,7 @@ export function addHueRange(config: Config, name: string, kind: "include" | "exc
 }
 
 /** Adds or updates a palette exclusion (±within degrees around another palette). */
-export function addPaletteExclude(config: Config, name: string, target: string, within = 20): Config {
+export function addPaletteExclude(config: Config, name: string, target: string, within = DEFAULT_WITHIN): Config {
   if (target === name || !config.palettes[target]) return config;
   const clamped = clamp(Math.round(within), MIN_WITHIN, MAX_WITHIN);
   const start = toRules(config, name);
@@ -347,14 +347,6 @@ export function addPaletteExclude(config: Config, name: string, target: string, 
     ? list.map((e) => (isPaletteExclusion(e) && e.palette === target ? { palette: target, within: clamped } : e))
     : [...list, { palette: target, within: clamped }];
   return setRule(start, name, "hue", spread(now.range, { exclude }));
-}
-
-/** Toggles a palette exclusion on a hue rule: removes it if present, adds it with `within` if absent. */
-export function togglePaletteExclude(config: Config, name: string, target: string, within = 20): Config {
-  if (target === name || !config.palettes[target]) return config;
-  const current = config.palettes[name]?.hue;
-  const index = current?.rule === "spread" ? (current.exclude ?? []).findIndex((e) => isPaletteExclusion(e) && e.palette === target) : -1;
-  return index >= 0 ? removeExclude(config, name, index) : addPaletteExclude(config, name, target, within);
 }
 
 /** Changes one excluded hue range or palette exclusion. */

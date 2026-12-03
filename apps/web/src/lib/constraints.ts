@@ -1,6 +1,6 @@
-import { fix, isPaletteExclusion, relate, spread, type Config, type HueExclusion, type PaletteConfig, type Property, type Rule, type Solid } from "@color/engine";
+import { fix, isPaletteExclusion, relate, spread, type Config, type HueExclusion, type PaletteConfig, type PaletteExclusion, type Property, type Rule, type Solid } from "@color/engine";
 import { NAME } from "./edits.ts";
-import { hasWidth, MIN_WIDTH } from "./hue.ts";
+import { DEFAULT_WITHIN, hasWidth, MIN_WIDTH } from "./hue.ts";
 import { round, solidKey } from "./oklch.ts";
 
 // The constraints of a color as text: the fields of the color in work and the summary under its name.
@@ -29,10 +29,12 @@ export type Parsed = { readonly ok: true; readonly rule: Rule | undefined } | { 
 
 const NUMBER = String.raw`(\d+(?:\.\d+)?)`;
 const UNIT = String.raw`\s*[°%]?`;
+const PALETTE = NAME.source.slice(1, -1);
 const single = new RegExp(`^${NUMBER}${UNIT}$`);
 const range = new RegExp(`^${NUMBER}${UNIT}\\s*(?:-|–|to)\\s*${NUMBER}${UNIT}$`);
 // A color name: the name pattern without its anchors.
-const follow = new RegExp(String.raw`^(${NAME.source.slice(1, -1)})(?:\s*[×x*]\s*${NUMBER})?(?:\s*([+\-−])\s*${NUMBER}${UNIT})?$`);
+const follow = new RegExp(String.raw`^(${PALETTE})(?:\s*[×x*]\s*${NUMBER})?(?:\s*([+\-−])\s*${NUMBER}${UNIT})?$`);
+const palExclude = new RegExp(String.raw`^(${PALETTE})(?:\s*(?:±|\+-|\+\/-)\s*${NUMBER}${UNIT})?$`);
 
 const limits: Record<Property, number> = { hue: 360, chroma: 100, lightness: 100 };
 
@@ -66,18 +68,21 @@ export function parseRule(property: Property, text: string, config: Config, name
     const not = /^not\s+(.+)$/i.exec(value);
     if (not) {
       const tokens = not[1]!.split(/\s*,\s*|\s+and\s+/).map((t) => t.trim()).filter(Boolean);
+      if (tokens.length === 0) return bad(`Use a color name or ${hueNames.map(([n]) => n).join(", ")}.`);
       const [range, now] = current?.rule === "spread" ? [current.range, current.exclude ?? []] : [undefined, []];
       const entries: HueExclusion[] = [];
       for (const token of tokens) {
-        const palMatch = new RegExp(String.raw`^(${NAME.source.slice(1, -1)})(?:\s*(?:±|\+-|\+\/-)\s*${NUMBER}${UNIT})?$`).exec(token);
-        if (palMatch && config.palettes[palMatch[1]!]) {
+        const palMatch = palExclude.exec(token);
+        if (palMatch && Object.hasOwn(config.palettes, palMatch[1]!)) {
           const target = palMatch[1]!;
           if (target === name) return bad("A color cannot exclude itself.");
           const given = palMatch[2] !== undefined ? Number(palMatch[2]) : undefined;
           if (given !== undefined && (given < 0 || given > 180)) return bad("Use a distance from 0 to 180°.");
-          const prev = now.find((e) => isPaletteExclusion(e) && e.palette === target);
-          const within = given ?? (prev && isPaletteExclusion(prev) ? prev.within : 20);
-          entries.push({ palette: target, within });
+          const prev = now.find((e): e is PaletteExclusion => isPaletteExclusion(e) && e.palette === target);
+          const within = given ?? prev?.within ?? DEFAULT_WITHIN;
+          const existing = entries.findIndex((e) => isPaletteExclusion(e) && e.palette === target);
+          if (existing >= 0) entries[existing] = { palette: target, within };
+          else entries.push({ palette: target, within });
           continue;
         }
         const hueWords = token.toLowerCase().split(/\s+/).filter(Boolean);
@@ -93,7 +98,7 @@ export function parseRule(property: Property, text: string, config: Config, name
     }
     // A color with the same name goes first: the field follows that color.
     const named = hueRange(value.toLowerCase());
-    if (named && !config.palettes[value]) return { ok: true, rule: spread(named, exclude) };
+    if (named && !Object.hasOwn(config.palettes, value)) return { ok: true, rule: spread(named, exclude) };
   }
   match = follow.exec(value);
   if (match) {

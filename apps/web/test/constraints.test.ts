@@ -106,6 +106,12 @@ describe("the text of a field gives a rule", () => {
       rule: spread(undefined, { exclude: [{ palette: "brand", within: 20 }] }),
     });
     expect(parseRule("hue", "not distinct", config, "distinct")).toMatchObject({ ok: false, message: expect.stringMatching(/cannot exclude itself/) });
+    expect(parseRule("hue", "not ,", config, "distinct")).toMatchObject({ ok: false });
+    expect(parseRule("hue", "not constructor", config, "distinct")).toMatchObject({ ok: false });
+    expect(parseRule("hue", "not brand ±10, brand ±30", config, "distinct")).toEqual({
+      ok: true,
+      rule: spread(undefined, { exclude: [{ palette: "brand", within: 30 }] }),
+    });
   });
 
   test("a color with the name of a hue: the field follows the color", () => {

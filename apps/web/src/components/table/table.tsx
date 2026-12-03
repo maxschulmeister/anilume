@@ -8,7 +8,7 @@ import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
 import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
 import { MAX_COLORS, MAX_STEPS } from "@/lib/defaults";
-import { clamp, hasWidth, MAX_WITHIN, MIN_WITHIN } from "@/lib/hue";
+import { clamp, DEFAULT_WITHIN, hasWidth, MAX_WITHIN, MIN_WITHIN } from "@/lib/hue";
 import {
   addCategory,
   addHueRange,
@@ -235,7 +235,7 @@ function AddRange({
   const [from, setFrom] = useState("15");
   const [to, setTo] = useState("45");
   const [target, setTarget] = useState(palettes[0] ?? "");
-  const [within, setWithin] = useState("20");
+  const [within, setWithin] = useState(String(DEFAULT_WITHIN));
   const activeKind = kind === "palette" && palettes.length === 0 ? "exclude" : kind;
   const selectedTarget = palettes.includes(target) ? target : (palettes[0] ?? "");
   const a = Number(from);
@@ -394,7 +394,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
           const p = config.palettes[name];
           if (!p || p.count !== undefined) return false;
           const resolved = result?.palettes.find((r) => r.source === name);
-          if (resolved) return resolved.solid.c >= 0.04;
+          if (resolved) return resolved.kind === "color";
           return !(p.chroma?.rule === "fix" && p.chroma.value < 0.04);
         })
       : [];
@@ -518,7 +518,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
                 const color = paletteHues[entry.palette]?.[0]?.color;
                 const rounded = Math.round(entry.within);
                 return (
-                  <span key={entry.palette} className="hb active">
+                  <span key={`${entry.palette}-${index}`} className="hb active">
                     {color && <i className="sw-dot" style={{ background: color }} />}
                     <span className="hb-name">{entry.palette}</span>
                     <button
@@ -559,7 +559,7 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
                     type="button"
                     className="hb add"
                     aria-label={`Avoid ${name}`}
-                    onClick={() => update((c) => addPaletteExclude(c, source, name, 20))}
+                    onClick={() => update((c) => addPaletteExclude(c, source, name))}
                   >
                     <Icon name="plus" size={10} />
                     {color && <i className="sw-dot" style={{ background: color }} />}

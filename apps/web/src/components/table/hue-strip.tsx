@@ -29,15 +29,15 @@ const same = (a: DragValue, b: DragValue) =>
     ? a.palette === b.palette && a.within === b.within
     : !isPaletteExclusion(a) && !isPaletteExclusion(b) && a[0] === b[0] && a[1] === b[1];
 
-/** The attributes of a slider for one hue. */
-const slider = (label: string, value: number) => ({
+/** The attributes of a slider for one hue or ±within distance. */
+const slider = (label: string, value: number, min = 0, max = 360, text = deg(value)) => ({
   role: "slider",
   tabIndex: 0,
   "aria-label": label,
-  "aria-valuemin": 0,
-  "aria-valuemax": 360,
+  "aria-valuemin": min,
+  "aria-valuemax": max,
   "aria-valuenow": Math.round(value),
-  "aria-valuetext": deg(value),
+  "aria-valuetext": text,
 });
 
 /** What a drag changes: the value, or a part of the included range ("in") or of an excluded entry (its index). */
@@ -167,54 +167,33 @@ export function HueStrip({ rule, value, follows, dots, paletteHues, onValue, onR
     else setLocal({ target, part, value: start });
   };
 
-  const onKey = (target: Target, part: "from" | "to", current: HueRange) => (event: KeyboardEvent) => {
+  const onKey = (target: Target, part: "from" | "to", current: DragValue) => (event: KeyboardEvent) => {
     const step = keyStep(event.key, event.shiftKey);
     if (step === undefined) return;
     event.preventDefault();
-    commit(target, target === "value" ? [wrapHue(Math.round(current[0] + step)), 0] : resizeRange(current, part, step));
+    const next: DragValue = isPaletteExclusion(current)
+      ? { palette: current.palette, within: resizeWithin(current.within, part, step) }
+      : target === "value"
+        ? [wrapHue(Math.round(current[0] + step)), 0]
+        : resizeRange(current, part, step);
+    commit(target, next);
   };
 
-  const onPaletteKey = (index: number, part: "from" | "to", current: PaletteExclusion) => (event: KeyboardEvent) => {
-    const step = keyStep(event.key, event.shiftKey);
-    if (step === undefined) return;
-    event.preventDefault();
-    commit(index, { palette: current.palette, within: resizeWithin(current.within, part, step) });
-  };
-
-  /** A handle at one end of a fixed range: a slider for the keyboard, and the mark of the end. */
-  const handle = (target: "in" | number, part: "from" | "to", current: HueRange, label: string) => {
-    const end = current[part === "from" ? 0 : 1];
+  /** A handle at one end of a fixed range or palette exclusion: a slider for the keyboard, and the mark of the end. */
+  const handle = (target: "in" | number, part: "from" | "to", current: DragValue, label: string, span?: HueRange) => {
+    const box = span ?? (current as HueRange);
+    const end = box[part === "from" ? 0 : 1];
+    const aria = isPaletteExclusion(current)
+      ? slider(label, current.within, MIN_WITHIN, MAX_WITHIN, `±${deg(current.within)}`)
+      : slider(label, end);
     return (
       <>
         <div
           className={`hd ${part}`}
-          {...slider(label, end)}
-          style={{ "--at": at(end), "--half": at(widthOf(current) / 2), "--gap": at((360 - widthOf(current)) / 2) } as CSSProperties}
+          {...aria}
+          style={{ "--at": at(end), "--half": at(widthOf(box) / 2), "--gap": at((360 - widthOf(box)) / 2) } as CSSProperties}
           onPointerDown={begin(target, part)}
           onKeyDown={onKey(target, part, current)}
-        />
-        <i className="mk" style={{ left: at(end) }} />
-      </>
-    );
-  };
-
-  /** A handle at one end of a palette exclusion: dragging or arrow keys change ±within symmetrically. */
-  const paletteHandle = (index: number, part: "from" | "to", current: PaletteExclusion, span: HueRange, label: string) => {
-    const end = span[part === "from" ? 0 : 1];
-    return (
-      <>
-        <div
-          className={`hd ${part}`}
-          role="slider"
-          tabIndex={0}
-          aria-label={label}
-          aria-valuemin={MIN_WITHIN}
-          aria-valuemax={MAX_WITHIN}
-          aria-valuenow={Math.round(current.within)}
-          aria-valuetext={`±${Math.round(current.within)}°`}
-          style={{ "--at": at(end), "--half": at(widthOf(span) / 2), "--gap": at((360 - widthOf(span)) / 2) } as CSSProperties}
-          onPointerDown={begin(index, part)}
-          onKeyDown={onPaletteKey(index, part, current)}
         />
         <i className="mk" style={{ left: at(end) }} />
       </>
@@ -267,9 +246,9 @@ export function HueStrip({ rule, value, follows, dots, paletteHues, onValue, onR
                         </svg>
                       </div>
                     ))}
-                    <i className="anchor" style={{ left: at(anchor.hue), background: anchor.color }} title={`${current.palette} (±${Math.round(current.within)}°)`} />
-                    {paletteHandle(index, "from", current, span, `Excluded ${current.palette}, from`)}
-                    {paletteHandle(index, "to", current, span, `Excluded ${current.palette}, to`)}
+                    <i className="anchor" style={{ left: at(anchor.hue), background: anchor.color }} title={`${current.palette} (±${deg(current.within)})`} />
+                    {handle(index, "from", current, `Excluded ${current.palette}, from`, span)}
+                    {handle(index, "to", current, `Excluded ${current.palette}, to`, span)}
                   </div>
                 );
               })}

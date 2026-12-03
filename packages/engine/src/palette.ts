@@ -419,6 +419,13 @@ function naturalSolids(fit: FittedBase) {
   return (hue: number, kind: ScaleKind, property: "l" | "c") => mean(byKind[kind], hue, property);
 }
 
+class EmptyHueError extends Error {}
+
+interface ResolvedParts {
+  readonly parts: readonly (readonly [number, number])[];
+  readonly length: number;
+}
+
 /**
  * Builds the solver: it computes the solid of each palette from the rules and the spread values.
  * It also finds the moving palettes, whose solid depends on a spread value, directly or through relate.
@@ -432,9 +439,14 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
   );
   const natural = naturalSolids(fit);
 
-  const solve = (values: readonly number[]) => {
+  const solve = (
+    values: readonly number[],
+    subset: readonly Member[] = members,
+    fixedParts?: ReadonlyMap<string, ResolvedParts>,
+  ) => {
     const cache = new Map<string, { value: number; moving: boolean }>();
     const visiting = new Set<string>();
+    const partsCache = new Map<string, ResolvedParts>();
 
     const get = (member: Member, property: Property): { value: number; moving: boolean } => {
       const k = key(member.name, property);
@@ -445,6 +457,33 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
       const result = compute(member, property);
       visiting.delete(k);
       cache.set(k, result);
+      return result;
+    };
+
+    const resolveParts = (member: Member, variable: Variable): ResolvedParts => {
+      const pre = fixedParts?.get(member.source);
+      if (pre) return pre;
+      const cached = partsCache.get(member.source);
+      if (cached) return cached;
+      const rule = member.config.hue;
+      const resolved: (readonly [number, number])[] = [];
+      if (rule?.rule === "spread") {
+        for (const entry of rule.exclude ?? []) {
+          if (!isPaletteExclusion(entry)) {
+            resolved.push(entry);
+            continue;
+          }
+          for (const target of bySource.get(entry.palette) ?? []) {
+            const range = paletteRange(get(target, "hue").value, entry.within);
+            if (range) resolved.push(range);
+          }
+        }
+      }
+      const parts = partsLeft(variable.dynamicExclude![0], variable.dynamicExclude![1], resolved);
+      if (parts.length === 0) throw new EmptyHueError(`The hue of palette "${member.source}" excludes all of its hues`);
+      const length = parts.reduce((sum, [a, b]) => sum + b - a, 0);
+      const result: ResolvedParts = { parts, length };
+      partsCache.set(member.source, result);
       return result;
     };
 
@@ -464,20 +503,7 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
         const index = variableIndex.get(key(member.name, property))!;
         const variable = variables[index]!;
         if (variable.dynamicExclude) {
-          const resolved: (readonly [number, number])[] = [];
-          for (const entry of rule.exclude ?? []) {
-            if (!isPaletteExclusion(entry)) {
-              resolved.push(entry);
-              continue;
-            }
-            for (const target of bySource.get(entry.palette) ?? []) {
-              const range = paletteRange(get(target, "hue").value, entry.within);
-              if (range) resolved.push(range);
-            }
-          }
-          const parts = partsLeft(variable.dynamicExclude[0], variable.dynamicExclude[1], resolved);
-          if (parts.length === 0) throw new Error(`The hue of palette "${member.source}" excludes all of its hues`);
-          const length = parts.reduce((sum, [a, b]) => sum + b - a, 0);
+          const { parts, length } = resolveParts(member, variable);
           return { value: normalize("hue", alongParts(parts, values[index]! * length)), moving: true };
         }
         return { value: normalize(property, valueOf(variable, values[index]!)), moving: true };
@@ -491,12 +517,12 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
 
     const solids = new Map<string, Solid>();
     const moving = new Set<string>();
-    for (const m of members) {
+    for (const m of subset) {
       const [h, c, l] = properties.map((p) => get(m, p));
       solids.set(m.name, { l: l!.value, c: c!.value, h: h!.value });
       if (h!.moving || c!.moving || l!.moving) moving.add(m.name);
     }
-    return { solids, moving };
+    return { solids, moving, resolveParts };
   };
   return solve;
 }
@@ -520,7 +546,7 @@ const together = (a: Member, b: Member) => a.source === b.source || (a.config.co
 
 /**
  * Dependency-first stages of palette groups (Tarjan SCCs).
- * A group that excludes a palette in another group is solved after it, so excluded palettes are never steered by it.
+ * A group that excludes or relates to a palette in another group is solved after it, so upstream palettes are never steered by it.
  */
 function stagesOf(members: readonly Member[]): Set<string>[] {
   const groupBySource = new Map<string, string>();
@@ -533,6 +559,13 @@ function stagesOf(members: readonly Member[]): Set<string>[] {
   const deps = new Map<string, Set<string>>(groups.map((g) => [g, new Set()]));
   for (const m of members) {
     const g = groupOf(m);
+    for (const property of properties) {
+      const rule = m.config[property];
+      if (rule?.rule === "relate") {
+        const target = groupBySource.get(rule.palette);
+        if (target && target !== g) deps.get(g)!.add(target);
+      }
+    }
     const hue = m.config.hue;
     if (hue?.rule === "spread" && hue.exclude) {
       for (const entry of hue.exclude) {
@@ -606,8 +639,8 @@ function place(
 ): number[] {
   const values = initialValues(variables);
   if (variables.length === 0) return values;
-  const { moving } = solve(values);
 
+  const groupBySource = new Map(members.map((m) => [m.source, groupOf(m)]));
   const viewCache = new Map<string, Color[]>();
   const viewOf = (s: Solid) => {
     const k = `${s.l} ${s.c} ${s.h}`;
@@ -628,10 +661,30 @@ function place(
     const stageVars = variables.flatMap((v, i) => (stage.has(groupOf(v.member)) ? [{ v, i }] : []));
     if (stageVars.length === 0) continue;
 
-    const score = (candidate: readonly number[]): number[] => {
-      const seen = [...solve(candidate).solids]
-        .filter(([name]) => stage.has(groupOf(byName.get(name)!)))
-        .map(([name, s]) => ({ name, member: byName.get(name)!, v: viewOf(s) }));
+    const stageMembers = members.filter((m) => stage.has(groupOf(m)));
+    const fixedParts = new Map<string, ResolvedParts>();
+    let hasSameStageDynamic = false;
+    const pre = solve(values, []);
+    for (const { v } of stageVars) {
+      if (!v.dynamicExclude || fixedParts.has(v.member.source)) continue;
+      const rule = v.member.config.hue;
+      const sameStage =
+        rule?.rule === "spread" &&
+        (rule.exclude ?? []).some((e) => isPaletteExclusion(e) && stage.has(groupBySource.get(e.palette)!));
+      if (sameStage) hasSameStageDynamic = true;
+      else fixedParts.set(v.member.source, pre.resolveParts(v.member, v));
+    }
+
+    const score = (candidate: readonly number[]): number[] | null => {
+      let solids: Map<string, Solid>;
+      let moving: Set<string>;
+      try {
+        ({ solids, moving } = solve(candidate, stageMembers, fixedParts));
+      } catch (err) {
+        if (hasSameStageDynamic && err instanceof EmptyHueError) return null;
+        throw err;
+      }
+      const seen = [...solids].map(([name, s]) => ({ name, member: byName.get(name)!, v: viewOf(s) }));
       const distances: number[] = [];
       for (let i = 0; i < seen.length; i++) {
         for (let j = i + 1; j < seen.length; j++) {
@@ -656,7 +709,7 @@ function place(
           const trial = values.slice();
           trial[i] = v.circle ? raw : Math.min(v.to, Math.max(v.from, raw));
           const s = score(trial);
-          if (better(s, best)) {
+          if (s !== null && (best === null || better(s, best))) {
             best = s;
             values[i] = trial[i]!;
             changed = true;
