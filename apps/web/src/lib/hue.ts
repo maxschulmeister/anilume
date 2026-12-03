@@ -67,16 +67,6 @@ export function resizeRange(range: HueRange, side: "from" | "to", delta: number)
   return side === "to" ? [range[0], wrapEnd(range[0] + width)] : [wrapHue(range[1] - width), range[1]];
 }
 
-/** The hue range covered by excluding ±within degrees around a hue. */
-export function withinRange(hue: number, within: number): HueRange {
-  if (within <= 0) {
-    const h = wrapHue(hue);
-    return [h, h];
-  }
-  if (within >= 180) return [0, 360];
-  return [wrapHue(hue - within), wrapEnd(hue + within)];
-}
-
 /** Changes a palette exclusion distance from a drag on either edge handle. */
 export const resizeWithin = (within: number, side: "from" | "to", delta: number): number =>
   clamp(Math.round(within + (side === "to" ? delta : -delta)), MIN_WITHIN, MAX_WITHIN);

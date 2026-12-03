@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hueAt, keyStep, MAX_WITHIN, MIN_WIDTH, MIN_WITHIN, moveRange, partsOf, resizeRange, resizeWithin, widthOf, withinRange, wrapHue } from "../src/lib/hue.ts";
+import { hueAt, keyStep, MAX_WITHIN, MIN_WIDTH, MIN_WITHIN, moveRange, partsOf, resizeRange, resizeWithin, widthOf, wrapHue } from "../src/lib/hue.ts";
 
 // The math of the hue strip: the hue circle from 0° to 360°, left to right.
 
@@ -72,15 +72,6 @@ describe("hue ranges", () => {
     // Narrow hand-edited ranges near an edge never produce negative or >360 bounds.
     expect(resizeRange([0, 3], "from", -5)).toEqual([0, 3]);
     expect(resizeRange([357, 360], "to", 5)).toEqual([357, 360]);
-  });
-
-  test("withinRange covers ±within around a hue, handling 0 and 180 boundaries cleanly", () => {
-    expect(withinRange(200, 25)).toEqual([175, 225]);
-    expect(withinRange(10, 25)).toEqual([345, 35]);
-    expect(withinRange(350, 10)).toEqual([340, 360]);
-    expect(withinRange(0, 0)).toEqual([0, 0]);
-    expect(withinRange(90, 0)).toEqual([90, 90]);
-    expect(withinRange(90, 180)).toEqual([0, 360]);
   });
 
   test(`resizeWithin adjusts symmetric distance and clamps to [${MIN_WITHIN}, ${MAX_WITHIN}]`, () => {

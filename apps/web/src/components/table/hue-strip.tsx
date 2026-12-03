@@ -1,4 +1,4 @@
-import { isPaletteExclusion, type HueExclusion, type PaletteExclusion, type Rule } from "@color/engine";
+import { isPaletteExclusion, withinRange, type HueExclusion, type PaletteExclusion, type Rule } from "@color/engine";
 import { startTransition, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "@/components/parts";
 import {
@@ -11,7 +11,6 @@ import {
   resizeRange,
   resizeWithin,
   widthOf,
-  withinRange,
   wrapHue,
   type HueRange,
 } from "@/lib/hue";

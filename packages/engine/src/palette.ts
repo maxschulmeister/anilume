@@ -210,6 +210,7 @@ function partsLeft(from: number, to: number, exclude: readonly (readonly [number
   let parts: [number, number][] = [[from, to]];
   for (const range of exclude) {
     const [a, end] = hueSpan(range);
+    if (end <= a) continue;
     // The same excluded range one turn lower and one turn higher, because the range can go past 360.
     for (const shift of [-360, 0, 360]) {
       const [x, y] = [a + shift, end + shift];
@@ -235,9 +236,16 @@ const alongParts = (parts: readonly (readonly [number, number])[], position: num
   return parts[parts.length - 1]![1];
 };
 
-/** The hue range excluded around a palette hue: ±within degrees. */
-const paletteRange = (hue: number, within: number): readonly [number, number] | undefined =>
-  within <= 0 ? undefined : within >= 180 ? [0, 360] : [normalize("hue", hue - within), normalize("hue", hue + within)];
+/** The hue range covered by excluding ±within degrees around a hue. */
+export function withinRange(hue: number, within: number): readonly [number, number] {
+  if (within <= 0) {
+    const h = normalize("hue", hue);
+    return [h, h];
+  }
+  if (within >= 180) return [0, 360];
+  const end = normalize("hue", hue + within);
+  return [normalize("hue", hue - within), end === 0 ? 360 : end];
+}
 
 /** The hue of a search value: the value is a position along the parts that are left. */
 const valueOf = (variable: Variable, value: number): number => (variable.parts ? alongParts(variable.parts, value) : value);
@@ -473,9 +481,9 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
             resolved.push(entry);
             continue;
           }
+          if (entry.within <= 0) continue;
           for (const target of bySource.get(entry.palette) ?? []) {
-            const range = paletteRange(get(target, "hue").value, entry.within);
-            if (range) resolved.push(range);
+            resolved.push(withinRange(get(target, "hue").value, entry.within));
           }
         }
       }

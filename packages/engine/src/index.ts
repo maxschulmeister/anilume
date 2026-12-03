@@ -24,6 +24,7 @@ export {
   isPaletteExclusion,
   relate,
   spread,
+  withinRange,
   type Config,
   type Diagnostic,
   type Fix,

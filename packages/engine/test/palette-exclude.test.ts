@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { categorical, definePalette, fix, relate, semantics, spread } from "../src/index.ts";
+import { categorical, definePalette, fix, relate, semantics, spread, withinRange } from "../src/index.ts";
 
 const hueGap = (a: number, b: number) => {
   const d = Math.abs(((a - b) % 360 + 360) % 360);
@@ -200,5 +200,15 @@ describe("palette-relative hue exclusions", () => {
         },
       }),
     ).toThrow("form a cycle");
+  });
+
+  test("withinRange covers ±within around a hue, handling 0, 180, and 360 boundaries cleanly", () => {
+    expect(withinRange(200, 25)).toEqual([175, 225]);
+    expect(withinRange(10, 25)).toEqual([345, 35]);
+    expect(withinRange(350, 10)).toEqual([340, 360]);
+    expect(withinRange(-10, 10)).toEqual([340, 360]);
+    expect(withinRange(0, 0)).toEqual([0, 0]);
+    expect(withinRange(90, 0)).toEqual([90, 90]);
+    expect(withinRange(90, 180)).toEqual([0, 360]);
   });
 });
