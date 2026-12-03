@@ -99,12 +99,15 @@ const valueOf = (step: Step, limit: Limit) =>
       ? Math.abs(step.contrast.apca)
       : step.contrast.wcag;
 
-/** The label of the contrast with the target of the column (the page or a text color), in the model of that target. */
+/** A WCAG ratio rounded down to tenths, as a problem shows it: 4.47 is "4.4". */
+const tenths = (value: number) => (Math.floor(value * 10) / 10).toFixed(1);
+
+/** The label of the contrast with the target of the column (the page or a text color), in the model of that target, rounded down. */
 export function labelOf(column: Column, step: Step): string | undefined {
   const limit = labelTarget(column);
   if (!limit) return undefined;
   const value = valueOf(step, limit);
-  return limit.model === "apca" ? `Lc ${Math.round(value)}` : value.toFixed(1);
+  return limit.model === "apca" ? `Lc ${Math.floor(value)}` : tenths(value);
 }
 
 /**
@@ -184,7 +187,7 @@ export interface Problem {
 
 const modeName: Record<Mode, string> = { light: "Light mode", dark: "Dark mode" };
 const isLower = (patch: Patch) => patch.path[0] === "categories" && patch.path.at(-1) === "min";
-const ratio = (value: number) => `${(Math.floor(value * 10) / 10).toFixed(1)}:1`;
+const ratio = (value: number) => `${tenths(value)}:1`;
 
 /** A contrast value in the model of its limit: "3.2:1" or "Lc 59". */
 const contrastLabel = (limit: Limit | undefined, value: number) => (limit?.model === "apca" ? `Lc ${Math.floor(value)}` : ratio(value));

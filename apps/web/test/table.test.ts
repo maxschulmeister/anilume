@@ -1,7 +1,7 @@
-import { applyFix, definePalette, neutral, radixCategories, semantics, spread, type Config, type Limit } from "@color/engine";
+import { applyFix, definePalette, neutral, radixCategories, semantics, spread, type Config, type Limit, type Step } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { columnsOf, linesOf, problemsOf, type Cell } from "../src/lib/table.ts";
+import { columnsOf, labelOf, linesOf, problemsOf, type Cell } from "../src/lib/table.ts";
 
 const result = definePalette(defaultConfig);
 
@@ -89,6 +89,13 @@ describe("the lines: one for each color", () => {
 
     test("an APCA target on light text: the Lc value of white text", () => {
       expect(solidCells(withSolid({ against: "light text", min: 60, model: "apca" }))[0]!.label).toMatch(/^Lc \d+$/);
+    });
+
+    test("a label rounds down, as the problem text: 4.47 is 4.4, Lc 75.9 is Lc 75", () => {
+      const step = { contrast: { wcag: 4.47, apca: -75.9 } } as Step;
+      const column = (limit: Limit) => ({ ...columnsOf(defaultConfig)[4]!, limits: [limit] });
+      expect(labelOf(column({ against: "page", min: 4.5 }), step)).toBe("4.4");
+      expect(labelOf(column({ against: "page", min: 75, model: "apca" }), step)).toBe("Lc 75");
     });
 
     test("the text steps keep their contrast with the page", () => {
@@ -206,6 +213,8 @@ describe("the problems", () => {
     // White text on Radix orange #f76b15 is 2.97:1.
     expect(problem!.message).toBe("Step 9: 2.9:1, needs 4.5:1 on light text");
     expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust color", "Accept 2.9:1"]);
+    // The cell label rounds down as the problem text does.
+    expect(linesOf(config, each, "light", "srgb")[0]!.slots[3]![0]!.label).toBe("2.9");
     for (const { fix } of problem!.fixes) {
       const next = applyFix(config, fix);
       expect(problemsOf(next, definePalette(next), "light")).toEqual({});
