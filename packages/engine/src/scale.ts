@@ -3,9 +3,17 @@ import type { Mode, ScaleKind } from "./base.ts";
 import { weightedSteps, type FittedBase } from "./fit.ts";
 import { fromLch, toLch, type Lch } from "./lch.ts";
 import { contrast } from "./contrast.ts";
-import { sampleShape, type Categories, type Limit, type Shape } from "./shape.ts";
+import { isFixedTarget, isTextTarget, sampleShape, textColors, type Categories, type Limit, type Shape, type TextTarget } from "./shape.ts";
 
 export type Gamut = "srgb" | "p3";
+
+/** Each text color as the browser shows it in each gamut. */
+const textsIn = Object.fromEntries(
+  (["srgb", "p3"] as const).map((gamut) => [
+    gamut,
+    Object.fromEntries(Object.entries(textColors).map(([name, color]) => [name, new Color(color).to(gamut).toGamut({ method: "css" })])),
+  ]),
+) as Record<Gamut, Record<TextTarget, Color>>;
 
 export interface Context {
   readonly mode: Mode;
@@ -297,10 +305,19 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   const lighter = context.mode === "dark";
   const fixed = (i: number) => steps[i]!.source === "override" || (i === solidIndex && !options.adjustSolid);
   const limitsOf = (i: number) => categories[steps[i]!.category]!.limits ?? [];
+  const texts = textsIn[gamut];
   const targets = (limit: Limit) =>
-    limit.against === "page" ? [backdrop] : steps.filter((s) => s.category === limit.against).map((s) => s.rendered.parsed);
-  const worst = (color: Color, limit: Limit, against: readonly Color[]) =>
-    Math.min(...against.map((t) => contrast(color, t, limit.model ?? "wcag")));
+    limit.against === "page"
+      ? [backdrop]
+      : isTextTarget(limit.against)
+        ? [texts[limit.against]]
+        : steps.filter((s) => s.category === limit.against).map((s) => s.rendered.parsed);
+  // On a text color, the step is the background of the text; else the step is the foreground.
+  const worst = (color: Color, limit: Limit, against: readonly Color[]) => {
+    const model = limit.model ?? "wcag";
+    const onText = isTextTarget(limit.against);
+    return Math.min(...against.map((t) => (onText ? contrast(t, color, model) : contrast(color, t, model))));
+  };
   const failingAt = (i: number, color: Color) =>
     limitsOf(i).flatMap((limit) => {
       const achieved = worst(color, limit, targets(limit));
@@ -380,7 +397,7 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
   const sideOf = (i: number) => {
     const step = steps[i]!;
     const bounds = limitsOf(i).flatMap((limit) => {
-      if (limit.against === "page") return [];
+      if (isFixedTarget(limit.against)) return [];
       const others = steps.filter((s) => s.category === limit.against);
       const before = others.filter((s) => s.position < step.position).map((s) => s.lch.l);
       const after = others.filter((s) => s.position > step.position).map((s) => s.lch.l);
@@ -454,13 +471,13 @@ export function createScale(fit: FittedBase, options: ScaleOptions): ScaleResult
     return changed;
   };
 
-  // Limits against the background, then limits against other categories, then the order; again until nothing moves,
+  // Limits against the background or a text color, then limits against other categories, then the order; again until nothing moves,
   // because an order move can change the contrast of limits against the moved step.
   for (let round = 0; round < 4; round++) {
     let changed = false;
     for (const page of [true, false]) {
       steps.forEach((_, i) => {
-        if (i !== solidIndex && limitsOf(i).some((limit) => (limit.against === "page") === page)) changed = correct(i) || changed;
+        if (i !== solidIndex && limitsOf(i).some((limit) => isFixedTarget(limit.against) === page)) changed = correct(i) || changed;
       });
     }
     if (!order() && !changed) break;

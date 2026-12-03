@@ -1,7 +1,7 @@
-import { applyFix, definePalette, neutral, radixCategories, semantics, spread, type Config } from "@color/engine";
+import { applyFix, definePalette, neutral, radixCategories, semantics, spread, type Config, type Limit, type Step } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
-import { columnsOf, linesOf, problemsOf } from "../src/lib/table.ts";
+import { columnsOf, labelOf, linesOf, problemsOf, type Cell } from "../src/lib/table.ts";
 
 const result = definePalette(defaultConfig);
 
@@ -59,6 +59,49 @@ describe("the lines: one for each color", () => {
     const darkMain: Config = { ...defaultConfig, categories: { ...radixCategories, text: { ...radixCategories.text!, main: 12 } } };
     const moved = linesOf(darkMain, definePalette(darkMain), "light", "srgb")[6]!;
     expect(moved.slots[4]!.map((cell) => cell?.number ?? null)).toEqual([null, 2]);
+  });
+
+  describe("a target on a text color: the steps show their contrast with that text, drawn in that text color", () => {
+    // Only the brand: the tests read only its line.
+    const withSolid = (limit: Limit): Config => ({
+      palettes: { brand: defaultConfig.palettes.brand! },
+      categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [limit] } },
+    });
+    const solidCells = (config: Config, mode: "light" | "dark" = "light", each = definePalette(config)) => linesOf(config, each, mode, "srgb")[0]!.slots[3]! as Cell[];
+
+    test("on light text: the WCAG contrast of white text, in white", () => {
+      const cells = solidCells(withSolid({ against: "light text", min: 3 }));
+      // The brand #3d63dd: white text on it is 5.21:1.
+      expect(cells[0]).toMatchObject({ hex: "#3d63dd", label: "5.2", on: "light text", ink: "light", labelColor: "#ffffff" });
+      expect(cells[1]!.label).toMatch(/^\d+\.\d$/);
+    });
+
+    test("on dark text: the contrast of the dark text, in the dark text color, in both modes", () => {
+      const config = withSolid({ against: "dark text", min: 3 });
+      const each = definePalette(config);
+      for (const mode of ["light", "dark"] as const) {
+        const [cell] = solidCells(config, mode, each);
+        expect(cell).toMatchObject({ on: "dark text", ink: "dark", labelColor: "#202020" });
+      }
+      // #202020 on the brand #3d63dd is 3.12:1.
+      expect(solidCells(config, "light", each)[0]!.label).toBe("3.1");
+    });
+
+    test("an APCA target on light text: the Lc value of white text", () => {
+      expect(solidCells(withSolid({ against: "light text", min: 60, model: "apca" }))[0]!.label).toMatch(/^Lc \d+$/);
+    });
+
+    test("a label rounds down, as the problem text: 4.47 is 4.4, Lc 75.9 is Lc 75", () => {
+      const step = { contrast: { wcag: 4.47, apca: -75.9 } } as Step;
+      const column = (limit: Limit) => ({ ...columnsOf(defaultConfig)[4]!, limits: [limit] });
+      expect(labelOf(column({ against: "page", min: 4.5 }), step)).toBe("4.4");
+      expect(labelOf(column({ against: "page", min: 75, model: "apca" }), step)).toBe("Lc 75");
+    });
+
+    test("the text steps keep their contrast with the page", () => {
+      const text = linesOf(withSolid({ against: "light text", min: 3 }), result, "light", "srgb")[0]!.slots[4]!;
+      expect(text.map((cell) => cell?.on)).toEqual(["page", "page"]);
+    });
   });
 
   test("before the first result, each color has a line with empty steps", () => {
@@ -161,6 +204,21 @@ describe("the problems", () => {
     expect(problemsOf(next, definePalette(next), "light")).toEqual({});
     const adjusted = applyFix(config, problem!.fixes[0]!.fix);
     expect(problemsOf(adjusted, definePalette(adjusted), "light")).toEqual({});
+  });
+
+  test("an exact color below a target on light text: its contrast with white text, Adjust color and Accept", () => {
+    const config: Config = { palettes: { brand: { color: "#f76b15" } }, categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [{ against: "light text", min: 4.5 }] } } };
+    const each = definePalette(config);
+    const [problem] = problemsOf(config, each, "light").brand!;
+    // White text on Radix orange #f76b15 is 2.97:1.
+    expect(problem!.message).toBe("Step 9: 2.9:1, needs 4.5:1 on light text");
+    expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust color", "Accept 2.9:1"]);
+    // The cell label rounds down as the problem text does.
+    expect(linesOf(config, each, "light", "srgb")[0]!.slots[3]![0]!.label).toBe("2.9");
+    for (const { fix } of problem!.fixes) {
+      const next = applyFix(config, fix);
+      expect(problemsOf(next, definePalette(next), "light")).toEqual({});
+    }
   });
 
   test("a hue that excludes ranges is a normal line", () => {

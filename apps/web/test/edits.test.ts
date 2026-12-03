@@ -117,6 +117,9 @@ describe("categories", () => {
     expect(edits.addCategory(base, "text")).toBe(base);
     expect(edits.categoryNameProblem(base, "text")).toMatch(/no other category/);
     expect(edits.categoryNameProblem(base, "page")).toMatch(/page background/);
+    // The text colors of a target have a space, so the rule for names already keeps them out.
+    expect(edits.categoryNameProblem(base, "light text")).toMatch(/Start with a letter/);
+    expect(edits.categoryNameProblem(base, "dark text")).toMatch(/Start with a letter/);
     expect(edits.categoryNameProblem(base, "2nd")).toMatch(/Start with a letter/);
   });
 

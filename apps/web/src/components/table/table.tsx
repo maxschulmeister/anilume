@@ -37,7 +37,8 @@ import { columnsOf, hexOf, linesOf, problemsOf, type Cell, type Column, type Lin
 const ADD = "+";
 
 /** The text of a step, for the tooltip and for a screen reader. */
-const stepText = (cell: Cell) => `Step ${cell.number}: ${cell.hex}${cell.label ? `, ${cell.label}${cell.label.startsWith("Lc") ? "" : ":1"} on the page` : ""}`;
+const stepText = (cell: Cell) =>
+  `Step ${cell.number}: ${cell.hex}${cell.label ? `, ${cell.label}${cell.label.startsWith("Lc") ? "" : ":1"} ${cell.on === "page" ? "on the page" : `with ${cell.on}`}` : ""}`;
 
 /** The steps of one column: runs of steps are one rounded group; empty slots stay empty. */
 function StepColumn({ slots, marked }: { slots: readonly (Cell | null)[]; marked: ReadonlySet<number> }) {
@@ -56,7 +57,7 @@ function StepColumn({ slots, marked }: { slots: readonly (Cell | null)[]; marked
             <i
               key={cell.number}
               className={`ink-${cell.ink}${marked.has(cell.number) ? " bad" : ""}`}
-              style={{ background: cell.color }}
+              style={{ background: cell.color, ...(cell.labelColor && { color: cell.labelColor }) }}
               role="img"
               aria-label={stepText(cell)}
               title={stepText(cell)}

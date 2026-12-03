@@ -64,6 +64,8 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
       <div className="pr">
         <Select aria-label="Measured on" className="fill" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
           <option value="page">on page</option>
+          <option value="light text">on light text</option>
+          <option value="dark text">on dark text</option>
           {others.map((other) => (
             <option key={other} value={other}>
               on {other}

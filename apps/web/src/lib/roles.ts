@@ -1,6 +1,8 @@
 import {
   contrast,
   radixCategories,
+  solidText,
+  textColorIn,
   toCss,
   toJson,
   toShadcn,
@@ -12,6 +14,7 @@ import {
   type PaletteResult,
   type ShadcnRoles,
   type Step,
+  type TextTarget,
 } from "@color/engine";
 import Color from "colorjs.io";
 
@@ -131,6 +134,8 @@ export interface PreviewRoles {
   readonly charts: readonly Palette[];
   /** The page background of each mode. */
   readonly pages: Partial<Record<Mode, string>>;
+  /** The text color of a solid target on light or dark text: the text on the primary solid. */
+  readonly solidText?: TextTarget;
 }
 
 /**
@@ -151,7 +156,8 @@ export function previewRoles(result: PaletteResult, choice: ShadcnRoles = {}): P
   ) as Partial<Record<SemanticRole, Palette>>;
   const primary = selection.primary ?? colors[0] ?? first;
   const charts = selection.charts.length > 0 ? [...selection.charts, ...selection.moreCharts] : [primary];
-  return { neutral: selection.neutral ?? primary, primary, semantic, charts, pages: result.contexts };
+  const text = solidText(result);
+  return { neutral: selection.neutral ?? primary, primary, semantic, charts, pages: result.contexts, ...(text && { solidText: text }) };
 }
 
 type Which = "first" | "second" | "last";
@@ -188,12 +194,14 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
   const color = (palette: Palette, category: string, which: Which) => pickStep(steps(palette), category, which).color;
   const n = (category: string, which: Which) => color(roles.neutral, category, which);
 
-  // Text on a solid step: white, or the darkest neutral text of light mode, whichever has more contrast in sRGB.
-  const white = { srgb: "#ffffff", p3: "color(display-p3 1 1 1)" } as const;
+  // Text on a solid step, as in toShadcn: the text color of a solid target on light or dark text. Without one: white,
+  // or the darkest neutral text of light mode, whichever has more contrast in sRGB.
   const ink = (of: Gamut) => pickStep(roles.neutral.scales.light?.[of] ?? steps(roles.neutral, of), "text", "last").color;
   const onSolid = (palette: Palette) => {
+    const target = roles.solidText;
+    if (target) return textColorIn(target, gamut);
     const solid = pickStep(steps(palette, "srgb"), "solid", "first").color;
-    return hasLightText(solid, ink("srgb")) ? white[gamut] : ink(gamut);
+    return hasLightText(solid, ink("srgb")) ? textColorIn("light text", gamut) : ink(gamut);
   };
 
   const text = n("text", "last");

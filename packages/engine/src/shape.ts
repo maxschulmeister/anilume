@@ -1,9 +1,32 @@
 import type { ContrastModel } from "./contrast.ts";
 
+/**
+ * The text colors that a limit can measure on: the steps of the category are then the background of the text.
+ * They are the same in both modes. The dark text is a near-black, so it does not depend on a palette of the config.
+ */
+export const textColors = { "light text": "#ffffff", "dark text": "#202020" } as const;
+
+export type TextTarget = keyof typeof textColors;
+
+export const isTextTarget = (against: string): against is TextTarget => Object.hasOwn(textColors, against);
+
+/** The targets of a limit that are not categories: the page and the text colors. A category cannot have these names. */
+const fixedTargets: readonly string[] = ["page", ...Object.keys(textColors)];
+
+/** True for a target that does not depend on other steps: the page, or a text color. */
+export const isFixedTarget = (against: string) => against === "page" || isTextTarget(against);
+
+/** The names of the fixed targets in quotes, as a list in a sentence: "page", "light text" and "dark text". */
+export const fixedTargetList = (word: "and" | "or") => {
+  const names = fixedTargets.map((name) => `"${name}"`);
+  return `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;
+};
+
 /** A smallest contrast for the steps of a category. */
 export interface Limit {
   /**
-   * "page" for the page background, or the name of another category: each of its steps in the same palette.
+   * "page" for the page background, "light text" or "dark text" for text on the steps (see `textColors`),
+   * or the name of another category: each of its steps in the same palette.
    * When the shape has no steps of that category, the limit has nothing to check.
    */
   readonly against: string;
@@ -44,6 +67,7 @@ export const radix12 = { background: 2, component: 3, border: 3, solid: 2, text:
 /** Checks the ranges and contrast limits of the categories. */
 export function validateCategories(categories: Categories) {
   for (const [name, category] of Object.entries(categories)) {
+    if (isFixedTarget(name)) throw new Error(`Use a different name for the category "${name}". The names ${fixedTargetList("and")} are for limits.`);
     const [from, to] = category.range;
     if (!(from <= category.main && category.main <= to)) {
       throw new Error(`Category "${name}" must have range start <= main <= range end`);
@@ -51,7 +75,7 @@ export function validateCategories(categories: Categories) {
     for (const limit of category.limits ?? []) {
       const what = `A limit of category "${name}"`;
       if (limit.against === name) throw new Error(`${what} is against its own category`);
-      if (limit.against !== "page" && !categories[limit.against]) {
+      if (!isFixedTarget(limit.against) && !categories[limit.against]) {
         throw new Error(`${what} is against an unknown category "${limit.against}"`);
       }
       if (limit.model !== undefined && limit.model !== "wcag" && limit.model !== "apca") {

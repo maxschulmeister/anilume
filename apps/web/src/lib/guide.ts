@@ -1,4 +1,4 @@
-import { categorical, neutral, radix12, radixCategories, semantics } from "@color/engine";
+import { categorical, neutral, radix12, radixCategories, semantics, textColors } from "@color/engine";
 import { hueNames, hueRange } from "./constraints.ts";
 import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { TIME_LIMIT_MS } from "./engine-thread.ts";
@@ -96,7 +96,7 @@ The answer (200):
 
 - \`palettes\`: \`source\` is the palette in the config. A palette with \`count\` gives \`name-1\` to \`name-n\`. \`categories\` gives the step numbers of each category. \`light\` and \`dark\` are the sRGB hex colors of the steps in each mode: step n is item n − 1. With the default shape, step 9 is the solid color and steps 11–12 are text. With another shape the numbers change: use \`categories\`.
 - \`solid\`: the OKLCH values of the solid step in light mode (\`l\` 0–1, \`c\` chroma, \`h\` hue in degrees).
-- \`contrast\`: the contrast with the page of each step whose category has a limit against the page, as the app shows it. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again. The default checks and these labels measure steps against the page. Text on a solid step is not checked: on a light solid (yellow, orange, a light brand), use a dark text step, not white. The shadcn/ui code chooses the foreground of \`primary\` with the most contrast.
+- \`contrast\`: the contrast of each step whose category has a limit against the page, light text or dark text, as the app shows it. A step has the value of the first such limit. \`4.6\` is WCAG 4.6:1, \`Lc 76\` is APCA. Do not calculate it again. The default checks measure only the steps against the page: text on a solid step is not checked. To check it, add a limit against light text or dark text to \`solid\` (see Categories). Then the shadcn/ui code puts that text color on \`primary\`. Without such a limit, it chooses the foreground of \`primary\` with the most contrast.
 - \`roles\`: the palettes that the shadcn/ui code uses. The ${CHART_COUNT} chart roles take the palettes of a count first. With fewer than ${CHART_COUNT} of them, other color palettes (for example \`warning\`) fill the other chart roles. To choose other palettes, give \`roles\`.
 - An error gives 400: \`{ "ok": false, "message": "..." }\`. The message tells the problem. Change the config.
 
@@ -127,6 +127,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 ### Categories, shape and page
 
 - The default categories, on a ladder of ${LADDER_STEPS} steps: \`${json(radixCategories)}\`. A \`limit\` is \`{ "against": "page" or a category, "min": 4.5, "model": "wcag" or "apca" }\` (\`model\` default: wcag). The engine moves a step until it passes its limits.
+- \`"against": "light text"\` (${textColors["light text"]}) or \`"dark text"\` (${textColors["dark text"]}): the steps are the background of text in that color, in both modes. The solid step of a palette stays: give \`"adjust": true\` to the palettes whose solid step can move. A category cannot have the name \`page\`, \`light text\` or \`dark text\`.
 - \`"categories"\` replaces all the default categories. Write all five, and change only what the user asks.
 - \`"shape"\`: the number of steps of each category for all palettes. Default: \`${json(radix12)}\`. The steps of a category spread over its range. The app shows 0 to ${MAX_STEPS} steps in each category.
 - \`"contexts": ${json(defaultBackgrounds)}\`: the page color of each mode (these are the defaults). Give one or both.
@@ -143,6 +144,7 @@ A name starts with a letter and has only letters, digits and hyphens. It becomes
 - "5 chart colors": \`"chart": ${json(charts)}\`. More than 8: also \`"lightness": ${json(categorical(9).lightness)}\`.
 - "Without red", "no green": add the range of the name to \`exclude\` of the hue, about ${WIDER}° wider on each side (the ends of an excluded range can be used). For example "no green": \`"exclude": ${json([[green[0] - WIDER, green[1] + WIDER]])}\`. The hue names (the app uses the same): ${hues}.
 - "Dark page #0b0b0f": \`"contexts": { "dark": "#0b0b0f" }\`. "Dark-first": check with \`&mode=dark\`, and tell the user to select Dark in the app. The link does not keep the mode.
+- "White text on buttons", "lighter button text": the five categories, with \`"limits": [{ "against": "light text", "min": 4.5 }]\` on \`solid\` (3 for large or bold text), and \`"adjust": true\` on the palettes whose solid step can move. "Dark text on buttons": \`"dark text"\`.
 - "Text with APCA 75 on the page": the five categories, with \`"limits": [{ "against": "page", "min": 75, "model": "apca" }]\` on \`text\`. "AAA": \`"min": 7\`.
 - "3 steps of background": \`"shape"\` with \`"background": 3\` and the other default numbers.
 - "No other colors": only the palettes that the user names. When the user does not say "only", an app theme usually needs a brand, a gray and status colors: add them.

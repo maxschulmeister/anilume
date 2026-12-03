@@ -3,6 +3,7 @@ import type { Mode } from "./base.ts";
 import { contrast } from "./contrast.ts";
 import type { Config, Palette, PaletteResult } from "./palette.ts";
 import type { Gamut, Step } from "./scale.ts";
+import { isTextTarget, textColors, type TextTarget } from "./shape.ts";
 
 type Entries = [name: string, value: string][];
 /** CSS variables for each mode and gamut. */
@@ -114,6 +115,20 @@ function pick(palette: Palette, mode: Mode, gamut: Gamut, category: string, whic
   return step;
 }
 
+/** The text color that the first limit of the solid category on light or dark text asks for. Undefined without such a limit. */
+export function solidText(result: PaletteResult): TextTarget | undefined {
+  const limit = result.categories.solid?.limits?.find((l) => isTextTarget(l.against));
+  return limit?.against as TextTarget | undefined;
+}
+
+/** Each text color in each gamut: a hex value for sRGB, a display-p3 color for P3. */
+const textStrings = Object.fromEntries(
+  Object.entries(textColors).map(([name, hex]) => [name, { srgb: hex, p3: new Color(hex).to("p3").toString({ precision: 4 }) }]),
+) as Record<TextTarget, Record<Gamut, string>>;
+
+/** A text color in a gamut: a hex value for sRGB, a display-p3 color for P3. */
+export const textColorIn = (target: TextTarget, gamut: Gamut) => textStrings[target][gamut];
+
 /**
  * A shadcn/ui theme: its color variables for light and dark mode, and the Tailwind v4 theme that maps them.
  * The radius stays in your own stylesheet. The roles default to: neutral, the first gray palette;
@@ -122,12 +137,15 @@ function pick(palette: Palette, mode: Mode, gamut: Gamut, category: string, whic
  */
 export function toShadcn(result: PaletteResult, roles: ShadcnRoles = {}): string {
   const { primary, neutral, destructive, charts } = rolesOf(result, roles);
-  // Text on the primary solid: white, or the darkest neutral text of light mode, whichever has more contrast.
+  // Text on the primary solid: the text color of a solid target on light or dark text, the same in both modes.
+  // Without one: white, or the darkest neutral text of light mode, whichever has more contrast.
   // The choice is made once for each mode in sRGB, so both gamuts show the same one.
-  const white = { srgb: "#ffffff", p3: "color(display-p3 1 1 1)" } as const;
+  const target = solidText(result);
+  const white = textStrings["light text"];
   const ink = (gamut: Gamut) => pick(neutral, "light", gamut, "text", "last").color;
   const onSolid = Object.fromEntries(
     modesOf(result).map((mode) => {
+      if (target) return [mode, (gamut: Gamut) => textColorIn(target, gamut)];
       const solid = new Color(pick(primary, mode, "srgb", "solid", 0).color);
       const useWhite = contrast(new Color(white.srgb), solid, "wcag") >= contrast(new Color(ink("srgb")), solid, "wcag");
       return [mode, (gamut: Gamut) => (useWhite ? white[gamut] : ink(gamut))];

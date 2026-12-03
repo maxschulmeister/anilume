@@ -1,4 +1,21 @@
-import { type Config, type Diagnostic, type Fix, type Gamut, type Limit, type Mode, type Palette, type PaletteResult, type Patch, type Step } from "@color/engine";
+import {
+  contrast,
+  isFixedTarget,
+  isTextTarget,
+  textColors,
+  type Config,
+  type Diagnostic,
+  type Fix,
+  type Gamut,
+  type Limit,
+  type Mode,
+  type Palette,
+  type PaletteResult,
+  type Patch,
+  type Step,
+  type TextTarget,
+} from "@color/engine";
+import Color from "colorjs.io";
 import { categoriesOf, shapeOf } from "./edits.ts";
 import { hasLightText, pickStep } from "./roles.ts";
 
@@ -37,10 +54,14 @@ export interface Cell {
   /** The color in the gamut of the screen. */
   readonly color: string;
   readonly hex: string;
-  /** The contrast with the page, for a category with a target against the page. */
+  /** The contrast with the target of the category: the page, or the text color on the step. */
   readonly label?: string;
-  /** Light text on a dark step, dark text on a light step. */
+  /** What the label measures the step on. */
+  readonly on?: "page" | TextTarget;
+  /** Light text on a dark step, dark text on a light step. On a text color: the side of that color. */
   readonly ink: "light" | "dark";
+  /** On a text color: the label is drawn in that color. */
+  readonly labelColor?: string;
 }
 
 export interface Line {
@@ -61,11 +82,32 @@ export interface Line {
 const positionsOf = (column: Column, count: number) =>
   count === 1 ? [column.main] : Array.from({ length: count }, (_, i) => column.range[0] + ((column.range[1] - column.range[0]) * i) / (count - 1));
 
-/** The label of the contrast with the page, in the model of the first target against the page. */
+/** The first target of a column on the page or on a text color: the target that its labels show. */
+const labelTarget = (column: Column) => column.limits.find((l) => isFixedTarget(l.against));
+
+/** The text colors, parsed once. */
+const texts = Object.fromEntries(Object.entries(textColors).map(([name, color]) => [name, new Color(color)])) as Record<TextTarget, Color>;
+
+/**
+ * The contrast of a step for a limit on the page or a text color, in the model of the limit: on a text color, the contrast
+ * of text in that color on the step, as the engine measures it; on the page, the contrast of the step.
+ */
+const valueOf = (step: Step, limit: Limit) =>
+  isTextTarget(limit.against)
+    ? contrast(texts[limit.against], new Color(step.color), limit.model ?? "wcag")
+    : limit.model === "apca"
+      ? Math.abs(step.contrast.apca)
+      : step.contrast.wcag;
+
+/** A WCAG ratio rounded down to tenths, as a problem shows it: 4.47 is "4.4". */
+const tenths = (value: number) => (Math.floor(value * 10) / 10).toFixed(1);
+
+/** The label of the contrast with the target of the column (the page or a text color), in the model of that target, rounded down. */
 export function labelOf(column: Column, step: Step): string | undefined {
-  const limit = column.limits.find((l) => l.against === "page");
+  const limit = labelTarget(column);
   if (!limit) return undefined;
-  return limit.model === "apca" ? `Lc ${Math.round(Math.abs(step.contrast.apca))}` : step.contrast.wcag.toFixed(1);
+  const value = valueOf(step, limit);
+  return limit.model === "apca" ? `Lc ${Math.floor(value)}` : tenths(value);
 }
 
 /**
@@ -74,13 +116,18 @@ export function labelOf(column: Column, step: Step): string | undefined {
  */
 function slotsOf(column: Column, steps: readonly (Step & { number: number; hex: string })[]): (Cell | null)[] {
   const own = steps.filter((s) => s.category === column.name);
-  const cell = (s: (typeof own)[number]): Cell => ({
-    number: s.number,
-    color: s.color,
-    hex: s.hex,
-    ...(labelOf(column, s) !== undefined ? { label: labelOf(column, s)! } : {}),
-    ink: hasLightText(s.hex, "#000000") ? "light" : "dark",
-  });
+  const target = labelTarget(column)?.against;
+  const text = target !== undefined && isTextTarget(target) ? target : undefined;
+  const cell = (s: (typeof own)[number]): Cell => {
+    const label = labelOf(column, s);
+    return {
+      number: s.number,
+      color: s.color,
+      hex: s.hex,
+      ...(label !== undefined ? { label, on: text ?? "page" } : {}),
+      ...(text ? { ink: text === "light text" ? "light" : "dark", labelColor: textColors[text] } : { ink: hasLightText(s.hex, "#000000") ? "light" : "dark" }),
+    };
+  };
   if (own.length >= column.count) return own.map(cell);
   const shared = positionsOf(column, column.count);
   const slots: (Cell | null)[] = shared.map(() => null);
@@ -140,7 +187,7 @@ export interface Problem {
 
 const modeName: Record<Mode, string> = { light: "Light mode", dark: "Dark mode" };
 const isLower = (patch: Patch) => patch.path[0] === "categories" && patch.path.at(-1) === "min";
-const ratio = (value: number) => `${(Math.floor(value * 10) / 10).toFixed(1)}:1`;
+const ratio = (value: number) => `${tenths(value)}:1`;
 
 /** A contrast value in the model of its limit: "3.2:1" or "Lc 59". */
 const contrastLabel = (limit: Limit | undefined, value: number) => (limit?.model === "apca" ? `Lc ${Math.floor(value)}` : ratio(value));
@@ -163,12 +210,12 @@ function fixLabel(fix: Fix, config: Config): string {
   return lowers.length > 0 ? `${action} and accept ${accept}` : action;
 }
 
-/** The contrast of a step with the page in a model: the smallest over the gamuts of the finding. */
+/** The contrast of a step with the page or a text color in a model: the smallest over the gamuts of the finding. */
 function reached(palette: Palette | undefined, diagnostic: Diagnostic, limit: Limit): number | undefined {
-  if (!palette || !diagnostic.mode || diagnostic.step === undefined || limit.against !== "page") return undefined;
-  const values = (diagnostic.gamuts ?? ["srgb"]).map((gamut) => palette.scales[diagnostic.mode!]?.[gamut]?.[diagnostic.step! - 1]?.contrast);
-  if (values.some((v) => v === undefined)) return undefined;
-  return Math.min(...values.map((v) => (limit.model === "apca" ? Math.abs(v!.apca) : v!.wcag)));
+  if (!palette || !diagnostic.mode || diagnostic.step === undefined || !isFixedTarget(limit.against)) return undefined;
+  const steps = (diagnostic.gamuts ?? ["srgb"]).map((gamut) => palette.scales[diagnostic.mode!]?.[gamut]?.[diagnostic.step! - 1]);
+  if (steps.some((s) => s === undefined)) return undefined;
+  return Math.min(...steps.map((s) => valueOf(s!, limit)));
 }
 
 /**
@@ -229,12 +276,12 @@ export function problemsOf(config: Config, result: PaletteResult, mode: Mode): R
       const category = palette?.scales[d.mode ?? mode]?.srgb[(d.step ?? 1) - 1]?.category;
       const known = values.every((v) => v !== undefined) && shownValues.every((v) => v !== undefined) && limits.length > 0 && category !== undefined;
       // One value for each limit, in the model of that limit.
-      const need = limits.map((l) => (l.model === "apca" ? `Lc ${l.min}` : `${l.min}:1`)).join(" and ");
+      const need = limits.map((l) => `${l.model === "apca" ? `Lc ${l.min}` : `${l.min}:1`}${isTextTarget(l.against) ? ` on ${l.against}` : ""}`).join(" and ");
       const has = known ? `${limits.map((l, k) => contrastLabel(l, shownValues[k]!)).join(" and ")}, ` : "";
       const message =
         d.code === "order"
           ? `${where} ${d.step}: it cannot stay in order and reach ${need}`
-          : `${where} ${d.step}: ${has}needs ${need}${limits.some((l) => l.against !== "page") ? " on its other steps" : ""}`;
+          : `${where} ${d.step}: ${has}needs ${need}${limits.some((l) => !isFixedTarget(l.against)) ? " on its other steps" : ""}`;
       const fixes: { label: string; fix: Fix }[] = [{ label: fixLabel(d.fix, config), fix: d.fix }];
       if (known && !d.fix.patches.every(isLower)) {
         const own = categories[category!]?.limits ?? [];

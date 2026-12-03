@@ -1,4 +1,5 @@
-import { applyFix, categorical, configSchema, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
+import { applyFix, categorical, configSchema, contrast, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type Config } from "@color/engine";
+import Color from "colorjs.io";
 import { describe, expect, test } from "vitest";
 import { isAgentPath } from "../src/lib/agent-paths.ts";
 import { respond, type Run } from "../src/lib/api.ts";
@@ -156,6 +157,26 @@ describe("POST /api/theme", () => {
     expect(post).toEqual(await theme(override, "&roles=primary.neutral"));
   });
 
+  test("a solid target on light text: the solid steps pass with white text, their contrast is with white text, and shadcn/ui puts white on primary", async () => {
+    const config: Config = {
+      ...small,
+      palettes: { ...small.palettes, brand: { color: "#f76b15", adjust: true } },
+      categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [{ against: "light text", min: 4.5 }] } },
+    };
+    const body = json(await call("POST", "/api/theme", JSON.stringify(config)));
+    const brand = body.palettes[0];
+    for (const mode of ["light", "dark"] as const) {
+      for (const n of [9, 10]) {
+        expect(contrast(new Color("#ffffff"), new Color(brand[mode][n - 1]), "wcag")).toBeGreaterThanOrEqual(4.5);
+        expect(Number(brand.contrast[mode][String(n)])).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The other palettes keep their solid step: they have problems.
+    expect(body.problems.filter((p: { palette: string }) => p.palette === "brand")).toEqual([]);
+    const css = (await call("POST", "/api/theme?format=shadcn", JSON.stringify(config))).body;
+    expect([...css.matchAll(/--primary-foreground: ([^;]+);/g)].map((m) => m[1])).toEqual(["#ffffff", "#ffffff", "color(display-p3 1 1 1)", "color(display-p3 1 1 1)"]);
+  });
+
   test("an empty body gives a message", async () => {
     const answer = await call("POST", "/api/theme", "");
     expect(answer.status).toBe(400);
@@ -212,6 +233,15 @@ describe("errors", () => {
   test("categories that the app cannot use: 400 with the message of the link check", async () => {
     const answer = await theme({ categories: { text: { range: [12, 11], main: 11 } }, palettes: { brand: { color: "#3d63dd" } } });
     expect(json(answer)).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
+  });
+
+  test("a category named page: 400 with a message that says what to do", async () => {
+    const answer = await theme({ categories: { ...radixCategories, page: { range: [1, 2], main: 1 } }, palettes: { brand: { color: "#3d63dd" } } });
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({
+      ok: false,
+      message: 'Use a different name for the category "page". The names "page", "light text" and "dark text" are for limits.',
+    });
   });
 
   test("a config that the engine cannot calculate: 400 with the message of the engine", async () => {

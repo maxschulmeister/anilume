@@ -1,4 +1,4 @@
-import { categorical, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
+import { categorical, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
 import { chooseChart, chooseRole, exportCode, exportFormats, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
@@ -37,6 +37,29 @@ test("the preview shows the same colors as the shadcn export", () => {
   }
 });
 
+/** The result with copies of its first palette as the destructive palette and the 5 chart palettes, which the shadcn export needs. */
+const withCopies = (each: PaletteResult): PaletteResult => {
+  const first = each.palettes[0]!;
+  const copies = ["negative", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"].map((name) => ({ ...first, name, source: name }));
+  return { ...each, palettes: [...each.palettes, ...copies] };
+};
+
+test("the preview follows a solid target on a text color, as the shadcn export, in both modes and gamuts", () => {
+  for (const against of ["light text", "dark text"] as const) {
+    // Only the palettes of the foreground: brand and neutral. Copies of brand fill the other roles of the export.
+    const config = { palettes: { brand: { color: "#ffc53d" }, neutral: defaultConfig.palettes.neutral! }, categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [{ against, min: 1 }] } } };
+    const each = withCopies(definePalette(config));
+    const css = toShadcn(each);
+    const p3 = css.slice(css.indexOf("@supports"));
+    const roles = previewRoles(each)!;
+    for (const [mode, selector] of [["light", ":root, .light"], ["dark", ".dark"]] as const) {
+      expect(themeTokens(roles, mode, "srgb")["--primary-foreground"]).toBe(against === "light text" ? "#ffffff" : "#202020");
+      expect(themeTokens(roles, mode, "srgb")["--primary-foreground"]).toBe(exported(css, selector)["--primary-foreground"]);
+      expect(themeTokens(roles, mode, "p3")["--primary-foreground"]).toBe(exported(p3, selector)["--primary-foreground"]);
+    }
+  }
+});
+
 test("each semantic role and chart color has its variables", () => {
   const tokens = themeTokens(previewRoles(result)!, "dark", "p3");
   expect(tokens["--pv-warning-solid"]).toMatch(/^color\(display-p3/);
@@ -59,7 +82,7 @@ test("without chart palettes, the other color palettes are the chart colors", ()
 });
 
 test("no palette gives no roles", () => {
-  expect(previewRoles({ palettes: [], diagnostics: [], contexts: {} } satisfies PaletteResult)).toBeNull();
+  expect(previewRoles({ palettes: [], diagnostics: [], contexts: {}, categories: {} } satisfies PaletteResult)).toBeNull();
 });
 
 test("a shape without a category uses the nearest step", () => {
