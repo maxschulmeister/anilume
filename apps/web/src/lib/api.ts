@@ -38,7 +38,7 @@ const fail = (status: number, message: string) => answer(status, { ok: false, me
 
 /**
  * Each palette in a short form: the step numbers of each category, the steps in light and dark mode as sRGB hex,
- * and the contrast of each step whose category has a target against the page, with the label of the table.
+ * and the contrast of each step whose category has a target on the page or on a text color, with the label of the table.
  */
 function palettesOf(config: Config, result: PaletteResult) {
   const columns = new Map(columnsOf(config).map((column) => [column.name, column]));

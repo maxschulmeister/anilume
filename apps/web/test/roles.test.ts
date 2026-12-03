@@ -1,4 +1,4 @@
-import { categorical, definePalette, neutral, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
+import { categorical, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
 import { chooseChart, chooseRole, exportCode, exportFormats, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
@@ -33,6 +33,21 @@ test("the preview shows the same colors as the shadcn export", () => {
         if (name.startsWith("--sidebar-primary") || name === "--sidebar-ring") continue;
         expect(tokens[name], `${name} in ${mode}`).toBe(value);
       }
+    }
+  }
+});
+
+test("the preview follows a solid target on a text color, as the shadcn export, in both modes and gamuts", () => {
+  for (const against of ["light text", "dark text"] as const) {
+    const config = { ...defaultConfig, palettes: { ...defaultConfig.palettes, brand: { color: "#ffc53d" } }, categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [{ against, min: 1 }] } } };
+    const each = definePalette(config);
+    const css = toShadcn(each);
+    const p3 = css.slice(css.indexOf("@supports"));
+    const roles = previewRoles(each)!;
+    for (const [mode, selector] of [["light", ":root, .light"], ["dark", ".dark"]] as const) {
+      expect(themeTokens(roles, mode, "srgb")["--primary-foreground"]).toBe(against === "light text" ? "#ffffff" : "#202020");
+      expect(themeTokens(roles, mode, "srgb")["--primary-foreground"]).toBe(exported(css, selector)["--primary-foreground"]);
+      expect(themeTokens(roles, mode, "p3")["--primary-foreground"]).toBe(exported(p3, selector)["--primary-foreground"]);
     }
   }
 });
