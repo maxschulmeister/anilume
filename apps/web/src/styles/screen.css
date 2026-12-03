@@ -530,6 +530,7 @@ select:disabled {
   align-items: flex-start;
   line-height: 16px;
   min-width: 0;
+  max-width: 100%;
   text-align: left;
 }
 .nm b {
@@ -957,11 +958,25 @@ select:disabled {
   cursor: grab;
   z-index: 1;
 }
+.strip .ex.pal {
+  cursor: default;
+}
 .strip .ex svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.strip .anchor {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  margin-left: -1px;
+  z-index: 2;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 80%, transparent);
+  pointer-events: none;
 }
 .strip .rng:hover .ex,
 .strip .rng:focus-within .ex {
@@ -1017,7 +1032,16 @@ select:disabled {
   pointer-events: none;
   /* The mark is short until a hover, the focus or a drag. */
   transform: scaleY(0.64);
-  transition: transform 80ms;
+  transition: transform 80ms, opacity 80ms;
+}
+/* Palette exclusions show their anchor hairline when idle; resize handles fade in on hover, focus or drag. */
+.strip .rng.pal .mk {
+  opacity: 0;
+}
+.strip .rng.pal:hover .mk,
+.strip .rng.pal:focus-within .mk,
+.strip[data-dragging] .rng.pal .mk {
+  opacity: 1;
 }
 /*
  * --at: the end of the range. --half: half of its width. --gap: half of the part of the circle that it leaves free.
@@ -1046,6 +1070,93 @@ select:disabled {
 .strip .hd:focus-visible + .mk,
 .strip[data-dragging] .mk {
   transform: none;
+}
+
+/* Palette-relative hue exclusions ("Avoid") below the hue strip. */
+.row.det.blocks {
+  min-height: 30px;
+  padding-top: 2px;
+  padding-bottom: 4px;
+}
+.row.det.blocks > .dl {
+  align-self: start;
+  padding-top: 4px;
+}
+.hue-blocks {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hb {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-lg);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.hb.active {
+  padding: 0 3px 0 7px;
+  background: var(--ctl);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.hb.add {
+  padding: 0 8px 0 6px;
+  background: transparent;
+  color: var(--fg2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hb.add:hover {
+  background: var(--ctl);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.hb.add svg {
+  color: var(--fg3);
+}
+.hb .sw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.hb-name {
+  font-weight: 500;
+}
+.hb-deg {
+  font: 500 11px/16px var(--font-mono);
+  color: var(--fg2);
+  font-feature-settings: "tnum";
+  min-width: 28px;
+  text-align: center;
+}
+.hb-step,
+.hb-rm {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--fg2);
+  flex: none;
+}
+.hb-step:hover:not(:disabled),
+.hb-rm:hover {
+  background: var(--soft);
+  color: var(--fg);
+}
+.hb-step:disabled {
+  opacity: 0.35;
 }
 /* Remove an excluded range: shows on hover and on focus. */
 /* It is above the strip, after the range, so that it does not cover the range or the hit areas of its ends. */
@@ -1590,8 +1701,10 @@ select:disabled {
     z-index: 2;
   }
   /* The color in work */
-  .row.det.steps > .dl {
+  .row.det.steps > .dl,
+  .row.det.blocks > .dl {
     grid-area: 1 / 1;
+    padding-top: 0;
   }
   .row.det.steps > .cats > div {
     justify-content: center;
@@ -1642,6 +1755,14 @@ select:disabled {
   .cname,
   .switch-l {
     min-height: 24px;
+  }
+  .hb {
+    height: 28px;
+  }
+  .hb-step,
+  .hb-rm {
+    width: 24px;
+    height: 24px;
   }
   /* The × of an excluded range has a hit area of 24 × 24 px above the strip; the strip makes room for it. */
   .strip .rmx {

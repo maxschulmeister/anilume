@@ -1,7 +1,20 @@
-import type { Rule } from "@color/engine";
+import { isPaletteExclusion, type HueExclusion, type PaletteExclusion, type Rule } from "@color/engine";
 import { startTransition, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "@/components/parts";
-import { hueAt, keyStep, moveRange, partsOf, resizeRange, widthOf, wrapHue, type HueRange } from "@/lib/hue";
+import {
+  hueAt,
+  keyStep,
+  MAX_WITHIN,
+  MIN_WITHIN,
+  moveRange,
+  partsOf,
+  resizeRange,
+  resizeWithin,
+  widthOf,
+  withinRange,
+  wrapHue,
+  type HueRange,
+} from "@/lib/hue";
 
 /** The hue circle from 0° to 360°, as a CSS gradient. */
 const gradient = `linear-gradient(to right in oklch, ${Array.from({ length: 13 }, (_, i) => `oklch(72% 0.14 ${i * 30})`).join(", ")})`;
@@ -9,7 +22,12 @@ const gradient = `linear-gradient(to right in oklch, ${Array.from({ length: 13 }
 const at = (deg: number) => `${(deg / 360) * 100}%`;
 const width = ([from, to]: HueRange) => `${((to - from) / 360) * 100}%`;
 const deg = (value: number) => `${Math.round(value)}°`;
-const same = (a: HueRange, b: HueRange) => a[0] === b[0] && a[1] === b[1];
+
+type DragValue = HueRange | PaletteExclusion;
+const same = (a: DragValue, b: DragValue) =>
+  isPaletteExclusion(a) && isPaletteExclusion(b)
+    ? a.palette === b.palette && a.within === b.within
+    : !isPaletteExclusion(a) && !isPaletteExclusion(b) && a[0] === b[0] && a[1] === b[1];
 
 /** The attributes of a slider for one hue. */
 const slider = (label: string, value: number) => ({
@@ -22,14 +40,14 @@ const slider = (label: string, value: number) => ({
   "aria-valuetext": deg(value),
 });
 
-/** What a drag changes: the value, or a part of the included range ("in") or of an excluded range (its index). */
+/** What a drag changes: the value, or a part of the included range ("in") or of an excluded entry (its index). */
 type Target = "value" | "in" | number;
 type Part = "from" | "to" | "move";
 /** The value goes through the drag as the range [value, 0]. */
 interface Drag {
   readonly target: Target;
   readonly part: Part;
-  readonly start: HueRange;
+  readonly start: DragValue;
   readonly x: number;
   readonly y: number;
   /** The distance from the pointer to the thumb, so that the thumb does not jump when the drag starts on it. */
@@ -40,7 +58,7 @@ interface Drag {
   readonly isRemove: boolean;
   /** The time of the start: the edits of one drag are one undo step. */
   readonly id: number;
-  last: HueRange;
+  last: DragValue;
   /** The pointer went away from the start, in any direction. */
   hasMoved: boolean;
 }
@@ -53,38 +71,45 @@ interface HueStripProps {
   readonly follows: number | undefined;
   /** The colors of a free hue: a dot for each. */
   readonly dots: readonly { hue: number; color: string }[];
+  /** Resolved hues and colors of other palettes, keyed by source palette name, for palette exclusions. */
+  readonly paletteHues?: Readonly<Record<string, readonly { hue: number; color: string }[]>>;
   /** `drag`: the same number for each change of one drag. Without it, the change is from a key. */
   readonly onValue: (hue: number, drag?: number) => void;
   readonly onRange: (range: HueRange, drag?: number) => void;
-  readonly onExclude: (index: number, range: HueRange, drag?: number) => void;
+  readonly onExclude: (index: number, entry: HueExclusion, drag?: number) => void;
   readonly onRemoveExclude: (index: number) => void;
 }
 
 /**
  * The hue filter as a range slider. A value is a thumb; an included range has a frame, and excluded ranges are dimmed
- * and crossed. A drag of a handle changes that end of a range, a drag inside a range moves it.
+ * and crossed. A drag of a handle changes that end of a range, a drag inside a fixed range moves it.
+ * Palette exclusions anchor to their target palette's hue; dragging either edge resizes ±within symmetrically.
  * During a drag, the strip shows its own values at once; each change also goes to the config.
  */
-export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclude, onRemoveExclude }: HueStripProps) {
+export function HueStrip({ rule, value, follows, dots, paletteHues, onValue, onRange, onExclude, onRemoveExclude }: HueStripProps) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const [local, setLocal] = useState<{ target: Target; part: Part; range: HueRange } | null>(null);
+  const [local, setLocal] = useState<{ target: Target; part: Part; value: DragValue } | null>(null);
   const range = rule?.rule === "spread" ? rule.range : undefined;
   const exclude = rule?.rule === "spread" ? (rule.exclude ?? []) : [];
   /** The values of the config. */
-  const given = (target: Target): HueRange | undefined => (target === "value" ? (value === undefined ? undefined : [value, 0]) : target === "in" ? range : exclude[target]);
-  const shown = (target: Target, current: HueRange): HueRange => (local?.target === target ? local.range : current);
-  const thumb = value === undefined ? undefined : shown("value", [value, 0])[0];
+  const given = (target: Target): DragValue | undefined =>
+    target === "value" ? (value === undefined ? undefined : [value, 0]) : target === "in" ? range : exclude[target];
+  const shownRange = (target: Target, current: HueRange): HueRange =>
+    local?.target === target && !isPaletteExclusion(local.value) ? local.value : current;
+  const shownPalette = (target: number, current: PaletteExclusion): PaletteExclusion =>
+    local?.target === target && isPaletteExclusion(local.value) ? local.value : current;
+  const thumb = value === undefined ? undefined : shownRange("value", [value, 0])[0];
 
-  const commit = (target: Target, next: HueRange, id?: number) => {
-    if (target === "value") onValue(next[0], id);
-    else if (target === "in") onRange(next, id);
-    else onExclude(target, next, id);
+  const commit = (target: Target, next: DragValue, id?: number) => {
+    if (target === "value" && !isPaletteExclusion(next)) onValue(next[0], id);
+    else if (target === "in" && !isPaletteExclusion(next)) onRange(next, id);
+    else if (typeof target === "number") onExclude(target, next, id);
   };
   const remove = (index: number) => {
     if (index === exclude.length - 1) {
       // The marks of the last excluded range go away. The focus goes to a mark that stays, or to the field of the row.
-      const gone = root.current?.querySelectorAll(".rng")[index];
+      const gone = root.current?.querySelector(`[data-ex="${index}"]`);
       const stays = [...(root.current?.querySelectorAll<HTMLElement>(".hd") ?? [])].find((mark) => !gone?.contains(mark));
       (stays ?? root.current?.closest(".row")?.querySelector<HTMLElement>("input"))?.focus({ preventScroll: true });
     }
@@ -100,11 +125,21 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
 
   const move = (d: Drag, x: number) => {
     const delta = Math.round(((x - d.x) / d.box.width) * 360);
-    const next: HueRange =
-      d.target === "value" ? [hueAt(x - d.offset - d.box.left, d.box.width), 0] : d.part === "move" ? moveRange(d.start, delta) : resizeRange(d.start, d.part, delta);
+    let next: DragValue;
+    if (isPaletteExclusion(d.start)) {
+      if (d.part === "move") return;
+      next = { palette: d.start.palette, within: resizeWithin(d.start.within, d.part, delta) };
+    } else {
+      next =
+        d.target === "value"
+          ? [hueAt(x - d.offset - d.box.left, d.box.width), 0]
+          : d.part === "move"
+            ? moveRange(d.start, delta)
+            : resizeRange(d.start, d.part, delta);
+    }
     if (same(next, d.last)) return;
     d.last = next;
-    setLocal({ target: d.target, part: d.part, range: next });
+    setLocal({ target: d.target, part: d.part, value: next });
     // The strip renders first; the rest of the screen follows when it can.
     startTransition(() => commit(d.target, next, d.id));
   };
@@ -124,11 +159,12 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
     // does not apply its old text later. A range gets it on its first handle.
     const mark = event.currentTarget;
     (mark.matches("[role=slider]") ? mark : (mark.closest(".rng")?.querySelector<HTMLElement>(".hd") ?? root.current.querySelector<HTMLElement>(".val")))?.focus({ preventScroll: true });
-    const d: Drag = { target, part, start, x: event.clientX, y: event.clientY, offset: on === "thumb" ? event.clientX - (box.left + (start[0] / 360) * box.width) : 0, box, isRemove: on === "remove", id: Date.now(), last: start, hasMoved: false };
+    const offset = on === "thumb" && !isPaletteExclusion(start) ? event.clientX - (box.left + (start[0] / 360) * box.width) : 0;
+    const d: Drag = { target, part, start, x: event.clientX, y: event.clientY, offset, box, isRemove: on === "remove", id: Date.now(), last: start, hasMoved: false };
     drag.current = d;
     // A click on a free part of the strip sets the value there.
     if (target === "value" && on !== "thumb") move(d, event.clientX);
-    else setLocal({ target, part, range: start });
+    else setLocal({ target, part, value: start });
   };
 
   const onKey = (target: Target, part: "from" | "to", current: HueRange) => (event: KeyboardEvent) => {
@@ -138,7 +174,14 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
     commit(target, target === "value" ? [wrapHue(Math.round(current[0] + step)), 0] : resizeRange(current, part, step));
   };
 
-  /** A handle at one end of a range: a slider for the keyboard, and the mark of the end. */
+  const onPaletteKey = (index: number, part: "from" | "to", current: PaletteExclusion) => (event: KeyboardEvent) => {
+    const step = keyStep(event.key, event.shiftKey);
+    if (step === undefined) return;
+    event.preventDefault();
+    commit(index, { palette: current.palette, within: resizeWithin(current.within, part, step) });
+  };
+
+  /** A handle at one end of a fixed range: a slider for the keyboard, and the mark of the end. */
   const handle = (target: "in" | number, part: "from" | "to", current: HueRange, label: string) => {
     const end = current[part === "from" ? 0 : 1];
     return (
@@ -155,7 +198,30 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
     );
   };
 
-  const included = range && shown("in", range);
+  /** A handle at one end of a palette exclusion: dragging or arrow keys change ±within symmetrically. */
+  const paletteHandle = (index: number, part: "from" | "to", current: PaletteExclusion, span: HueRange, label: string) => {
+    const end = span[part === "from" ? 0 : 1];
+    return (
+      <>
+        <div
+          className={`hd ${part}`}
+          role="slider"
+          tabIndex={0}
+          aria-label={label}
+          aria-valuemin={MIN_WITHIN}
+          aria-valuemax={MAX_WITHIN}
+          aria-valuenow={Math.round(current.within)}
+          aria-valuetext={`±${Math.round(current.within)}°`}
+          style={{ "--at": at(end), "--half": at(widthOf(span) / 2), "--gap": at((360 - widthOf(span)) / 2) } as CSSProperties}
+          onPointerDown={begin(index, part)}
+          onKeyDown={onPaletteKey(index, part, current)}
+        />
+        <i className="mk" style={{ left: at(end) }} />
+      </>
+    );
+  };
+
+  const included = range && shownRange("in", range);
   // Outside the included range, the strip is dimmed.
   const outside = included ? partsOf([included[1], included[0]]) : [];
   const edges = (part: HueRange) => `${part[0] === 0 ? " first" : ""}${part[1] === 360 ? " last" : ""}`;
@@ -183,11 +249,37 @@ export function HueStrip({ rule, value, follows, dots, onValue, onRange, onExclu
       {outside.map((part, i) => (
         <div key={`o${i}`} className={`dim${edges(part)}`} style={{ left: at(part[0]), width: width(part) }} />
       ))}
-      {exclude.map((given, index) => {
-        const current = shown(index, given);
+      {exclude.map((entry, index) => {
+        if (isPaletteExclusion(entry)) {
+          const current = shownPalette(index, entry);
+          const anchors = paletteHues?.[current.palette] ?? [];
+          if (anchors.length === 0) return null;
+          return (
+            <div key={`x${index}`} data-ex={index} className="rng pal">
+              {anchors.map((anchor, a) => {
+                const span = withinRange(anchor.hue, current.within);
+                return (
+                  <div key={a}>
+                    {partsOf(span).map((part, i) => (
+                      <div key={i} className={`ex pal${edges(part)}`} style={{ left: at(part[0]), width: width(part) }}>
+                        <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
+                          <line x1="0" y1="100" x2="100" y2="0" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" opacity="0.45" />
+                        </svg>
+                      </div>
+                    ))}
+                    <i className="anchor" style={{ left: at(anchor.hue), background: anchor.color }} title={`${current.palette} (±${Math.round(current.within)}°)`} />
+                    {paletteHandle(index, "from", current, span, `Excluded ${current.palette}, from`)}
+                    {paletteHandle(index, "to", current, span, `Excluded ${current.palette}, to`)}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        }
+        const current = shownRange(index, entry);
         const name = `Excluded hue range${exclude.length > 1 ? ` ${index + 1}` : ""}`;
         return (
-          <div key={`x${index}`} className="rng">
+          <div key={`x${index}`} data-ex={index} className="rng">
             {partsOf(current).map((part, i) => (
               <div key={i} className={`ex${edges(part)}`} onPointerDown={begin(index, "move")} style={{ left: at(part[0]), width: width(part) }}>
                 <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
