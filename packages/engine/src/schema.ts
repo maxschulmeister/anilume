@@ -52,6 +52,21 @@ export const configSchema = {
   },
   $defs: {
     range: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
+    exclusion: {
+      oneOf: [
+        { $ref: "#/$defs/range" },
+        {
+          description: "A palette to avoid within this many degrees on each side.",
+          type: "object",
+          required: ["palette", "within"],
+          additionalProperties: false,
+          properties: {
+            palette: { type: "string" },
+            within: { type: "number", minimum: 0 },
+          },
+        },
+      ],
+    },
     rule: {
       oneOf: [
         {
@@ -82,9 +97,9 @@ export const configSchema = {
             rule: { const: "spread" },
             range: { $ref: "#/$defs/range" },
             exclude: {
-              description: "Hue only: ranges that the hue does not go into, for example [[15, 45], [230, 270]]. A range can wrap past 360.",
+              description: 'Hue only: ranges ([15, 45], can wrap past 360) or palettes ({ "palette": "brand", "within": 20 }) that the hue does not go into.',
               type: "array",
-              items: { $ref: "#/$defs/range" },
+              items: { $ref: "#/$defs/exclusion" },
             },
           },
         },

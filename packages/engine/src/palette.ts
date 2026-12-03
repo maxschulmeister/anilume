@@ -24,6 +24,16 @@ export interface RelateRule {
   readonly factor?: number;
 }
 
+/** A hue range to avoid around another palette: ±within degrees on each side. */
+export interface PaletteExclusion {
+  readonly palette: string;
+  readonly within: number;
+}
+
+export type HueExclusion = readonly [number, number] | PaletteExclusion;
+
+export const isPaletteExclusion = (entry: HueExclusion): entry is PaletteExclusion => !Array.isArray(entry);
+
 /** Free inside a range. The engine places it as far as possible from the palettes that are used together with its palette. */
 export interface SpreadRule {
   readonly rule: "spread";
@@ -32,8 +42,8 @@ export interface SpreadRule {
    * A hue range can wrap past 360, for example [330, 30].
    */
   readonly range?: readonly [number, number];
-  /** Hue only: ranges that the hue does not go into, for example [[15, 45], [230, 270]] for no red and no blue. They can wrap too. */
-  readonly exclude?: readonly (readonly [number, number])[];
+  /** Hue only: ranges or palettes ({ palette, within }) that the hue does not go into. Ranges can wrap past 360. */
+  readonly exclude?: readonly HueExclusion[];
 }
 
 export type Rule = FixRule | RelateRule | SpreadRule;
@@ -44,7 +54,7 @@ export const relate = (palette: string, options: { offset?: number; factor?: num
   palette,
   ...options,
 });
-export const spread = (range?: readonly [number, number], options: { exclude?: readonly (readonly [number, number])[] } = {}): SpreadRule => ({
+export const spread = (range?: readonly [number, number], options: { exclude?: readonly HueExclusion[] } = {}): SpreadRule => ({
   rule: "spread",
   ...(range ? { range } : {}),
   ...(options.exclude ? { exclude: options.exclude } : {}),
@@ -182,6 +192,8 @@ interface Variable {
    * total length, and `valueOf` gives the hue. So the excluded parts take no space in the search.
    */
   readonly parts?: readonly (readonly [number, number])[];
+  /** With palette exclusions: the base hue span [from, to]; parts are resolved dynamically from the referenced palettes. */
+  readonly dynamicExclude?: readonly [number, number];
 }
 
 /** A hue range as [from, to] with `to` above `from`: a range that wraps ends above 360. */
@@ -213,16 +225,22 @@ function partsLeft(from: number, to: number, exclude: readonly (readonly [number
   return parts;
 }
 
-/** The hue of a search value: the value is a position along the parts that are left. */
-const valueOf = (variable: Variable, value: number): number => {
-  if (!variable.parts) return value;
-  let rest = value;
-  for (const [from, to] of variable.parts) {
+/** A position along a list of remaining hue arcs, end to end. */
+const alongParts = (parts: readonly (readonly [number, number])[], position: number): number => {
+  let rest = position;
+  for (const [from, to] of parts) {
     if (rest <= to - from) return from + rest;
     rest -= to - from;
   }
-  return variable.parts[variable.parts.length - 1]![1];
+  return parts[parts.length - 1]![1];
 };
+
+/** The hue range excluded around a palette hue: ±within degrees. */
+const paletteRange = (hue: number, within: number): readonly [number, number] | undefined =>
+  within <= 0 ? undefined : within >= 180 ? [0, 360] : [normalize("hue", hue - within), normalize("hue", hue + within)];
+
+/** The hue of a search value: the value is a position along the parts that are left. */
+const valueOf = (variable: Variable, value: number): number => (variable.parts ? alongParts(variable.parts, value) : value);
 
 const finite = (value: number, what: string) => {
   if (!Number.isFinite(value)) throw new Error(`${what} must be a finite number`);
@@ -274,12 +292,27 @@ function expand(palettes: Config["palettes"]): Member[] {
       }
       if (rule.rule === "spread" && rule.exclude) {
         if (property !== "hue") throw new Error(`${what}: only a hue can exclude ranges`);
-        for (const range of rule.exclude) {
-          range.forEach((v) => finite(v, `${what}: an excluded range`));
-          inBounds(property, range, `${what}: an excluded range`);
+        const fixedRanges: (readonly [number, number])[] = [];
+        let hasPalette = false;
+        for (const entry of rule.exclude) {
+          if (isPaletteExclusion(entry)) {
+            hasPalette = true;
+            finite(entry.within, `${what}: an excluded palette`);
+            if (entry.within < 0 || entry.within > 180) {
+              throw new Error(`${what}: an excluded palette distance must be between 0 and 180`);
+            }
+            if (entry.palette === name) throw new Error(`Palette "${name}" cannot exclude itself`);
+            if (!Object.hasOwn(palettes, entry.palette)) {
+              throw new Error(`Palette "${name}" excludes an unknown palette "${entry.palette}"`);
+            }
+          } else {
+            entry.forEach((v) => finite(v, `${what}: an excluded range`));
+            inBounds(property, entry, `${what}: an excluded range`);
+            fixedRanges.push(entry);
+          }
         }
         const [from, to] = hueSpan(rule.range);
-        if (partsLeft(from, to, rule.exclude).length === 0) throw new Error(`${what} excludes all of its hues`);
+        if (!hasPalette && partsLeft(from, to, fixedRanges).length === 0) throw new Error(`${what} excludes all of its hues`);
       }
     }
     const count = config.count ?? 1;
@@ -324,7 +357,10 @@ function variablesOf(members: readonly Member[]): Variable[] {
       }
       const [from, to] = hueSpan(rule.range);
       if (!rule.exclude?.length) return [{ key: k, member, from, to, circle: to - from >= 360 }];
-      const parts = partsLeft(from, to, rule.exclude);
+      if (rule.exclude.some(isPaletteExclusion)) {
+        return [{ key: k, member, from: 0, to: 1, circle: false, dynamicExclude: [from, to] }];
+      }
+      const parts = partsLeft(from, to, rule.exclude as readonly (readonly [number, number])[]);
       const length = parts.reduce((sum, [a, b]) => sum + b - a, 0);
       // An exclusion that removes nothing leaves the normal range.
       if (length >= to - from) return [{ key: k, member, from, to, circle: to - from >= 360 }];
@@ -404,7 +440,7 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
       const k = key(member.name, property);
       const cached = cache.get(k);
       if (cached) return cached;
-      if (visiting.has(k)) throw new Error(`The relate rules of "${member.source}" form a cycle`);
+      if (visiting.has(k)) throw new Error(`The rules of "${member.source}" form a cycle`);
       visiting.add(k);
       const result = compute(member, property);
       visiting.delete(k);
@@ -426,7 +462,25 @@ function solver(members: readonly Member[], variables: readonly Variable[], fit:
       if (rule.rule === "fix") return { value: normalize(property, rule.value), moving: false };
       if (rule.rule === "spread") {
         const index = variableIndex.get(key(member.name, property))!;
-        return { value: normalize(property, valueOf(variables[index]!, values[index]!)), moving: true };
+        const variable = variables[index]!;
+        if (variable.dynamicExclude) {
+          const resolved: (readonly [number, number])[] = [];
+          for (const entry of rule.exclude ?? []) {
+            if (!isPaletteExclusion(entry)) {
+              resolved.push(entry);
+              continue;
+            }
+            for (const target of bySource.get(entry.palette) ?? []) {
+              const range = paletteRange(get(target, "hue").value, entry.within);
+              if (range) resolved.push(range);
+            }
+          }
+          const parts = partsLeft(variable.dynamicExclude[0], variable.dynamicExclude[1], resolved);
+          if (parts.length === 0) throw new Error(`The hue of palette "${member.source}" excludes all of its hues`);
+          const length = parts.reduce((sum, [a, b]) => sum + b - a, 0);
+          return { value: normalize("hue", alongParts(parts, values[index]! * length)), moving: true };
+        }
+        return { value: normalize(property, valueOf(variable, values[index]!)), moving: true };
       }
       const targets = bySource.get(rule.palette);
       if (!targets) throw new Error(`Palette "${member.source}" relates to an unknown palette "${rule.palette}"`);
@@ -454,11 +508,73 @@ function normalize(property: Property, value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
+/** Single palettes form one group; each counted palette is its own group. */
+const SINGLE = "$single";
+const groupOf = (member: Member) => (member.config.count === undefined ? SINGLE : member.source);
+
 /**
  * True when two palettes are used together, so that a user must tell them apart: the palettes of one count
  * (the colors of a chart), or two single palettes. A chart color and a status color are not such a pair.
  */
 const together = (a: Member, b: Member) => a.source === b.source || (a.config.count === undefined && b.config.count === undefined);
+
+/**
+ * Dependency-first stages of palette groups (Tarjan SCCs).
+ * A group that excludes a palette in another group is solved after it, so excluded palettes are never steered by it.
+ */
+function stagesOf(members: readonly Member[]): Set<string>[] {
+  const groupBySource = new Map<string, string>();
+  const groups: string[] = [];
+  for (const m of members) {
+    const g = groupOf(m);
+    groupBySource.set(m.source, g);
+    if (!groups.includes(g)) groups.push(g);
+  }
+  const deps = new Map<string, Set<string>>(groups.map((g) => [g, new Set()]));
+  for (const m of members) {
+    const g = groupOf(m);
+    const hue = m.config.hue;
+    if (hue?.rule === "spread" && hue.exclude) {
+      for (const entry of hue.exclude) {
+        if (!isPaletteExclusion(entry)) continue;
+        const target = groupBySource.get(entry.palette);
+        if (target && target !== g) deps.get(g)!.add(target);
+      }
+    }
+  }
+  let next = 0;
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const stages: Set<string>[] = [];
+  const visit = (g: string) => {
+    index.set(g, next);
+    low.set(g, next++);
+    stack.push(g);
+    onStack.add(g);
+    for (const dep of deps.get(g)!) {
+      if (!index.has(dep)) {
+        visit(dep);
+        low.set(g, Math.min(low.get(g)!, low.get(dep)!));
+      } else if (onStack.has(dep)) {
+        low.set(g, Math.min(low.get(g)!, index.get(dep)!));
+      }
+    }
+    if (low.get(g) === index.get(g)) {
+      const stage = new Set<string>();
+      for (;;) {
+        const top = stack.pop()!;
+        onStack.delete(top);
+        stage.add(top);
+        if (top === g) break;
+      }
+      stages.push(stage);
+    }
+  };
+  for (const g of groups) if (!index.has(g)) visit(g);
+  return stages;
+}
 
 /** The colors to compare for one solid: as shown in sRGB, and optionally as seen with each deficiency. */
 function views(solid: Solid, withDeficiencies: boolean): Color[] {
@@ -478,10 +594,11 @@ function better(a: readonly number[], b: readonly number[]): boolean {
 }
 
 /**
- * Places the spread values with a repeatable coordinate search. It raises the smallest
+ * Places the spread values with a repeatable coordinate search, one dependency stage at a time. It raises the smallest
  * distance between a moving palette and a palette that is used together with it, then the next smallest, and so on.
  */
 function place(
+  members: readonly Member[],
   variables: readonly Variable[],
   solve: ReturnType<typeof solver>,
   byName: ReadonlyMap<string, Member>,
@@ -506,40 +623,48 @@ function place(
     if (d === undefined) row.set(b, (d = distance(a, b)));
     return d;
   };
-  const score = (candidate: readonly number[]): number[] => {
-    const seen = [...solve(candidate).solids].map(([name, s]) => ({ name, member: byName.get(name)!, v: viewOf(s) }));
-    const distances: number[] = [];
-    for (let i = 0; i < seen.length; i++) {
-      for (let j = i + 1; j < seen.length; j++) {
-        const [a, b] = [seen[i]!, seen[j]!];
-        if ((moving.has(a.name) || moving.has(b.name)) && together(a.member, b.member)) distances.push(pairDistance(a.v, b.v));
-      }
-    }
-    return distances.sort((a, b) => a - b);
-  };
 
-  let best = score(values);
-  for (let round = 0; round < ROUNDS; round++) {
-    // Round 0 searches the whole range; each later round searches one grid cell of the
-    // previous round on each side of the current value.
-    const width = 2 / GRID ** round;
-    let changed = false;
-    variables.forEach((v, i) => {
-      const center = values[i]!;
-      const span = (v.to - v.from) * width;
-      for (let k = 0; k <= GRID; k++) {
-        const raw = round === 0 ? v.from + ((v.to - v.from) * k) / GRID : center + span * (k / GRID - 0.5);
-        const trial = values.slice();
-        trial[i] = v.circle ? raw : Math.min(v.to, Math.max(v.from, raw));
-        const s = score(trial);
-        if (better(s, best)) {
-          best = s;
-          values[i] = trial[i]!;
-          changed = true;
+  for (const stage of stagesOf(members)) {
+    const stageVars = variables.flatMap((v, i) => (stage.has(groupOf(v.member)) ? [{ v, i }] : []));
+    if (stageVars.length === 0) continue;
+
+    const score = (candidate: readonly number[]): number[] => {
+      const seen = [...solve(candidate).solids]
+        .filter(([name]) => stage.has(groupOf(byName.get(name)!)))
+        .map(([name, s]) => ({ name, member: byName.get(name)!, v: viewOf(s) }));
+      const distances: number[] = [];
+      for (let i = 0; i < seen.length; i++) {
+        for (let j = i + 1; j < seen.length; j++) {
+          const [a, b] = [seen[i]!, seen[j]!];
+          if ((moving.has(a.name) || moving.has(b.name)) && together(a.member, b.member)) distances.push(pairDistance(a.v, b.v));
         }
       }
-    });
-    if (!changed && round > 0) break;
+      return distances.sort((a, b) => a - b);
+    };
+
+    let best = score(values);
+    for (let round = 0; round < ROUNDS; round++) {
+      // Round 0 searches the whole range; each later round searches one grid cell of the
+      // previous round on each side of the current value.
+      const width = 2 / GRID ** round;
+      let changed = false;
+      for (const { v, i } of stageVars) {
+        const center = values[i]!;
+        const span = (v.to - v.from) * width;
+        for (let k = 0; k <= GRID; k++) {
+          const raw = round === 0 ? v.from + ((v.to - v.from) * k) / GRID : center + span * (k / GRID - 0.5);
+          const trial = values.slice();
+          trial[i] = v.circle ? raw : Math.min(v.to, Math.max(v.from, raw));
+          const s = score(trial);
+          if (better(s, best)) {
+            best = s;
+            values[i] = trial[i]!;
+            changed = true;
+          }
+        }
+      }
+      if (!changed && round > 0) break;
+    }
   }
   return values;
 }
@@ -557,7 +682,7 @@ export function definePalette(config: Config, options: { base?: ReferenceBase } 
   const solve = solver(members, variables, fit);
   const withDeficiencies = config.distance?.deficiencies ?? false;
   const byName = new Map(members.map((m) => [m.name, m]));
-  const { solids } = solve(place(variables, solve, byName, withDeficiencies));
+  const { solids } = solve(place(members, variables, solve, byName, withDeficiencies));
 
   const minimum = config.distance?.minimum ?? 10;
   const diagnostics: Diagnostic[] = [];

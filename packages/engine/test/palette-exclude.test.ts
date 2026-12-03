@@ -1,0 +1,153 @@
+import { describe, expect, test } from "vitest";
+import { categorical, definePalette, fix, relate, semantics, spread } from "../src/index.ts";
+
+const hueGap = (a: number, b: number) => {
+  const d = Math.abs(((a - b) % 360 + 360) % 360);
+  return Math.min(d, 360 - d);
+};
+
+describe("palette-relative hue exclusions", () => {
+  test("a spread hue avoids an existing palette by ±within degrees and follows it when it moves", () => {
+    const run = (brandHue: number) =>
+      definePalette({
+        palettes: {
+          brand: { hue: fix(brandHue), chroma: fix(0.18), lightness: fix(0.58) },
+          distinct: { count: 5, hue: spread(undefined, { exclude: [{ palette: "brand", within: 30 }] }), shape: { solid: 1 } },
+        },
+      });
+
+    for (const h of [10, 140, 267, 355]) {
+      const res = run(h);
+      const distinct = res.palettes.filter((p) => p.source === "distinct");
+      expect(distinct).toHaveLength(5);
+      for (const p of distinct) {
+        expect(hueGap(p.solid.h, h), `brand ${h}° vs ${p.name} ${p.solid.h}°`).toBeGreaterThanOrEqual(30 - 1e-6);
+      }
+    }
+  });
+
+  test("works alongside fixed ranges and when excluding other spread palettes without shifting those palettes", () => {
+    const base = {
+      brand: { color: "#3d63dd" },
+      ...semantics.classic(),
+    };
+    const withoutDistinct = definePalette({ palettes: base });
+    const withDistinct = definePalette({
+      palettes: {
+        ...base,
+        distinct: {
+          ...categorical(5),
+          hue: spread(undefined, {
+            exclude: [
+              { palette: "brand", within: 25 },
+              { palette: "positive", within: 25 },
+              { palette: "negative", within: 25 },
+              { palette: "warning", within: 10 },
+              { palette: "info", within: 10 },
+              [175, 195],
+            ],
+          }),
+        },
+      },
+    });
+
+    // Excluding a single spread palette from a counted palette must not alter the single palettes.
+    for (const p of withoutDistinct.palettes) {
+      const after = withDistinct.palettes.find((q) => q.name === p.name)!;
+      expect(after.solid.h).toBeCloseTo(p.solid.h, 6);
+    }
+
+    const hueOf = (name: string) => withDistinct.palettes.find((p) => p.name === name)!.solid.h;
+    const distinct = withDistinct.palettes.filter((p) => p.source === "distinct");
+    expect(distinct).toHaveLength(5);
+    for (const p of distinct) {
+      expect(hueGap(p.solid.h, hueOf("brand"))).toBeGreaterThanOrEqual(25 - 1e-6);
+      expect(hueGap(p.solid.h, hueOf("positive"))).toBeGreaterThanOrEqual(25 - 1e-6);
+      expect(hueGap(p.solid.h, hueOf("negative"))).toBeGreaterThanOrEqual(25 - 1e-6);
+      expect(hueGap(p.solid.h, hueOf("warning"))).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(hueGap(p.solid.h, hueOf("info"))).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(p.solid.h > 175 && p.solid.h < 195).toBe(false);
+    }
+  });
+
+  test("can exclude a palette with a count (avoids every member)", () => {
+    const res = definePalette({
+      palettes: {
+        series: { count: 3, hue: spread(), shape: { solid: 1 } },
+        accent: { hue: spread(undefined, { exclude: [{ palette: "series", within: 20 }] }), shape: { solid: 1 } },
+      },
+    });
+    const series = res.palettes.filter((p) => p.source === "series");
+    const accent = res.palettes.find((p) => p.name === "accent")!;
+    for (const s of series) {
+      expect(hueGap(accent.solid.h, s.solid.h)).toBeGreaterThanOrEqual(20 - 1e-6);
+    }
+  });
+
+  test("single palette excluding another single spread palette stays outside its zone", () => {
+    const res = definePalette({
+      palettes: {
+        a: { hue: spread([0, 90]), shape: { solid: 1 } },
+        b: { hue: spread([0, 90], { exclude: [{ palette: "a", within: 25 }] }), shape: { solid: 1 } },
+      },
+    });
+    const a = res.palettes.find((p) => p.name === "a")!;
+    const b = res.palettes.find((p) => p.name === "b")!;
+    expect(hueGap(a.solid.h, b.solid.h)).toBeGreaterThanOrEqual(25 - 1e-6);
+  });
+
+  test("validation catches unknown palette, self-exclusion, bad within, cycles, and empty remaining hues", () => {
+    expect(() =>
+      definePalette({ palettes: { a: { hue: spread(undefined, { exclude: [{ palette: "missing", within: 20 }] }) } } }),
+    ).toThrow('unknown palette "missing"');
+
+    expect(() =>
+      definePalette({ palettes: { a: { hue: spread(undefined, { exclude: [{ palette: "a", within: 20 }] }) } } }),
+    ).toThrow("cannot exclude itself");
+
+    expect(() =>
+      definePalette({
+        palettes: {
+          brand: { color: "#3d63dd" },
+          a: { hue: spread(undefined, { exclude: [{ palette: "brand", within: -5 }] }) },
+        },
+      }),
+    ).toThrow("between 0 and 180");
+
+    expect(() =>
+      definePalette({
+        palettes: {
+          brand: { color: "#3d63dd" },
+          a: { hue: spread(undefined, { exclude: [{ palette: "brand", within: 200 }] }) },
+        },
+      }),
+    ).toThrow("between 0 and 180");
+
+    expect(() =>
+      definePalette({
+        palettes: {
+          brand: { color: "#3d63dd" },
+          a: { hue: spread(undefined, { exclude: [{ palette: "brand", within: 180 }] }) },
+        },
+      }),
+    ).toThrow("excludes all of its hues");
+
+    expect(() =>
+      definePalette({
+        palettes: {
+          a: { hue: spread(undefined, { exclude: [{ palette: "b", within: 20 }] }) },
+          b: { hue: spread(undefined, { exclude: [{ palette: "a", within: 20 }] }) },
+        },
+      }),
+    ).toThrow("form a cycle");
+
+    expect(() =>
+      definePalette({
+        palettes: {
+          a: { hue: relate("b") },
+          b: { hue: spread(undefined, { exclude: [{ palette: "a", within: 20 }] }) },
+        },
+      }),
+    ).toThrow("form a cycle");
+  });
+});
