@@ -2,7 +2,7 @@ import type { ContrastModel, Limit } from "@color/engine";
 import { Popover } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
-import { Icon, Tip } from "@/components/parts";
+import { Icon, Select, Tip } from "@/components/parts";
 import { ContrastSlider } from "@/components/table/contrast-slider";
 import { ValueField } from "@/components/table/fields";
 import { convertTarget } from "@/lib/contrast-target";
@@ -36,7 +36,7 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
   return (
     <>
       <div className="pr">
-        <select
+        <Select
           aria-label="Contrast model"
           className="fill"
           value={model}
@@ -48,7 +48,7 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
         >
           <option value="wcag">WCAG</option>
           <option value="apca">APCA</option>
-        </select>
+        </Select>
         <ValueField
           label="Min"
           value={String(limit.min)}
@@ -62,14 +62,14 @@ function TargetFields({ name, limit }: { name: string; limit: Limit | undefined 
       </div>
       <ContrastSlider model={model} value={limit.min} onValue={setMin} />
       <div className="pr">
-        <select aria-label="Measured on" className="fill" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
+        <Select aria-label="Measured on" className="fill" value={limit.against} onChange={(event) => update((c) => updateLimit(c, name, 0, { against: event.target.value }))}>
           <option value="page">on page</option>
           {others.map((other) => (
             <option key={other} value={other}>
               on {other}
             </option>
           ))}
-        </select>
+        </Select>
         <button type="button" className="ib" aria-label="Remove the contrast target" onClick={() => update((c) => removeLimit(c, name, 0))}>
           <Icon name="trash" size={13} />
         </button>

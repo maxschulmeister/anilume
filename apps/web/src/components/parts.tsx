@@ -1,5 +1,5 @@
 import { DropdownMenu, Tooltip as TooltipPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 /** A tooltip on its child. `keys`: a keyboard shortcut. */
 export function Tip({ label, keys, children, side = "bottom" }: { label: ReactNode; keys?: string; children: ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
@@ -72,6 +72,16 @@ export function IconButton({
         <Icon name={icon} size={small ? 13 : 14} />
       </button>
     </Tip>
+  );
+}
+
+/** A select with the arrow icon of the app (as the steps menu), not the arrow of the browser. `className` is for the wrapper. */
+export function Select({ className, ...props }: ComponentProps<"select">) {
+  return (
+    <span className={className ? `slw ${className}` : "slw"}>
+      <select {...props} />
+      <Icon name="updown" size={11} />
+    </span>
   );
 }
 
