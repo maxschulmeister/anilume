@@ -1217,6 +1217,25 @@ select:disabled {
   font-size: 12px;
   color: var(--fg);
 }
+/* A select with the arrow icon of the app: after .pop select, so that its padding wins; the icon is on the select and lets the pointer through. */
+.slw {
+  position: relative;
+  display: flex;
+}
+.slw select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  padding-right: 22px;
+}
+.slw svg {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--fg3);
+  pointer-events: none;
+}
 /* The contrast target: a slider with a mark and a name for each level. The thumb is the value. */
 .cs {
   position: relative;
