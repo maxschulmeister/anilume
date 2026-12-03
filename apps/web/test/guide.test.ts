@@ -1,4 +1,4 @@
-import { categorical, semantics } from "@color/engine";
+import { categorical, semantics, textColors } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { respond, type Run } from "../src/lib/api.ts";
 import { defaultBackgrounds, defaultConfig, LADDER_STEPS, MAX_COLORS, MAX_LIMITS } from "../src/lib/defaults.ts";
@@ -42,6 +42,12 @@ test("the guide has the limits and the defaults of the app", () => {
   expect(text).toContain(`${LADDER_STEPS} categories or fewer, and ${MAX_LIMITS} contrast limits or fewer in a category.`);
   expect(text).toContain(`A config that takes more than ${TIME_LIMIT_MS / 1000} s to calculate gives 400.`);
   expect(text).not.toContain("against the page only");
+});
+
+test("the guide has the targets on a text color, with the colors of the engine", () => {
+  expect(text).toContain(`"light text"\` (${textColors["light text"]})`);
+  expect(text).toContain(`"dark text"\` (${textColors["dark text"]})`);
+  expect(text).not.toContain("Text on a solid step is not checked");
 });
 
 test("the guide says once that the ends of an excluded range can be used", () => {
