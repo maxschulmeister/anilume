@@ -67,7 +67,9 @@ test("a target that no lightness reaches gets a fix that lowers it, with words f
 test("no category can have the name of a target that is not a category", () => {
   for (const name of ["page", "light text", "dark text"]) {
     const config: Config = { categories: { ...radixCategories, [name]: { range: [1, 2], main: 1 } }, palettes: { a: { color: "#3d63dd" } } };
-    expect(() => definePalette(config)).toThrow(`The name "${name}" is not available for a category`);
+    expect(() => definePalette(config)).toThrow(
+      `Use a different name for the category "${name}". The names "page", "light text" and "dark text" are for limits.`,
+    );
   }
 });
 

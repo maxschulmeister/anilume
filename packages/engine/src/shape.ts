@@ -67,7 +67,7 @@ export const radix12 = { background: 2, component: 3, border: 3, solid: 2, text:
 /** Checks the ranges and contrast limits of the categories. */
 export function validateCategories(categories: Categories) {
   for (const [name, category] of Object.entries(categories)) {
-    if (isFixedTarget(name)) throw new Error(`The name "${name}" is not available for a category`);
+    if (isFixedTarget(name)) throw new Error(`Use a different name for the category "${name}". The names ${fixedTargetList("and")} are for limits.`);
     const [from, to] = category.range;
     if (!(from <= category.main && category.main <= to)) {
       throw new Error(`Category "${name}" must have range start <= main <= range end`);

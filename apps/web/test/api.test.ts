@@ -235,6 +235,15 @@ describe("errors", () => {
     expect(json(answer)).toEqual({ ok: false, message: 'Category "text" must have range start <= main <= range end' });
   });
 
+  test("a category named page: 400 with a message that says what to do", async () => {
+    const answer = await theme({ categories: { ...radixCategories, page: { range: [1, 2], main: 1 } }, palettes: { brand: { color: "#3d63dd" } } });
+    expect(answer.status).toBe(400);
+    expect(json(answer)).toEqual({
+      ok: false,
+      message: 'Use a different name for the category "page". The names "page", "light text" and "dark text" are for limits.',
+    });
+  });
+
   test("a config that the engine cannot calculate: 400 with the message of the engine", async () => {
     const answer = await theme({ palettes: { a: { hue: { rule: "relate", palette: "b" } }, b: { hue: { rule: "relate", palette: "a" } } } });
     expect(answer.status).toBe(400);
