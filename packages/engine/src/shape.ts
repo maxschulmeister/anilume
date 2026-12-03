@@ -10,8 +10,17 @@ export type TextTarget = keyof typeof textColors;
 
 export const isTextTarget = (against: string): against is TextTarget => Object.hasOwn(textColors, against);
 
-/** The targets of a limit that are not categories. A category cannot have these names. */
-const reservedNames = ["page", ...Object.keys(textColors)];
+/** The targets of a limit that are not categories: the page and the text colors. A category cannot have these names. */
+const fixedTargets: readonly string[] = ["page", ...Object.keys(textColors)];
+
+/** True for a target that does not depend on other steps: the page, or a text color. */
+export const isFixedTarget = (against: string) => against === "page" || isTextTarget(against);
+
+/** The names of the fixed targets in quotes, as a list in a sentence: "page", "light text" and "dark text". */
+export const fixedTargetList = (word: "and" | "or") => {
+  const names = fixedTargets.map((name) => `"${name}"`);
+  return `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;
+};
 
 /** A smallest contrast for the steps of a category. */
 export interface Limit {
@@ -58,7 +67,7 @@ export const radix12 = { background: 2, component: 3, border: 3, solid: 2, text:
 /** Checks the ranges and contrast limits of the categories. */
 export function validateCategories(categories: Categories) {
   for (const [name, category] of Object.entries(categories)) {
-    if (reservedNames.includes(name)) throw new Error(`The name "${name}" is not available for a category`);
+    if (isFixedTarget(name)) throw new Error(`The name "${name}" is not available for a category`);
     const [from, to] = category.range;
     if (!(from <= category.main && category.main <= to)) {
       throw new Error(`Category "${name}" must have range start <= main <= range end`);
@@ -66,7 +75,7 @@ export function validateCategories(categories: Categories) {
     for (const limit of category.limits ?? []) {
       const what = `A limit of category "${name}"`;
       if (limit.against === name) throw new Error(`${what} is against its own category`);
-      if (!reservedNames.includes(limit.against) && !categories[limit.against]) {
+      if (!isFixedTarget(limit.against) && !categories[limit.against]) {
         throw new Error(`${what} is against an unknown category "${limit.against}"`);
       }
       if (limit.model !== undefined && limit.model !== "wcag" && limit.model !== "apca") {

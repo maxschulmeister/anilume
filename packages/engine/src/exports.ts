@@ -121,9 +121,13 @@ export function solidText(result: PaletteResult): TextTarget | undefined {
   return limit?.against as TextTarget | undefined;
 }
 
+/** Each text color in each gamut: a hex value for sRGB, a display-p3 color for P3. */
+const textStrings = Object.fromEntries(
+  Object.entries(textColors).map(([name, hex]) => [name, { srgb: hex, p3: new Color(hex).to("p3").toString({ precision: 4 }) }]),
+) as Record<TextTarget, Record<Gamut, string>>;
+
 /** A text color in a gamut: a hex value for sRGB, a display-p3 color for P3. */
-const textIn = (target: TextTarget, gamut: Gamut) =>
-  gamut === "srgb" ? textColors[target] : new Color(textColors[target]).to("p3").toString({ precision: 4 });
+export const textColorIn = (target: TextTarget, gamut: Gamut) => textStrings[target][gamut];
 
 /**
  * A shadcn/ui theme: its color variables for light and dark mode, and the Tailwind v4 theme that maps them.
@@ -137,11 +141,11 @@ export function toShadcn(result: PaletteResult, roles: ShadcnRoles = {}): string
   // Without one: white, or the darkest neutral text of light mode, whichever has more contrast.
   // The choice is made once for each mode in sRGB, so both gamuts show the same one.
   const target = solidText(result);
-  const white = { srgb: "#ffffff", p3: "color(display-p3 1 1 1)" } as const;
+  const white = textStrings["light text"];
   const ink = (gamut: Gamut) => pick(neutral, "light", gamut, "text", "last").color;
   const onSolid = Object.fromEntries(
     modesOf(result).map((mode) => {
-      if (target) return [mode, (gamut: Gamut) => textIn(target, gamut)];
+      if (target) return [mode, (gamut: Gamut) => textColorIn(target, gamut)];
       const solid = new Color(pick(primary, mode, "srgb", "solid", 0).color);
       const useWhite = contrast(new Color(white.srgb), solid, "wcag") >= contrast(new Color(ink("srgb")), solid, "wcag");
       return [mode, (gamut: Gamut) => (useWhite ? white[gamut] : ink(gamut))];

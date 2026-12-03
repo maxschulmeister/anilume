@@ -62,8 +62,12 @@ describe("the lines: one for each color", () => {
   });
 
   describe("a target on a text color: the steps show their contrast with that text, drawn in that text color", () => {
-    const withSolid = (limit: Limit): Config => ({ ...defaultConfig, categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [limit] } } });
-    const solidCells = (config: Config, mode: "light" | "dark" = "light") => linesOf(config, definePalette(config), mode, "srgb")[0]!.slots[3]! as Cell[];
+    // Only the brand: the tests read only its line.
+    const withSolid = (limit: Limit): Config => ({
+      palettes: { brand: defaultConfig.palettes.brand! },
+      categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [limit] } },
+    });
+    const solidCells = (config: Config, mode: "light" | "dark" = "light", each = definePalette(config)) => linesOf(config, each, mode, "srgb")[0]!.slots[3]! as Cell[];
 
     test("on light text: the WCAG contrast of white text, in white", () => {
       const cells = solidCells(withSolid({ against: "light text", min: 3 }));
@@ -73,12 +77,14 @@ describe("the lines: one for each color", () => {
     });
 
     test("on dark text: the contrast of the dark text, in the dark text color, in both modes", () => {
+      const config = withSolid({ against: "dark text", min: 3 });
+      const each = definePalette(config);
       for (const mode of ["light", "dark"] as const) {
-        const [cell] = solidCells(withSolid({ against: "dark text", min: 3 }), mode);
+        const [cell] = solidCells(config, mode, each);
         expect(cell).toMatchObject({ on: "dark text", ink: "dark", labelColor: "#202020" });
       }
       // #202020 on the brand #3d63dd is 3.12:1.
-      expect(solidCells(withSolid({ against: "dark text", min: 3 }))[0]!.label).toBe("3.1");
+      expect(solidCells(config, "light", each)[0]!.label).toBe("3.1");
     });
 
     test("an APCA target on light text: the Lc value of white text", () => {
@@ -195,7 +201,8 @@ describe("the problems", () => {
 
   test("an exact color below a target on light text: its contrast with white text, Adjust color and Accept", () => {
     const config: Config = { palettes: { brand: { color: "#f76b15" } }, categories: { ...radixCategories, solid: { ...radixCategories.solid!, limits: [{ against: "light text", min: 4.5 }] } } };
-    const [problem] = problemsOf(config, definePalette(config), "light").brand!;
+    const each = definePalette(config);
+    const [problem] = problemsOf(config, each, "light").brand!;
     // White text on Radix orange #f76b15 is 2.97:1.
     expect(problem!.message).toBe("Step 9: 2.9:1, needs 4.5:1 on light text");
     expect(problem!.fixes.map((f) => f.label)).toEqual(["Adjust color", "Accept 2.9:1"]);

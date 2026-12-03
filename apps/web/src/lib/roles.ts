@@ -2,7 +2,7 @@ import {
   contrast,
   radixCategories,
   solidText,
-  textColors,
+  textColorIn,
   toCss,
   toJson,
   toShadcn,
@@ -196,13 +196,12 @@ export function themeTokens(roles: PreviewRoles, mode: Mode, gamut: Gamut): Toke
 
   // Text on a solid step, as in toShadcn: the text color of a solid target on light or dark text. Without one: white,
   // or the darkest neutral text of light mode, whichever has more contrast in sRGB.
-  const white = { srgb: "#ffffff", p3: "color(display-p3 1 1 1)" } as const;
   const ink = (of: Gamut) => pickStep(roles.neutral.scales.light?.[of] ?? steps(roles.neutral, of), "text", "last").color;
   const onSolid = (palette: Palette) => {
     const target = roles.solidText;
-    if (target) return gamut === "srgb" ? textColors[target] : new Color(textColors[target]).to("p3").toString({ precision: 4 });
+    if (target) return textColorIn(target, gamut);
     const solid = pickStep(steps(palette, "srgb"), "solid", "first").color;
-    return hasLightText(solid, ink("srgb")) ? white[gamut] : ink(gamut);
+    return hasLightText(solid, ink("srgb")) ? textColorIn("light text", gamut) : ink(gamut);
   };
 
   const text = n("text", "last");

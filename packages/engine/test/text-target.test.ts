@@ -1,6 +1,6 @@
 import Color from "colorjs.io";
 import { expect, test } from "vitest";
-import { applyFix, contrast, definePalette, radixCategories, textColors, toShadcn, type Config, type Limit } from "../src/index.ts";
+import { applyFix, contrast, definePalette, radixCategories, textColors, toShadcn, type Config, type Limit, type PaletteResult } from "../src/index.ts";
 import { diagnosticsOf as of } from "./helpers.ts";
 
 // A contrast target "on light text" or "on dark text": the steps of the category are backgrounds for text of that color.
@@ -72,25 +72,29 @@ test("no category can have the name of a target that is not a category", () => {
 });
 
 // The shadcn/ui theme: the foreground of primary follows a target of the solid category on a text color.
+// Only brand and neutral: copies of brand fill the destructive and chart roles that the theme needs.
 const shadcnPalettes: Config["palettes"] = {
   brand: { color: "#f76b15", adjust: true },
   neutral: { hue: { rule: "fix", value: 0 }, chroma: { rule: "fix", value: 0 } },
-  negative: { color: "#e5484d" },
-  chart: { count: 5, hue: { rule: "spread" }, shape: { solid: 1, text: 1 } },
+};
+const shadcnOf = (result: PaletteResult) => {
+  const brand = result.palettes[0]!;
+  const copies = ["negative", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"].map((name) => ({ ...brand, name, source: name }));
+  return toShadcn({ ...result, palettes: [...result.palettes, ...copies] });
 };
 const foregrounds = (css: string) => [...css.matchAll(/--(?:sidebar-)?primary-foreground: ([^;]+);/g)].map((m) => m[1]);
 
 test("shadcn/ui: with a solid target on light text, the foreground of primary is the light text in both modes and gamuts", () => {
   // A low target keeps the amber light: the automatic choice would be the dark text.
   const palettes = { ...shadcnPalettes, brand: { color: "#ffc53d" } };
-  const css = toShadcn(definePalette(withSolid({ against: "light text", min: 1 }, palettes)));
+  const css = shadcnOf(definePalette(withSolid({ against: "light text", min: 1 }, palettes)));
   expect(foregrounds(css)).toEqual([...Array(4).fill("#ffffff"), ...Array(4).fill("color(display-p3 1 1 1)")]);
 });
 
 test("shadcn/ui: with a solid target on dark text, the foreground of primary is the dark text, also where white has more contrast", () => {
   const palettes = { ...shadcnPalettes, brand: { color: "#3d63dd", adjust: true } };
   const result = definePalette(withSolid({ against: "dark text", min: 3 }, palettes));
-  const css = toShadcn(result);
+  const css = shadcnOf(result);
   const solid = result.palettes[0]!.scales.dark!.srgb[8]!.color;
   expect(onText("#ffffff", solid)).toBeGreaterThan(onText("#202020", solid));
   expect(foregrounds(css)).toEqual([...Array(4).fill("#202020"), ...Array(4).fill("color(display-p3 0.1255 0.1255 0.1255)")]);
@@ -100,5 +104,5 @@ test("shadcn/ui: without a target on a text color, the foreground is the automat
   // White on this orange is below the darkest neutral text, so the automatic choice is the dark text of the neutral palette.
   const result = definePalette(withSolid({ against: "page", min: 1 }, shadcnPalettes));
   const ink = result.palettes.find((p) => p.name === "neutral")!.scales.light!.srgb[11]!.color;
-  expect(foregrounds(toShadcn(result)).slice(0, 4)).toEqual(Array(4).fill(ink));
+  expect(foregrounds(shadcnOf(result)).slice(0, 4)).toEqual(Array(4).fill(ink));
 });

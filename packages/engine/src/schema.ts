@@ -1,3 +1,10 @@
+import { fixedTargetList, textColors } from "./shape.ts";
+
+/** The text colors of a limit with their values: "light text" (#ffffff) or "dark text" (#202020). */
+const textList = Object.entries(textColors)
+  .map(([name, color]) => `"${name}" (${color})`)
+  .join(" or ");
+
 /** Palette names become CSS variable names, such as --brand-9. */
 export const paletteName = "^[A-Za-z][A-Za-z0-9-]*$";
 /** Override keys are step numbers in the shape, from 1. */
@@ -129,8 +136,7 @@ export const configSchema = {
       additionalProperties: false,
       properties: {
         against: {
-          description:
-            '"page" for the page background, "light text" (#ffffff) or "dark text" (#202020) for text on the steps, or the name of another category. A category cannot have the name "page", "light text" or "dark text".',
+          description: `"page" for the page background, ${textList} for text on the steps, or the name of another category. A category cannot have the name ${fixedTargetList("or")}.`,
           type: "string",
         },
         min: { description: "The smallest contrast: a WCAG 2 ratio (1 to 21), or an APCA Lc value (0 to about 108).", type: "number", minimum: 0 },
