@@ -1,5 +1,6 @@
 import { ConfigError, parseConfig, validateCategories, type Config, type ShadcnRoles } from "@color/engine";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+import { LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { NAME } from "./edits.ts";
 import { CHART_COUNT, singleRoles, type Role } from "./roles.ts";
 
@@ -49,6 +50,27 @@ export function readConfigJson(text: string): Decoded {
     return { ok: false, message: `The config is not valid JSON: ${(error as Error).message}.` };
   }
   return checked(json);
+}
+
+/**
+ * The cheap limits of the API and of a config from the page that embeds the app. They stop a large count, shape,
+ * number of palettes or of contrast limits before the engine gets the config: such a config takes minutes or never ends.
+ */
+export function limitProblem(config: Config): string | undefined {
+  const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
+  if (many) return `The count of "${many[0]}" is ${many[1].count}. Use a count of ${MAX_COLORS} or less.`;
+  const total = Object.values(config.palettes).reduce((sum, palette) => sum + (palette.count ?? 1), 0);
+  if (total > MAX_PALETTES) return `The config makes ${total} palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`;
+  const categories = Object.keys(config.categories ?? {}).length;
+  if (categories > LADDER_STEPS) return `The config has ${categories} categories. Use ${LADDER_STEPS} or fewer.`;
+  const limits = Object.entries(config.categories ?? {}).find(([, category]) => (category.limits?.length ?? 0) > MAX_LIMITS);
+  if (limits) return `Category "${limits[0]}" has ${limits[1].limits!.length} contrast limits. Use ${MAX_LIMITS} or fewer.`;
+  const shapes = [["The shape", config.shape], ...Object.entries(config.palettes).map(([name, palette]) => [`The shape of "${name}"`, palette.shape])] as const;
+  for (const [owner, shape] of shapes) {
+    const big = Object.entries(shape ?? {}).find(([, count]) => count > MAX_STEPS);
+    if (big) return `${owner} gives ${big[0]} ${big[1]} steps. Use ${MAX_STEPS} steps or fewer in a category.`;
+  }
+  return undefined;
 }
 
 function checked(json: unknown): Decoded {

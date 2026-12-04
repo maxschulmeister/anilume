@@ -10,6 +10,7 @@ import { Icon } from "@/components/parts";
 import { ColorTable } from "@/components/table/table";
 import { useAppearance } from "@/hooks/use-appearance";
 import { useConfig, type Link } from "@/hooks/use-config";
+import { useEmbed } from "@/hooks/use-embed";
 import { useEngine } from "@/hooks/use-engine";
 import { useGamut, useMedia } from "@/hooks/use-media";
 import { nextPanel, SPLIT, type PanelView } from "@/lib/layout";
@@ -45,6 +46,9 @@ export function App({ link, onLinkChange }: AppProps) {
     [edit],
   );
   const setRoles = useCallback((next: ShadcnRoles) => edit((work) => ({ ...work, roles: next })), [edit]);
+  // In an iframe, the parent page gets the theme and can set the config (src/lib/embed.ts).
+  const loadConfig = useCallback((next: Config) => update(() => next), [update]);
+  useEmbed({ config, result: engine.result, resultConfig: engine.resultConfig, mode, shareLink, onConfig: loadConfig });
   const state = useMemo<AppState>(() => ({ ...engine, config, update, edit, roles, setRoles, mode, gamut }), [engine, config, update, edit, roles, setRoles, mode, gamut]);
   const [work, setWork] = useState<string | null>(null);
   // Below 1000 px the table or the panel fills the window. The table shows first.
