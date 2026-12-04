@@ -41,13 +41,22 @@ const quoted = (values: readonly unknown[]) => {
   return items.length === 1 ? items[0]! : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
 };
 
+const resolve = (schema: Schema): Schema => (schema.$ref ? defs[schema.$ref.split("/").at(-1)!]! : schema);
+
 function check(schema: Schema, value: unknown, path: string): void {
-  if (schema.$ref) return check(defs[schema.$ref.split("/").at(-1)!]!, value, path);
+  if (schema.$ref) return check(resolve(schema), value, path);
   if (schema.oneOf) {
-    // The options differ by the const of their "rule" key.
-    if (!isObject(value)) return fail(path, "must be a rule object");
-    const option = schema.oneOf.find((o) => o.properties?.rule?.const === value.rule);
-    if (!option) return fail(`${path}/rule`, `must be ${quoted(schema.oneOf.map((o) => o.properties!.rule!.const))}`);
+    const options = schema.oneOf.map(resolve);
+    if (options.every((o) => o.properties?.rule?.const !== undefined)) {
+      // Rule options differ by the const of their "rule" key.
+      if (!isObject(value)) return fail(path, "must be a rule object");
+      const option = options.find((o) => o.properties?.rule?.const === value.rule);
+      if (!option) return fail(`${path}/rule`, `must be ${quoted(options.map((o) => o.properties!.rule!.const))}`);
+      return check(option, value, path);
+    }
+    const kind = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+    const option = options.find((o) => o.type === kind);
+    if (!option) return fail(path, "must be a range [from, to] or { palette, within }");
     return check(option, value, path);
   }
   if ("const" in schema) {

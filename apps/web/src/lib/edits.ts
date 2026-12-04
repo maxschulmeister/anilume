@@ -1,5 +1,6 @@
 import {
   fix,
+  isPaletteExclusion,
   neutral,
   radix12,
   radixCategories,
@@ -8,6 +9,7 @@ import {
   type Categories,
   type Category,
   type Config,
+  type HueExclusion,
   type Limit,
   type Mode,
   type PaletteConfig,
@@ -16,8 +18,8 @@ import {
   type Shape,
   type Solid,
 } from "@color/engine";
-import { defaultConfig, LADDER_STEPS } from "./defaults.ts";
-import { clamp, wrapHue, type HueRange } from "./hue.ts";
+import { defaultConfig, defaultDistinctExclude, LADDER_STEPS } from "./defaults.ts";
+import { clamp, DEFAULT_WITHIN, MAX_WITHIN, MIN_WITHIN, wrapHue, type HueRange } from "./hue.ts";
 import { round, solidKey, solidOf, roundSolid } from "./oklch.ts";
 
 // Each edit takes a config and returns a new one. The config stays plain JSON:
@@ -92,10 +94,19 @@ export function nameProblem(config: Config, name: string, current?: string): str
   return undefined;
 }
 
-/** Renames a palette in place and in the relate rules that follow it. */
+/** Renames a palette in place, in relate rules that follow it, and in hue exclusions targeting it. */
 export function renamePalette(config: Config, from: string, to: string): Config {
   if (from === to || !config.palettes[from] || nameProblem(config, to, from)) return config;
-  const follow = (rule: Rule | undefined) => (rule?.rule === "relate" && rule.palette === from ? { ...rule, palette: to } : rule);
+  const follow = (rule: Rule | undefined): Rule | undefined => {
+    if (rule?.rule === "relate" && rule.palette === from) return { ...rule, palette: to };
+    if (rule?.rule === "spread" && rule.exclude?.some((e) => isPaletteExclusion(e) && e.palette === from)) {
+      return {
+        ...rule,
+        exclude: rule.exclude.map((e) => (isPaletteExclusion(e) && e.palette === from ? { ...e, palette: to } : e)),
+      };
+    }
+    return rule;
+  };
   const palettes = Object.fromEntries(
     Object.entries(config.palettes).map(([name, palette]) => [
       name === from ? to : name,
@@ -323,15 +334,30 @@ export function addHueRange(config: Config, name: string, kind: "include" | "exc
   return setRule(start, name, "hue", next);
 }
 
-/** Changes one excluded hue range. */
-export function setExclude(config: Config, name: string, index: number, range: HueRange): Config {
+/** Adds or updates a palette exclusion (±within degrees around another palette). */
+export function addPaletteExclude(config: Config, name: string, target: string, within = DEFAULT_WITHIN): Config {
+  if (target === name || !config.palettes[target]) return config;
+  const clamped = clamp(Math.round(within), MIN_WITHIN, MAX_WITHIN);
+  const start = toRules(config, name);
+  const current = start.palettes[name]?.hue;
+  const now = current?.rule === "spread" ? current : spread();
+  const list = now.exclude ?? [];
+  const exists = list.some((e) => isPaletteExclusion(e) && e.palette === target);
+  const exclude: HueExclusion[] = exists
+    ? list.map((e) => (isPaletteExclusion(e) && e.palette === target ? { palette: target, within: clamped } : e))
+    : [...list, { palette: target, within: clamped }];
+  return setRule(start, name, "hue", spread(now.range, { exclude }));
+}
+
+/** Changes one excluded hue range or palette exclusion. */
+export function setExclude(config: Config, name: string, index: number, entry: HueExclusion): Config {
   const current = config.palettes[name]?.hue;
   if (current?.rule !== "spread" || !current.exclude?.[index]) return config;
-  const exclude = current.exclude.map((r, i) => (i === index ? range : r));
+  const exclude = current.exclude.map((r, i) => (i === index ? entry : r));
   return setRule(config, name, "hue", spread(current.range, { exclude }));
 }
 
-/** Removes one excluded hue range. */
+/** Removes one excluded hue range or palette exclusion. */
 export function removeExclude(config: Config, name: string, index: number): Config {
   const current = config.palettes[name]?.hue;
   if (current?.rule !== "spread" || !current.exclude) return config;
@@ -398,6 +424,7 @@ function inCategories(config: Config, shape: Shape): Shape | undefined {
 export function addPreset(config: Config, preset: Preset): { config: Config; name: string } {
   const source = tintSource(config);
   const status = semantics[isColorBlindSafe(config) ? "withoutRedGreen" : "classic"]();
+  const distinctExclude = defaultDistinctExclude.filter((e) => config.palettes[e.palette]);
   const palette: PaletteConfig =
     preset === "blank"
       ? { hue: spread() }
@@ -406,7 +433,11 @@ export function addPreset(config: Config, preset: Preset): { config: Config; nam
           ? neutral.tinted(source)
           : neutral.pure()
         : preset === "distinct"
-          ? withKey(defaultConfig.palettes.distinct!, "shape", inCategories(config, defaultConfig.palettes.distinct!.shape!))
+          ? withKey(
+              { ...defaultConfig.palettes.distinct!, hue: spread(undefined, distinctExclude.length > 0 ? { exclude: distinctExclude } : {}) },
+              "shape",
+              inCategories(config, defaultConfig.palettes.distinct!.shape!),
+            )
           : status[preset];
   const name = freeName(config, preset === "blank" ? "color" : preset, palette.count);
   return { config: insertPalette(config, name, palette), name };
@@ -422,13 +453,19 @@ export function duplicatePalette(config: Config, name: string): { config: Config
 
 /**
  * Removes a color. A color that follows it gets the values that it follows now, as exact values,
- * so that it keeps its color. Returns the names of those colors.
+ * so that it keeps its color. Palette exclusions targeting the removed color are dropped.
+ * Returns the names of the detached follower colors.
  */
 export function removeKeepingFollowers(config: Config, name: string, result: { palettes: readonly { source: string; solid: Solid }[] } | null): { config: Config; detached: string[] } {
   const solid = result?.palettes.find((palette) => palette.source === name)?.solid;
   const detached: string[] = [];
   let next = removePalette(config, name);
   for (const [other, palette] of Object.entries(next.palettes)) {
+    const hue = palette.hue;
+    if (hue?.rule === "spread" && hue.exclude?.some((e) => isPaletteExclusion(e) && e.palette === name)) {
+      const kept = hue.exclude.filter((e) => !(isPaletteExclusion(e) && e.palette === name));
+      next = setRule(next, other, "hue", spread(hue.range, kept.length > 0 ? { exclude: kept } : {}));
+    }
     const follows = properties.filter((property) => palette[property]?.rule === "relate" && (palette[property] as { palette: string }).palette === name);
     if (follows.length === 0) continue;
     detached.push(other);

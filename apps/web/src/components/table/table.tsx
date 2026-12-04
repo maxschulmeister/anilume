@@ -1,17 +1,18 @@
-import { applyFix, fix } from "@color/engine";
+import { applyFix, fix, isPaletteExclusion, type Config } from "@color/engine";
 import { DropdownMenu, Popover } from "radix-ui";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useApp } from "@/components/app-context";
-import { Icon, IconButton, MenuCheck } from "@/components/parts";
+import { Icon, IconButton, MenuCheck, Select } from "@/components/parts";
 import { CategoryHead } from "@/components/table/category-head";
 import { ColorField, Span, ValueField } from "@/components/table/fields";
 import { HueStrip } from "@/components/table/hue-strip";
 import { formatRule, hueMiddle, parseRule, summaryOf } from "@/lib/constraints";
 import { MAX_COLORS, MAX_STEPS } from "@/lib/defaults";
-import { hasWidth } from "@/lib/hue";
+import { clamp, DEFAULT_WITHIN, hasWidth, MAX_WITHIN, MIN_WITHIN } from "@/lib/hue";
 import {
   addCategory,
   addHueRange,
+  addPaletteExclude,
   addPreset,
   colorsProblem,
   freeCategoryName,
@@ -201,25 +202,61 @@ function StepsSelect({ source, column }: { source: string; column: Column }) {
   );
 }
 
-/** Adds a hue range to include or to exclude. */
-function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [number, number]) => void }) {
+/** True when `from`'s hue depends on `target` (via relate or palette exclusions), so excluding `from` from `target` would form a cycle. */
+function dependsOn(config: Config, from: string, target: string): boolean {
+  const seen = new Set<string>();
+  const stack = [from];
+  while (stack.length > 0) {
+    const name = stack.pop()!;
+    if (name === target) return true;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const hue = config.palettes[name]?.hue;
+    if (hue?.rule === "relate") stack.push(hue.palette);
+    if (hue?.rule === "spread") {
+      for (const entry of hue.exclude ?? []) if (isPaletteExclusion(entry)) stack.push(entry.palette);
+    }
+  }
+  return false;
+}
+
+/** Adds a hue range to include or to exclude, or a palette to avoid. */
+function AddRange({
+  palettes,
+  onAdd,
+  onAddPalette,
+}: {
+  palettes: readonly string[];
+  onAdd: (kind: "include" | "exclude", range: [number, number]) => void;
+  onAddPalette: (target: string, within: number) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<"include" | "exclude">("exclude");
+  const [kind, setKind] = useState<"include" | "exclude" | "palette">("exclude");
   const [from, setFrom] = useState("15");
   const [to, setTo] = useState("45");
+  const [target, setTarget] = useState(palettes[0] ?? "");
+  const [within, setWithin] = useState(String(DEFAULT_WITHIN));
+  const activeKind = kind === "palette" && palettes.length === 0 ? "exclude" : kind;
+  const selectedTarget = palettes.includes(target) ? target : (palettes[0] ?? "");
   const a = Number(from);
   const b = Number(to);
+  const w = Number(within);
   // As on the strip, a range keeps a width of 5° or more and leaves as much free.
-  const valid = from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && hasWidth([a, b]);
+  const valid =
+    activeKind === "palette"
+      ? selectedTarget !== "" && within.trim() !== "" && Number.isFinite(w) && w >= MIN_WITHIN && w <= MAX_WITHIN
+      : from.trim() !== "" && to.trim() !== "" && [a, b].every((v) => Number.isFinite(v) && v >= 0 && v <= 360) && hasWidth([a, b]);
   const add = () => {
     if (!valid) return;
-    onAdd(kind, [a, b]);
+    if (activeKind === "palette") onAddPalette(selectedTarget, w);
+    else onAdd(activeKind, [a, b]);
     setOpen(false);
   };
   // Enter adds the range only in a field: on a kind button, Enter selects the kind.
   const onEnter = (event: React.KeyboardEvent) => {
     if (event.key === "Enter") add();
   };
+  const kinds: readonly ("include" | "exclude" | "palette")[] = palettes.length > 0 ? ["include", "exclude", "palette"] : ["include", "exclude"];
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -234,22 +271,38 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
           aria-label="Add a hue range"
         >
           <div className="seg" role="radiogroup" aria-label="Kind of range">
-            {(["include", "exclude"] as const).map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={kind === k} style={{ flex: 1 }} onClick={() => setKind(k)}>
-                {k === "include" ? "Only these hues" : "Not these hues"}
+            {kinds.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={activeKind === k} style={{ flex: 1 }} onClick={() => setKind(k)}>
+                {k === "include" ? "Only hues" : k === "exclude" ? "Not hues" : "Not a color"}
               </button>
             ))}
           </div>
-          <div className="pr">
-            <div className="in">
-              <label htmlFor="range-from">From</label>
-              <input id="range-from" inputMode="numeric" size={4} value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} />
+          {activeKind === "palette" ? (
+            <div className="pr">
+              <Select className="fill" aria-label="Color to avoid" value={selectedTarget} onChange={(e) => setTarget(e.target.value)}>
+                {palettes.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+              <div className="in" style={{ width: 92, flex: "none" }}>
+                <label htmlFor="range-within">±°</label>
+                <input id="range-within" inputMode="numeric" size={3} value={within} onChange={(e) => setWithin(e.target.value)} onKeyDown={onEnter} />
+              </div>
             </div>
-            <div className="in">
-              <label htmlFor="range-to">To</label>
-              <input id="range-to" inputMode="numeric" size={4} value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
+          ) : (
+            <div className="pr">
+              <div className="in">
+                <label htmlFor="range-from">From</label>
+                <input id="range-from" inputMode="numeric" size={4} value={from} onChange={(e) => setFrom(e.target.value)} onKeyDown={onEnter} />
+              </div>
+              <div className="in">
+                <label htmlFor="range-to">To</label>
+                <input id="range-to" inputMode="numeric" size={4} value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={onEnter} />
+              </div>
             </div>
-          </div>
+          )}
           <button
             type="button"
             className="btn primary"
@@ -257,7 +310,7 @@ function AddRange({ onAdd }: { onAdd: (kind: "include" | "exclude", range: [numb
             disabled={!valid}
             onClick={add}
           >
-            Add range
+            {activeKind === "palette" ? "Avoid color" : "Add range"}
           </button>
         </Popover.Content>
       </Popover.Portal>
@@ -279,9 +332,18 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
   onAdded: (name: string) => void;
   onRename: (from: string, to: string) => string | undefined;
 }) {
-  const { config, update, result } = useApp();
+  const { config, update, result, mode } = useApp();
   const palette = config.palettes[source];
   const members = result?.palettes.filter((p) => p.source === source) ?? [];
+  const paletteHues = useMemo(() => {
+    const map: Record<string, { hue: number; color: string }[]> = {};
+    for (const p of result?.palettes ?? []) {
+      const hex = hexOf(p, mode);
+      if (!hex) continue;
+      (map[p.source] ??= []).push({ hue: p.solid.h, color: hex });
+    }
+    return map;
+  }, [result, mode]);
   const ref = useRef<HTMLDivElement>(null);
   // An open band puts the focus on its name. The page does not move.
   useEffect(() => {
@@ -320,6 +382,23 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
     drag === undefined ? update(change, `hue:${source}`) : update(change, `hue:${source}:${drag}`, true);
   const count = palette.count ?? 1;
   const moreProblem = colorsProblem(config, source, count + 1);
+  // Other palettes that can be avoided without creating a dependency cycle.
+  const excludablePalettes = Object.keys(config.palettes).filter((name) => name !== source && !dependsOn(config, name, source));
+  const activePaletteExcludes =
+    hue?.rule === "spread" ? (hue.exclude ?? []).flatMap((entry, index) => (isPaletteExclusion(entry) ? [{ index, entry }] : [])) : [];
+  const activeExcludeSet = new Set(activePaletteExcludes.map((x) => x.entry.palette));
+  const quickPalettes =
+    hue?.rule === "spread"
+      ? excludablePalettes.filter((name) => {
+          if (activeExcludeSet.has(name)) return false;
+          const p = config.palettes[name];
+          if (!p || p.count !== undefined) return false;
+          const resolved = result?.palettes.find((r) => r.source === name);
+          if (resolved) return resolved.kind === "color";
+          return !(p.chroma?.rule === "fix" && p.chroma.value < 0.04);
+        })
+      : [];
+  const showAvoidRow = hue?.rule === "spread" && (activePaletteExcludes.length > 0 || quickPalettes.length > 0);
 
   const field = (property: "hue" | "chroma" | "lightness", label: string) => {
     const rule = palette[property];
@@ -409,21 +488,90 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
               value={value}
               follows={follows}
               dots={dots}
+              paletteHues={paletteHues}
               onValue={(deg, drag) => hueEdit((c) => setConstraint(c, source, "hue", fix(deg)), drag)}
               onRange={(range, drag) => hueEdit((c) => addHueRange(c, source, "include", range), drag)}
-              onExclude={(index, range, drag) => hueEdit((c) => setExclude(c, source, index, range), drag)}
+              onExclude={(index, entry, drag) => hueEdit((c) => setExclude(c, source, index, entry), drag)}
               onRemoveExclude={(index) => update((c) => removeExclude(c, source, index))}
             />
           </Span>
           <Span from={hueValue[0]!} to={hueValue[1]!}>
             <div className="hue-val">
               {field("hue", "Hue")}
-              <AddRange onAdd={(kind, range) => update((c) => addHueRange(c, source, kind, range))} />
+              <AddRange
+                palettes={excludablePalettes}
+                onAdd={(kind, range) => update((c) => addHueRange(c, source, kind, range))}
+                onAddPalette={(target, within) => update((c) => addPaletteExclude(c, source, target, within))}
+              />
             </div>
           </Span>
         </div>
         <div />
       </div>
+      {showAvoidRow && (
+        <div className="row det blocks">
+          <div />
+          <span className="dl">Avoid</span>
+          <div className="cats">
+            <div className="hue-blocks" role="group" aria-label="Avoid colors">
+              {activePaletteExcludes.map(({ index, entry }) => {
+                const color = paletteHues[entry.palette]?.[0]?.color;
+                const rounded = Math.round(entry.within);
+                return (
+                  <span key={`${entry.palette}-${index}`} className="hb active">
+                    {color && <i className="sw-dot" style={{ background: color }} />}
+                    <span className="hb-name">{entry.palette}</span>
+                    <button
+                      type="button"
+                      className="hb-step"
+                      aria-label={`Decrease distance from ${entry.palette}`}
+                      disabled={rounded <= MIN_WITHIN}
+                      onClick={() => update((c) => setExclude(c, source, index, { palette: entry.palette, within: clamp(rounded - 5, MIN_WITHIN, MAX_WITHIN) }))}
+                    >
+                      <Icon name="minus" size={9} />
+                    </button>
+                    <span className="hb-deg">±{rounded}°</span>
+                    <button
+                      type="button"
+                      className="hb-step"
+                      aria-label={`Increase distance from ${entry.palette}`}
+                      disabled={rounded >= MAX_WITHIN}
+                      onClick={() => update((c) => setExclude(c, source, index, { palette: entry.palette, within: clamp(rounded + 5, MIN_WITHIN, MAX_WITHIN) }))}
+                    >
+                      <Icon name="plus" size={9} />
+                    </button>
+                    <button
+                      type="button"
+                      className="hb-rm"
+                      aria-label={`Stop avoiding ${entry.palette}`}
+                      onClick={() => update((c) => removeExclude(c, source, index))}
+                    >
+                      <Icon name="x" size={10} />
+                    </button>
+                  </span>
+                );
+              })}
+              {quickPalettes.map((name) => {
+                const color = paletteHues[name]?.[0]?.color;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className="hb add"
+                    aria-label={`Avoid ${name}`}
+                    onClick={() => update((c) => addPaletteExclude(c, source, name))}
+                  >
+                    <Icon name="plus" size={10} />
+                    {color && <i className="sw-dot" style={{ background: color }} />}
+                    <span>{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div />
+        </div>
+      )}
       <div className="row det vals">
         <div>{remove}</div>
         <div />

@@ -1,6 +1,7 @@
 import { categorical, definePalette, neutral, radixCategories, semantics, toCss, toJson, toShadcn, toTailwind, type PaletteResult } from "@color/engine";
 import { describe, expect, test } from "vitest";
 import { defaultConfig } from "../src/lib/defaults.ts";
+import { removeKeepingFollowers } from "../src/lib/edits.ts";
 import { chooseChart, chooseRole, exportCode, exportFormats, exportRoles, pickStep, previewRoles, renameRoles, selectRoles, themeTokens } from "../src/lib/roles.ts";
 
 const result = definePalette(defaultConfig);
@@ -21,8 +22,7 @@ test("the roles of the default config", () => {
 
 test("the preview shows the same colors as the shadcn export", () => {
   // Also without "brand": then the export takes another palette as the primary, and the preview must follow.
-  const { brand: _, ...withoutBrand } = defaultConfig.palettes;
-  const noBrand = definePalette({ ...defaultConfig, palettes: { ...withoutBrand, neutral: neutral.pure() } });
+  const noBrand = definePalette(removeKeepingFollowers(defaultConfig, "brand", result).config);
   for (const each of [result, noBrand]) {
     const css = toShadcn(each);
     const roles = previewRoles(each)!;

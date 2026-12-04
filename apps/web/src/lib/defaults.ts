@@ -1,4 +1,13 @@
-import { categorical, neutral, semantics, spread, type Config } from "@color/engine";
+import { categorical, neutral, semantics, spread, type Config, type PaletteExclusion } from "@color/engine";
+
+/** Default palettes that distinct chart colors stay away from: brand, positive and negative wider; warning and info tighter. */
+export const defaultDistinctExclude: readonly PaletteExclusion[] = [
+  { palette: "brand", within: 25 },
+  { palette: "positive", within: 25 },
+  { palette: "negative", within: 25 },
+  { palette: "warning", within: 10 },
+  { palette: "info", within: 10 },
+];
 
 /** The config that the app shows when the link has none. */
 export const defaultConfig: Config = {
@@ -6,9 +15,8 @@ export const defaultConfig: Config = {
     brand: { color: "#3d63dd" },
     neutral: neutral.tinted("brand"),
     ...semantics.classic(),
-    // Distinct colors for charts: no red and no blue, so that they do not look like negative, info or the brand.
-    // The ranges are wide: the end of an excluded range can be used, and OKLCH hues near 10 and 270 still look red and blue.
-    distinct: { ...categorical(5), hue: spread(undefined, { exclude: [[350, 40], [215, 300]] }) },
+    // Distinct colors for charts: stay away from brand and status hues dynamically as those colors move.
+    distinct: { ...categorical(5), hue: spread(undefined, { exclude: defaultDistinctExclude }) },
   },
 };
 

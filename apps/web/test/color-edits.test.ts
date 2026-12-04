@@ -156,13 +156,57 @@ describe("add, duplicate and remove a color", () => {
     expect(config.palettes["brand-2"]).toEqual(base.palettes.brand);
   });
 
-  test("a removed color gives the colors that follow it the values that they have now", () => {
+  test("a removed color gives the colors that follow it the values that they have now, and drops palette exclusions targeting it", () => {
     const result = definePalette(base);
     const { config, detached } = edits.removeKeepingFollowers(base, "brand", result);
     expect(detached).toEqual(["neutral"]);
     expect(Object.keys(config.palettes)).toEqual(["neutral"]);
     expect(config.palettes.neutral).toEqual({ hue: fix(266.8), chroma: fix(0.012) });
     valid(config);
+
+    const withExclude: Config = {
+      palettes: {
+        brand: { color: "#3d63dd" },
+        warning: semantics.classic().warning,
+        distinct: { ...categorical(5), hue: spread(undefined, { exclude: [{ palette: "brand", within: 25 }, { palette: "warning", within: 10 }] }) },
+      },
+    };
+    const afterRemove = edits.removeKeepingFollowers(withExclude, "warning", null).config;
+    expect(valid(afterRemove).palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 25 }] }));
+    const afterSecond = edits.removeKeepingFollowers(afterRemove, "brand", null).config;
+    expect(valid(afterSecond).palettes.distinct!.hue).toEqual(spread());
+  });
+
+  test("renaming a palette also renames palette exclusions targeting it", () => {
+    const renamed = edits.renamePalette(defaultConfig, "brand", "primary");
+    const exclude = renamed.palettes.distinct!.hue?.rule === "spread" ? renamed.palettes.distinct!.hue.exclude : [];
+    expect(exclude).toContainEqual({ palette: "primary", within: 25 });
+    expect(exclude).not.toContainEqual({ palette: "brand", within: 25 });
+    valid(renamed);
+  });
+
+  test("adding, updating and removing palette exclusions", () => {
+    let config: Config = { palettes: { brand: { color: "#3d63dd" }, distinct: categorical(5) } };
+    config = valid(edits.addPaletteExclude(config, "distinct", "brand", 25));
+    expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 25 }] }));
+    // Updating an existing palette exclusion replaces its distance instead of duplicating.
+    config = valid(edits.addPaletteExclude(config, "distinct", "brand", 30));
+    expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 30 }] }));
+    // Cannot exclude self.
+    expect(edits.addPaletteExclude(config, "distinct", "distinct", 20)).toBe(config);
+    // setExclude updates a palette exclusion by index; removeExclude removes it.
+    config = valid(edits.setExclude(config, "distinct", 0, { palette: "brand", within: 15 }));
+    expect(config.palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 15 }] }));
+    config = valid(edits.removeExclude(config, "distinct", 0));
+    expect(config.palettes.distinct!.hue).toEqual(spread());
+  });
+
+  test("Distinct preset only excludes default palettes that exist in the config", () => {
+    const minimal: Config = { palettes: { brand: { color: "#3d63dd" } } };
+    const added = edits.addPreset(minimal, "distinct");
+    expect(valid(added.config).palettes.distinct!.hue).toEqual(spread(undefined, { exclude: [{ palette: "brand", within: 25 }] }));
+    const empty = edits.addPreset({ palettes: {} }, "distinct");
+    expect(valid(empty.config).palettes.distinct!.hue).toEqual(spread());
   });
 });
 

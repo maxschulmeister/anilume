@@ -70,8 +70,22 @@ test.each(Object.entries(invalid))("a config with %s is not valid, by the parser
   expect(validate(config)).toBe(false);
 });
 
-test("a spread hue can exclude ranges", () => {
-  const config = parseConfig({ palettes: { series: { count: 5, hue: { rule: "spread", exclude: [[15, 45], [230, 270]] } } } });
-  expect(config.palettes.series!.hue).toEqual({ rule: "spread", exclude: [[15, 45], [230, 270]] });
+test("a spread hue can exclude ranges and palettes", () => {
+  const exclude = [[15, 45], { palette: "brand", within: 25 }] as const;
+  const config = parseConfig({ palettes: { brand: { color: "#3d63dd" }, series: { count: 5, hue: { rule: "spread", exclude } } } });
+  expect(config.palettes.series!.hue).toEqual({ rule: "spread", exclude });
+  expect(validate(config)).toBe(true);
   expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [[1, 2, 3]] } } } })).toThrow("/palettes/a/hue/exclude/0: must be a list of 2 numbers");
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand" }] } } } })).toThrow('/palettes/a/hue/exclude/0: needs "within"');
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: -5 }] } } } })).toThrow("/palettes/a/hue/exclude/0/within: must be 0 or more");
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: 20, extra: 1 }] } } } })).toThrow('/palettes/a/hue/exclude/0: has an unknown key "extra"');
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: ["brand"] } } } })).toThrow("/palettes/a/hue/exclude/0:");
+  expect(() => parseConfig({ palettes: { a: { hue: { rule: "spread", exclude: [null] } } } })).toThrow(
+    "/palettes/a/hue/exclude/0: must be a range [from, to] or { palette, within }",
+  );
+  expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand" }] } } } })).toBe(false);
+  expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [{ palette: "brand", within: -5 }] } } } })).toBe(false);
+  expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: ["brand"] } } } })).toBe(false);
+  expect(validate({ palettes: { a: { hue: { rule: "spread", exclude: [null] } } } })).toBe(false);
 });
+

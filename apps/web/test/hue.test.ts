@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hueAt, keyStep, MIN_WIDTH, moveRange, partsOf, resizeRange, widthOf, wrapHue } from "../src/lib/hue.ts";
+import { hueAt, keyStep, MAX_WITHIN, MIN_WIDTH, MIN_WITHIN, moveRange, partsOf, resizeRange, resizeWithin, widthOf, wrapHue } from "../src/lib/hue.ts";
 
 // The math of the hue strip: the hue circle from 0° to 360°, left to right.
 
@@ -43,18 +43,23 @@ describe("hue ranges", () => {
     expect(widthOf([0, 360])).toBe(360);
   });
 
-  test("a move keeps the width and wraps past 360 at each end", () => {
+  test("moving a normal range clamps at 0° and 360° instead of wrapping", () => {
     expect(moveRange([30, 90], 20)).toEqual([50, 110]);
-    expect(moveRange([330, 350], 20)).toEqual([350, 10]);
-    expect(moveRange([0, 30], -10)).toEqual([350, 20]);
+    expect(moveRange([330, 350], 20)).toEqual([340, 360]);
+    expect(moveRange([0, 30], -10)).toEqual([0, 30]);
+    expect(moveRange([20, 50], -30)).toEqual([0, 30]);
     expect(moveRange([320, 350], 10)).toEqual([330, 360]);
     // The full circle has nowhere to go.
     expect(moveRange([0, 360], 30)).toEqual([0, 360]);
+    // An existing wrapped range can still slide out of the wrap into [0, 360].
+    expect(moveRange([350, 40], 20)).toEqual([10, 60]);
   });
 
-  test("a change of one end keeps the other end and wraps past 360", () => {
+  test("resizing a normal range keeps the other end and clamps at 0° and 360°", () => {
     expect(resizeRange([30, 90], "to", 10)).toEqual([30, 100]);
-    expect(resizeRange([30, 90], "from", -40)).toEqual([350, 90]);
+    expect(resizeRange([30, 90], "from", -40)).toEqual([0, 90]);
+    expect(resizeRange([300, 350], "to", 30)).toEqual([300, 360]);
+    // An existing wrapped range can unwrap when dragged across 0/360.
     expect(resizeRange([350, 40], "to", -40)).toEqual([350, 360]);
     expect(resizeRange([350, 40], "from", 20)).toEqual([10, 40]);
   });
@@ -62,7 +67,18 @@ describe("hue ranges", () => {
   test(`a range keeps a width of ${MIN_WIDTH}° or more, and leaves ${MIN_WIDTH}° of the circle free`, () => {
     expect(resizeRange([30, 90], "to", -100)).toEqual([30, 35]);
     expect(resizeRange([30, 90], "from", 100)).toEqual([85, 90]);
-    expect(resizeRange([30, 90], "to", 400)).toEqual([30, 25]);
-    expect(widthOf(resizeRange([30, 90], "from", -400))).toBe(355);
+    expect(resizeRange([0, 90], "to", 400)).toEqual([0, 355]);
+    expect(resizeRange([90, 360], "from", -400)).toEqual([5, 360]);
+    // Narrow hand-edited ranges near an edge never produce negative or >360 bounds.
+    expect(resizeRange([0, 3], "from", -5)).toEqual([0, 3]);
+    expect(resizeRange([357, 360], "to", 5)).toEqual([357, 360]);
+  });
+
+  test(`resizeWithin adjusts symmetric distance and clamps to [${MIN_WITHIN}, ${MAX_WITHIN}]`, () => {
+    expect(resizeWithin(20, "to", 10)).toBe(30);
+    expect(resizeWithin(20, "from", -10)).toBe(30);
+    expect(resizeWithin(20, "from", 50)).toBe(MIN_WITHIN);
+    expect(resizeWithin(170, "to", 50)).toBe(MAX_WITHIN);
   });
 });
+

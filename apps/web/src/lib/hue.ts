@@ -33,16 +33,41 @@ export const partsOf = ([from, to]: HueRange): HueRange[] =>
 /** The width of a range in degrees. */
 export const widthOf = ([from, to]: HueRange) => (to >= from ? to - from : to - from + 360);
 
-/** Moves a range by a number of degrees. The width stays. */
+/** The smallest, default, and largest ±° distance when excluding a palette on the strip. */
+export const MIN_WITHIN = 5;
+export const DEFAULT_WITHIN = 20;
+export const MAX_WITHIN = 175;
+
+/** Moves a range by a number of degrees. A normal range clamps at 0° and 360°; a wrapped range can slide into [0, 360]. */
 export function moveRange(range: HueRange, delta: number): HueRange {
   const width = widthOf(range);
   if (width >= 360) return range;
+  if (range[0] <= range[1]) {
+    const from = clamp(range[0] + delta, 0, 360 - width);
+    return [from, from + width];
+  }
   const from = wrapHue(range[0] + delta);
   return [from, wrapEnd(from + width)];
 }
 
-/** Moves one end of a range by a number of degrees. The other end stays; the width stays in its limits. */
+/** Moves one end of a range by a number of degrees. Normal ranges clamp at 0° and 360° while keeping width limits. */
 export function resizeRange(range: HueRange, side: "from" | "to", delta: number): HueRange {
+  if (range[0] <= range[1]) {
+    const [from, to] = range;
+    if (side === "to") {
+      const low = Math.min(360, from + MIN_WIDTH);
+      const high = Math.max(low, Math.min(360, from + 360 - MIN_WIDTH));
+      return [from, clamp(to + delta, low, high)];
+    }
+    const low = Math.max(0, to - (360 - MIN_WIDTH));
+    const high = Math.max(low, to - MIN_WIDTH);
+    return [clamp(from + delta, low, high), to];
+  }
   const width = clamp(widthOf(range) + (side === "to" ? delta : -delta), MIN_WIDTH, 360 - MIN_WIDTH);
   return side === "to" ? [range[0], wrapEnd(range[0] + width)] : [wrapHue(range[1] - width), range[1]];
 }
+
+/** Changes a palette exclusion distance from a drag on either edge handle. */
+export const resizeWithin = (within: number, side: "from" | "to", delta: number): number =>
+  clamp(Math.round(within + (side === "to" ? delta : -delta)), MIN_WITHIN, MAX_WITHIN);
+
