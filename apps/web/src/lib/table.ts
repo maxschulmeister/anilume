@@ -17,6 +17,7 @@ import {
 } from "@color/engine";
 import Color from "colorjs.io";
 import { categoriesOf, shapeOf } from "./edits.ts";
+import { roundSolid } from "./oklch.ts";
 import { hasLightText, pickStep } from "./roles.ts";
 
 // The main screen is a table: a column for each category, a line for each color.
@@ -137,6 +138,49 @@ function slotsOf(column: Column, steps: readonly (Step & { number: number; hex: 
     slots[at] = cell(step);
   }
   return slots;
+}
+
+/** Each palette in its shortest form: the step numbers of each category, and the steps in light and dark mode as sRGB hex. */
+export const paletteSummaries = (result: PaletteResult) =>
+  result.palettes.map((palette) => {
+    const light = palette.scales.light?.srgb ?? [];
+    // A Map, because a category can have the name of an Object property, for example "constructor".
+    const categories = new Map<string, number[]>();
+    light.forEach((step, i) => categories.set(step.category, [...(categories.get(step.category) ?? []), i + 1]));
+    return {
+      name: palette.name,
+      categories: Object.fromEntries(categories),
+      light: light.map((step) => step.color),
+      dark: (palette.scales.dark?.srgb ?? []).map((step) => step.color),
+    };
+  });
+
+/**
+ * Each palette in a short form for the API: the summary, and the contrast of each step whose category has a target
+ * on the page or on a text color, with the label of the table.
+ */
+export function palettesOf(config: Config, result: PaletteResult) {
+  const columns = new Map(columnsOf(config).map((column) => [column.name, column]));
+  const contrastOf = (steps: readonly Step[]) =>
+    Object.fromEntries(
+      steps.flatMap((step, i) => {
+        const column = columns.get(step.category);
+        const label = column && labelOf(column, step);
+        return label === undefined ? [] : [[String(i + 1), label]];
+      }),
+    );
+  const summaries = paletteSummaries(result);
+  return result.palettes.map((palette, i) => {
+    const { name, ...summary } = summaries[i]!;
+    return {
+      name,
+      source: palette.source,
+      // OKLCH of the main step (light mode): to change one value of a color, use these as fix rules.
+      solid: roundSolid(palette.solid),
+      ...summary,
+      contrast: { light: contrastOf(palette.scales.light?.srgb ?? []), dark: contrastOf(palette.scales.dark?.srgb ?? []) },
+    };
+  });
 }
 
 /** The solid step of a palette in sRGB, in one mode. Undefined when the palette has no steps. */

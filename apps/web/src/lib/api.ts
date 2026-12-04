@@ -1,13 +1,11 @@
-import { applyFix, configSchema, neutral, type Config, type Mode, type PaletteResult, type Step } from "@color/engine";
+import { applyFix, configSchema, neutral, type Config, type Mode, type PaletteResult } from "@color/engine";
 import { isAgentPath } from "./agent-paths.ts";
 import type { EngineRequest, EngineResponse } from "./engine-protocol.ts";
 import { TIME_LIMIT_MS, type Outcome } from "./engine-thread.ts";
-import { LADDER_STEPS, MAX_COLORS, MAX_LIMITS, MAX_PALETTES, MAX_STEPS } from "./defaults.ts";
 import { guide } from "./guide.ts";
 import { exportCode, exportFormats, exportRoles, rolePalettes, selectRoles, singleRoles } from "./roles.ts";
-import { roundSolid } from "./oklch.ts";
-import { columnsOf, labelOf, problemsOf } from "./table.ts";
-import { decodeRoles, encodeConfig, encodeRoles, readConfigJson } from "./url.ts";
+import { palettesOf, problemsOf } from "./table.ts";
+import { decodeRoles, encodeConfig, encodeRoles, limitProblem, readConfigJson } from "./url.ts";
 
 // The local API for agents. The server app (src/server/app.ts) sends its requests here, in production and in the dev server.
 // It only calculates: it does not write files and does not change an open app.
@@ -35,59 +33,6 @@ const orList = (items: readonly string[]) => items.join(", ").replace(/, (?=[^,]
 
 const answer = (status: number, value: unknown): Answer => ({ status, type: JSON_TYPE, body: JSON.stringify(value) });
 const fail = (status: number, message: string) => answer(status, { ok: false, message });
-
-/**
- * Each palette in a short form: the step numbers of each category, the steps in light and dark mode as sRGB hex,
- * and the contrast of each step whose category has a target on the page or on a text color, with the label of the table.
- */
-function palettesOf(config: Config, result: PaletteResult) {
-  const columns = new Map(columnsOf(config).map((column) => [column.name, column]));
-  const contrast = (steps: readonly Step[]) =>
-    Object.fromEntries(
-      steps.flatMap((step, i) => {
-        const column = columns.get(step.category);
-        const label = column && labelOf(column, step);
-        return label === undefined ? [] : [[String(i + 1), label]];
-      }),
-    );
-  return result.palettes.map((palette) => {
-    const light = palette.scales.light?.srgb ?? [];
-    const dark = palette.scales.dark?.srgb ?? [];
-    const categories: Record<string, number[]> = {};
-    light.forEach((step, i) => (categories[step.category] ??= []).push(i + 1));
-    return {
-      name: palette.name,
-      source: palette.source,
-      // OKLCH of the main step (light mode): to change one value of a color, use these as fix rules.
-      solid: roundSolid(palette.solid),
-      categories,
-      light: light.map((step) => step.color),
-      dark: dark.map((step) => step.color),
-      contrast: { light: contrast(light), dark: contrast(dark) },
-    };
-  });
-}
-
-/**
- * The cheap limits of the API. They stop a large count, shape, number of palettes or of contrast limits before
- * the engine thread gets the config: such a config takes minutes or never ends.
- */
-function limitProblem(config: Config): string | undefined {
-  const many = Object.entries(config.palettes).find(([, palette]) => (palette.count ?? 1) > MAX_COLORS);
-  if (many) return `The count of "${many[0]}" is ${many[1].count}. Use a count of ${MAX_COLORS} or less.`;
-  const total = Object.values(config.palettes).reduce((sum, palette) => sum + (palette.count ?? 1), 0);
-  if (total > MAX_PALETTES) return `The config makes ${total} palettes. Use ${MAX_PALETTES} or fewer (a count of n makes n palettes).`;
-  const categories = Object.keys(config.categories ?? {}).length;
-  if (categories > LADDER_STEPS) return `The config has ${categories} categories. Use ${LADDER_STEPS} or fewer.`;
-  const limits = Object.entries(config.categories ?? {}).find(([, category]) => (category.limits?.length ?? 0) > MAX_LIMITS);
-  if (limits) return `Category "${limits[0]}" has ${limits[1].limits!.length} contrast limits. Use ${MAX_LIMITS} or fewer.`;
-  const shapes = [["The shape", config.shape], ...Object.entries(config.palettes).map(([name, palette]) => [`The shape of "${name}"`, palette.shape])] as const;
-  for (const [owner, shape] of shapes) {
-    const big = Object.entries(shape ?? {}).find(([, count]) => count > MAX_STEPS);
-    if (big) return `${owner} gives ${big[0]} ${big[1]} steps. Use ${MAX_STEPS} steps or fewer in a category.`;
-  }
-  return undefined;
-}
 
 /** Messages of the engine that name a JavaScript function or a library, in words for a JSON config. */
 function forJson(message: string, config: Config): string {
