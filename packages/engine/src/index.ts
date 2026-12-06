@@ -41,7 +41,7 @@ export {
   type Solid,
   type SpreadRule,
 } from "./palette.ts";
-export { deficiencies, simulate, type Deficiency } from "./perception.ts";
+export { deficiencies, deficiencyMatrices, simulate, type Deficiency } from "./perception.ts";
 export { categorical, neutral, semantics } from "./presets.ts";
 export { contrast, type ContrastModel } from "./contrast.ts";
 export { ConfigError, parseConfig } from "./config.ts";

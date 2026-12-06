@@ -5,8 +5,8 @@ export type Deficiency = "protan" | "deutan" | "tritan";
 
 type Matrix = readonly [readonly number[], readonly number[], readonly number[]];
 
-// Matrices for linear sRGB, severity 1.0.
-const MACHADO: Record<Deficiency, Matrix> = {
+/** The matrices for linear sRGB, severity 1.0. */
+export const deficiencyMatrices: Readonly<Record<Deficiency, Matrix>> = {
   protan: [
     [0.152286, 1.052583, -0.204868],
     [0.114503, 0.786281, 0.099216],
@@ -24,12 +24,12 @@ const MACHADO: Record<Deficiency, Matrix> = {
   ],
 };
 
-export const deficiencies = Object.keys(MACHADO) as Deficiency[];
+export const deficiencies = Object.keys(deficiencyMatrices) as Deficiency[];
 
 /** How a color looks with a color vision deficiency. The input is mapped into sRGB first. */
 export function simulate(color: Color, deficiency: Deficiency): Color {
   const rgb = color.to("srgb").toGamut({ method: "css" }).to("srgb-linear").coords.map((v) => v ?? 0);
-  const m = MACHADO[deficiency];
+  const m = deficiencyMatrices[deficiency];
   const out = m.map((row) => Math.min(1, Math.max(0, row[0]! * rgb[0]! + row[1]! * rgb[1]! + row[2]! * rgb[2]!)));
   return new Color("srgb-linear", out as [number, number, number]);
 }
