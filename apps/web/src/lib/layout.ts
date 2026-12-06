@@ -6,7 +6,7 @@ export const PANEL = 360;
 export const SPLIT = TABLE + PANEL;
 
 /** From this window width, the app bar shows all of its text. Below it, Copy link and Preview show only their icon. */
-export const BAR_FULL = 1100;
+export const BAR_FULL = 1360;
 
 export type PanelView = "preview" | "export" | null;
 
