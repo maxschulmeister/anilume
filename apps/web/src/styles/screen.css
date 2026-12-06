@@ -27,6 +27,8 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* Here and not only on the body: the simulation filter on the body does not reach the background of the body in every browser. */
+  background: var(--background);
   color: var(--fg);
   font: 400 13px/20px var(--font-sans);
   letter-spacing: -0.003em;
@@ -302,11 +304,23 @@ select:disabled {
 .switch[aria-checked="true"]::after {
   left: 14px;
 }
+/* The simulation menu: as a page background field. */
+.top select {
+  height: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--soft);
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--fg);
+}
+.top select:hover {
+  background: var(--soft2);
+}
 /*
  * A narrow window: the bar wraps to more rows, and each group of controls (.tg) stays on one row.
- * Below 1100 px (BAR_FULL in src/lib/layout.ts), Copy link and Preview show only their icon and "Background" goes.
+ * Below 1360 px (BAR_FULL in src/lib/layout.ts), Copy link and Preview show only their icon, and "Background" and "Simulate" go.
  */
-@media (max-width: 1099.98px) {
+@media (max-width: 1359.98px) {
   .top {
     height: auto;
     min-height: 48px;
@@ -1745,6 +1759,7 @@ select:disabled {
   .field input[type="text"],
   .nm-in,
   .pop select,
+  .top select,
   .pv-in {
     font-size: 16px;
   }

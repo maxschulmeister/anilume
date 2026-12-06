@@ -2,13 +2,14 @@ import type { Mode } from "@color/engine";
 import { Popover } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
-import { Icon, IconButton, Tip } from "@/components/parts";
+import { Icon, IconButton, Select, Tip } from "@/components/parts";
 import { useCopy } from "@/hooks/use-copy";
 import { useMedia } from "@/hooks/use-media";
 import { defaultBackgrounds } from "@/lib/defaults";
 import { isColorBlindSafe, setBackground, setColorBlindSafe } from "@/lib/edits";
 import { parseHex } from "@/lib/hex";
 import { BAR_FULL, type PanelView } from "@/lib/layout";
+import { simulations, type Simulation } from "@/lib/simulation";
 
 interface AppBarProps {
   readonly canUndo: boolean;
@@ -96,9 +97,47 @@ function BackgroundField({ mode }: { mode: Mode }) {
   );
 }
 
+/**
+ * Shows the whole page as with a color vision deficiency or less contrast: a filter on the body, so that it includes popovers.
+ * Not on the html element: Firefox ignores a filter there. Each simulation has its own filter id: WebKit keeps the color space of a changed filter.
+ * It is a view only: not in the config and not in the undo steps.
+ */
+function SimulateField() {
+  const [simulation, setSimulation] = useState<Simulation>("none");
+  const current = simulations.find((s) => s.id === simulation)!;
+  useEffect(() => {
+    if (!current.filter) return;
+    document.body.style.filter = `url(#simulate-${current.id})`;
+    return () => {
+      document.body.style.filter = "";
+    };
+  }, [current]);
+  return (
+    <>
+      <span className="lbl" aria-hidden="true">
+        Simulate
+      </span>
+      <Select aria-label="Simulate" value={simulation} onChange={(event) => setSimulation(event.target.value as Simulation)}>
+        {simulations.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label}
+          </option>
+        ))}
+      </Select>
+      {current.filter && (
+        <svg aria-hidden="true" width="0" height="0" style={{ position: "absolute" }}>
+          <filter key={current.id} id={`simulate-${current.id}`} colorInterpolationFilters={current.filter.space}>
+            <feColorMatrix type="matrix" values={current.filter.matrix.join(" ")} />
+          </filter>
+        </svg>
+      )}
+    </>
+  );
+}
+
 const isMac = typeof navigator !== "undefined" && navigator.platform.startsWith("Mac");
 
-/** The bar at the top: the page backgrounds, the mode, color-blind safe, undo and redo, the link, the preview and the export. */
+/** The bar at the top: the page backgrounds, the mode, color-blind safe, the simulation, undo and redo, the link, the preview and the export. */
 export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, panel, onPanel }: AppBarProps) {
   const { config, update, mode, isPending } = useApp();
   const { isCopied, hasFailed, copy } = useCopy();
@@ -141,6 +180,10 @@ export function AppBar({ canUndo, canRedo, onUndo, onRedo, shareLink, onMode, pa
             Color-blind safe
           </label>
         </Tip>
+        <span className="vr" aria-hidden="true" />
+        <div className="tg">
+          <SimulateField />
+        </div>
         <span className="vr" aria-hidden="true" />
         {/* aria-disabled keeps the focus on the button when the last step is undone. */}
         <div className="tg">
