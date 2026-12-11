@@ -519,6 +519,14 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
                 const rounded = Math.round(entry.within);
                 return (
                   <span key={`${entry.palette}-${index}`} className="hb active">
+                    <button
+                      type="button"
+                      className="hb-rm"
+                      aria-label={`Stop avoiding ${entry.palette}`}
+                      onClick={() => update((c) => removeExclude(c, source, index))}
+                    >
+                      <Icon name="x" size={10} />
+                    </button>
                     {color && <i className="sw-dot" style={{ background: color }} />}
                     <span className="hb-name">{entry.palette}</span>
                     <button
@@ -539,14 +547,6 @@ function Band({ source, lines, columns, problems, reveal, onRemove, onClose, onS
                       onClick={() => update((c) => setExclude(c, source, index, { palette: entry.palette, within: clamp(rounded + 5, MIN_WITHIN, MAX_WITHIN) }))}
                     >
                       <Icon name="plus" size={9} />
-                    </button>
-                    <button
-                      type="button"
-                      className="hb-rm"
-                      aria-label={`Stop avoiding ${entry.palette}`}
-                      onClick={() => update((c) => removeExclude(c, source, index))}
-                    >
-                      <Icon name="x" size={10} />
                     </button>
                   </span>
                 );
